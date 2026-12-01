@@ -3,8 +3,8 @@
 **Mục tiêu:** bản phát hành, chia sẻ được qua link/QR.
 
 ## Cần làm
-1. Dựng lại 7 cutscene bằng CutsceneSystem với model thật:
-   - CS0 Lột áo (~10s): quán cóc, cướp giật bao tiền tiệm tạp hóa, slow-motion CSHS giật áo khoác lộ áo cảnh sát, chữ CHIẾN DỊCH 141, đếm 3-2-1.
+1. Dựng lại 7 cutscene bằng CutsceneSystem với model cáo các vai và clip P1 trong `prompts/art/A2-animations.md` (sit_drink_tea, stand_up_alert, rip_jacket, mount_bike, snatch_bag, taunt, dig_empty_trunk, fall_off, surrender, cuff, thank_bow, escape_wave…). Cảnh lột áo: ẩn mesh `outfit_cshs_jacket` đúng frame tung áo, thay bằng prop áo bay ra.
+   - CS0 Lột áo (~10s): EV-CSGT dùng stop_signal → talk/show_badge → salute; quán cóc, cướp giật bao tiền tiệm tạp hóa, slow-motion CSHS giật áo khoác lộ áo cảnh sát, chữ CHIẾN DỊCH 141, đếm 3-2-1.
    - CS1 Nghỉ mệt (~1,5s, không dừng game): bong bóng thoại cướp thở dốc.
    - CS2 Đồ nghề (~5s): cướp lôi bom, súng, túi đinh; chữ PHASE 2 — ÁP SÁT.
    - CS3 Hết đạn (~4s): cốp xe trống, súng kêu tạch; chữ BẤM LIÊN TỤC!

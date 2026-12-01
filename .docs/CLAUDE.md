@@ -1,0 +1,45 @@
+# CHIẾN DỊCH 141 — Context dự án
+
+Bạn là senior game developer, chuyên web game với Vite + TypeScript + Three.js. Dự án làm theo từng phase trong `prompts/code/`. Mỗi lần chỉ làm đúng phase được yêu cầu.
+
+## Game tóm tắt
+- Lane-runner 3 làn, góc nhìn sau lưng (kiểu Subway Surfers). Ban đêm, đường phố Việt Nam.
+- Người chơi: cảnh sát hình sự (CSHS) lái xe máy, rượt tên cướp cũng đi xe máy. Cướp ôm bao tiền rách nên tiền giấy rơi vãi dọc đường, người chơi nhặt tiền.
+- Điều khiển: vuốt trái/phải đổi làn, vuốt lên nhảy, vuốt xuống chui (cúi rạp). PC: mũi tên / WASD / Space. Input buffer 0,15s. Đang nhảy mà vuốt xuống = hủy nhảy, đáp ngay và chui.
+- VẤP LÀ THUA: chạm bất kỳ vật cản nào là game over. Ngoại lệ: đang có khiên CSCĐ (đỡ 1 lần) hoặc đang trong buff CSGT. Hitbox vật cản nhỏ hơn hình ~10%.
+- 2 chế độ:
+  - **Casual 190s**: Phase 1 (120s) đuổi theo, tốc độ 14→26 m/s, cướp cách 30–150 m, nghỉ mệt ở giây 45 và 90 (tối đa 6s, ta tới gần 30 m thì chạy tiếp). Phase 2 (60s) tốc độ 28 m/s, bám sát 12–20 m, cướp ném bom (cảnh báo 1,2s, đổi làn), súng (laser 1,0s, đổi làn), túi đinh (nhảy), két bia lăn (nhảy/đổi làn), nhịp mỗi 4s → 2,5s. Phase 3 (10s) cướp hết đạn, bấm liên tục: 30 lần đầy thanh = thắng, ngừng bấm tụt 2 nấc/giây, hết giờ = cướp tẩu thoát (thua). Cutscene và sự kiện thoại dừng đồng hồ 190s.
+  - **Endless**: vòng lặp Truy đuổi 60s + Áp sát 30s, tốc độ 16 m/s +2 mỗi vòng, trần 40 m/s; nhịp ném nhanh hơn 10%/vòng, tối thiểu 1,5s; chạy đến khi vấp.
+- Buff: CSGT "Dọn đường" (5s, tốc x1,5, bất tử, đẩy mọi vật cản và đồ ném sang lề, +1s bất tử chuyển tiếp); CSCĐ "Hộ tống" (khiên đỡ 1 lần, sau khi vỡ bất tử 1,5s; trong Endless khiên có hạn 20s); Máy hút bụi (30s, hút tiền 3 làn bán kính 15 m).
+- Lần đầu tiên nhặt CSGT trên máy: sự kiện thoại 10s (dừng game), lưu cờ localStorage, chỉ hiện 1 lần.
+- Tiền: 10.000đ (vệt thường), 100.000đ (cụm), 500.000đ (hiếm). Ví chung lưu localStorage. Nâng cấp mỗi buff 10 cấp, +1s/cấp, giá = 500000 × 1.5^(cấp−1). Nâng cấp CHỈ áp dụng trong Endless.
+- Map ghép từ segment JSON thiết kế sẵn: dài 120 m, 10 m đầu/cuối trống cả 3 làn, nhãn biome (city | residential) và độ khó 1–3. 16 segment (MVP) → 32. Dây phơi đồ chỉ có ở residential. Casual P1: 0–60s city, 60–120s residential; P2 xen kẽ mỗi 2 segment, giảm 50% xe cộ; P3 là đoạn đường đê riêng. Endless đổi biome mỗi 4 segment, không lặp segment trong 3 lần gần nhất.
+- Vật cản: xe máy, taxi, xe buýt (dài), xe ba gác (đổi làn); ổ gà, rào thấp, gánh hàng rong (nhảy); biển quảng cáo treo thấp, barie, dây phơi đồ (chui).
+- Nhân vật: MỌI vai (CSHS, cướp, CSGT, CSCĐ, chủ tiệm) là cùng một model **cáo nhân hóa đã rig**, chung skeleton và thư viện animation; mỗi vai khác màu lông, trang phục, props gắn socket (cấu hình trong `src/data/roles.json`). Prototype (Phase 1–7) dùng khối hộp; model cáo vào ở Phase 8a. Spec ở `prompts/art/`.
+- Font: Anton SC (tiêu đề, số lớn HUD) + Playpen Sans (nội dung, UI, thoại). Cả hai có subset vietnamese. Không thêm font thứ ba.
+
+## Quy ước kỹ thuật
+- Vite + TypeScript strict + three (bản mới nhất). KHÔNG dùng React, KHÔNG physics engine (va chạm AABB tự viết). UI là HTML/CSS overlay trên canvas.
+- Cấu trúc thư mục:
+  - `src/main.ts`, `src/config.ts` (MỌI hằng số gameplay)
+  - `src/core/` (Game, GameLoop fixed-step 60Hz, EventBus, StateMachine, Rng có seed)
+  - `src/input/`, `src/world/` (Road, LaneSystem, SegmentManager)
+  - `src/entities/` (Player, Thief, Obstacle, Pickup, Projectile)
+  - `src/systems/` (Collision, Spawn, Buff, Phase, Score, Camera, Cutscene, Upgrade)
+  - `src/characters/` (CharacterFactory, AnimationLibrary, AnimationController, animMap)
+  - `src/modes/` (CasualMode, EndlessMode), `src/ui/` (Hud, Screens, Dialogue), `src/save/` (Storage)
+  - `src/data/segments/*.json`, `src/assets/`
+- Mỗi file một trách nhiệm, dễ đọc cho người mới; comment ngắn bằng tiếng Việt ở chỗ khó.
+- Thế giới đứng yên, người chơi chạy theo trục -Z; object pooling cho vật cản/tiền; dọn object đã qua camera; dispose geometry/material khi bỏ.
+- Debug khi URL có `?debug=1`: hiện hitbox, FPS, phase; phím 1/2/3 nhảy phase, G bật/tắt bất tử.
+- Mobile first: màn dọc, devicePixelRatio tối đa 2, mục tiêu 60fps trên điện thoại tầm trung.
+- Key localStorage có tiền tố `cd141.`.
+
+## Cách làm việc (Claude Code)
+1. Đọc file phase được giao trong `prompts/code/`, tóm tắt kế hoạch ngắn trước khi sửa code.
+2. Tạo/sửa file trực tiếp trong repo. Không làm việc của phase khác; mục "Không làm" là ranh giới cứng.
+3. Sau khi xong: chạy `npm run build` (và `npm run lint` nếu có), sửa hết lỗi TypeScript.
+4. Báo cáo theo từng tiêu chí nghiệm thu: cách tự kiểm tra, cái nào đã tự kiểm được, cái nào cần người test trên máy thật.
+5. Ghi tiến độ vào `docs/PROGRESS.md` (phase, việc đã làm, giả định đã chọn, việc còn lại).
+6. Chỗ GDD chưa rõ thì chọn phương án đơn giản nhất và ghi giả định vào PROGRESS.md.
+7. Commit cuối phase: `phase-N: <tóm tắt>`.

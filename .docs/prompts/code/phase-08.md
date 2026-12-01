@@ -6,7 +6,7 @@
 
 ## Cần làm
 1. `src/assets/AssetLoader.ts`: GLTFLoader + DRACO/Meshopt, màn loading có % tiến độ. Mỗi loại entity có hàm tạo mesh từ model, giữ nguyên hitbox đã cân bằng (KHÔNG lấy hitbox từ bounding box của model).
-2. Model cần: xe CSHS, xe cướp (bao tiền sau yên), CSGT, CSCĐ, các vật cản Phase 3, đồ ném Phase 6, tờ tiền 3 mệnh giá, 3 icon buff 3D.
+2. Nhân vật cáo và xe đã làm ở Phase 8a — không đụng lại. Model cần thêm ở phase này: các vật cản Phase 3, đồ ném Phase 6, tờ tiền 3 mệnh giá, 3 icon buff 3D.
 3. Trang trí theo biome (InstancedMesh, không va chạm): city — biển hiệu LED, cột đèn, nhà phố ống, xe buýt đậu; residential — hẻm, nhà thấp, dây điện chằng chịt, quán cóc; đường đê — ruộng, trăng.
 4. Ánh sáng đêm rẻ tiền: emissive cho biển hiệu/đèn, fake light cone đèn pha bằng mesh trong suốt, fog xanh tím, không dùng shadow map động (dùng blob shadow). Bloom nhẹ chỉ khi thiết bị đủ mạnh (có setting tắt).
 5. VFX: tiền bay lả tả từ bao cướp, vệt sáng khi nhặt, khói nổ bom, tia laser, vạch tốc độ khi Dọn đường, vỡ khiên.
