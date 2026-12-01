@@ -39,11 +39,42 @@ export const SPEED = {
   BASE_SPEED: 14,
 } as const;
 
+export const INPUT = {
+  /** Khoảng dịch chuyển tối thiểu (px) để nhận vuốt ngay */
+  SWIPE_MIN_DISTANCE: 30,
+  /** Khoảng dịch chuyển tối thiểu (px) khi vuốt nhanh (flick) */
+  SWIPE_FLICK_MIN_DISTANCE: 14,
+  /** Vận tốc tối thiểu (px/ms) để nhận vuốt nhanh */
+  SWIPE_VELOCITY_THRESHOLD: 0.45,
+  /** Giới hạn thời gian & dịch chuyển để tính là TAP */
+  TAP_MAX_DURATION_MS: 250,
+  TAP_MAX_DISTANCE: 15,
+  /** Thời gian nhớ đệm lệnh điều khiển (giây) */
+  BUFFER_TTL: 0.15,
+} as const;
+
 export const PLAYER = {
-  /** Kích thước khối hộp đại diện người chơi trong Phase 1 */
+  /** Kích thước khối hộp đại diện người chơi (Phase 1–7) */
   WIDTH: 0.85,
   HEIGHT: 1.55,
   LENGTH: 1.95,
+  /** Làn xuất phát: 0 = trái, 1 = giữa, 2 = phải */
+  START_LANE: 1,
+  /** Thời gian đổi làn (giây) */
+  LANE_CHANGE_DURATION: 0.15,
+  /** Thời gian nhảy trên không (giây) & độ cao đỉnh parabol (mét) */
+  JUMP_DURATION: 0.7,
+  JUMP_HEIGHT: 1.6,
+  /** Tốc độ rơi nhanh khi hủy nhảy bằng lệnh chui (m/s) */
+  FAST_FALL_SPEED: 26,
+  /** Thời gian chui (giây) & tỉ lệ chiều cao hitbox khi chui (50%) */
+  SLIDE_DURATION: 0.7,
+  SLIDE_HEIGHT_RATIO: 0.5,
+  /** Hiệu ứng lắc nhẹ khi đang ở làn ngoài cùng mà vuốt ra ngoài */
+  EDGE_SHAKE_DURATION: 0.16,
+  EDGE_SHAKE_AMPLITUDE: 0.2,
+  /** Góc nghiêng thân xe khi đổi làn (rad) */
+  LEAN_ANGLE: 0.24,
 } as const;
 
 export const CAMERA = {
@@ -57,6 +88,13 @@ export const CAMERA = {
   /** Điểm nhìn phía trước người chơi (~góc nhìn xuống 15°) */
   LOOK_AHEAD_Z: -9.0,
   LOOK_AT_Y: 0.0,
+  /** Tỉ lệ camera bám ngang theo làn xe (mềm, tránh chao đảo quá mạnh) */
+  FOLLOW_X_FACTOR: 0.55,
+  /** Tốc độ lerp theo trục X của camera */
+  FOLLOW_LERP: 10,
+  /** Góc nghiêng nhẹ (roll, rad) của camera khi đổi làn */
+  ROLL_MAX: 0.045,
+  ROLL_LERP: 10,
 } as const;
 
 export const RENDER = {
@@ -83,4 +121,5 @@ export const COLORS = {
   CURB_LIGHT: 0x4b5368,
   PLAYER_BODY: 0x2f6fed,
   PLAYER_ACCENT: 0xf5d90a,
+  DEBUG_HITBOX: 0x29e3f0,
 } as const;

@@ -1,14 +1,17 @@
 import * as THREE from 'three';
-import { CAMERA, COLORS, PLAYER, RENDER, SPEED } from '../config';
+import { CAMERA, PLAYER, RENDER, SPEED } from '../config';
 import { EventBus } from './EventBus';
 import { GameLoop } from './GameLoop';
 import { Rng } from './Rng';
 import { StateMachine } from './StateMachine';
+import { Player } from '../entities/Player';
+import { InputManager } from '../input/InputManager';
 import { Road } from '../world/Road';
 
 /**
  * Lớp điều phối chính của Chiến Dịch 141.
- * Phase 1: dựng scene đêm, đường 3 làn chạy vô tận, khối hộp người chơi 14 m/s và debug HUD.
+ * Phase 2: tích hợp InputManager (vuốt/phím + buffer 0,15s), Player 4 trạng thái,
+ * hitbox debug AABB và camera bám làn mềm + nghiêng nhẹ khi đổi làn.
  */
 export class Game {
   readonly events = new EventBus();
@@ -21,17 +24,18 @@ export class Game {
   private readonly camera: THREE.PerspectiveCamera;
   private readonly loop: GameLoop;
   private readonly road: Road;
+  private readonly player: Player;
+  private readonly input: InputManager;
 
-  // Người chơi tạm (khối hộp) + đèn pha gắn theo xe
-  private readonly playerGroup = new THREE.Group();
+  // Đèn pha gắn theo xe
   private readonly headlight: THREE.SpotLight;
   private readonly headlightTarget = new THREE.Object3D();
-  private readonly disposableGeometries: THREE.BufferGeometry[] = [];
-  private readonly disposableMaterials: THREE.Material[] = [];
 
-  // Trạng thái chuyển động theo trục -Z
-  private playerZ = 0;
-  private prevPlayerZ = 0;
+  // Trạng thái camera bám làn mềm & nghiêng nhẹ
+  private cameraX = 0;
+  private cameraRoll = 0;
+
+  // Trạng thái chạy
   private speed: number = SPEED.BASE_SPEED;
   private distance = 0;
 
@@ -105,62 +109,30 @@ export class Game {
     this.road = new Road();
     this.scene.add(this.road.group);
 
-    // 6. Khối hộp đại diện người chơi (Phase 1)
-    this.buildPlaceholderPlayer();
-    this.scene.add(this.playerGroup);
+    // 6. Người chơi + khung hitbox debug
+    this.player = new Player(this.isDebug);
+    this.scene.add(this.player.group);
+    if (this.player.debugHelper) {
+      this.scene.add(this.player.debugHelper);
+    }
 
-    // 7. Overlay debug khi ?debug=1
+    // 7. Hệ thống nhận điều khiển (vuốt mobile + bàn phím + chuột)
+    this.input = new InputManager(this.renderer.domElement);
+
+    // 8. Overlay debug khi ?debug=1
     if (this.isDebug) {
       this.debugEl = this.createDebugOverlay();
       this.container.appendChild(this.debugEl);
     }
 
-    // 8. Vòng lặp game cố định 60Hz
+    // 9. Vòng lặp game cố định 60Hz
     this.loop = new GameLoop({
       update: (dt) => this.update(dt),
       render: (alpha) => this.render(alpha),
     });
 
     window.addEventListener('resize', this.onResize);
-    this.syncCameraAndHeadlight(this.playerZ);
-  }
-
-  private buildPlaceholderPlayer(): void {
-    const bodyGeo = new THREE.BoxGeometry(PLAYER.WIDTH, PLAYER.HEIGHT, PLAYER.LENGTH);
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: COLORS.PLAYER_BODY,
-      roughness: 0.55,
-      metalness: 0.15,
-    });
-    const body = new THREE.Mesh(bodyGeo, bodyMat);
-    body.position.y = PLAYER.HEIGHT / 2;
-    this.playerGroup.add(body);
-
-    // Dải vàng phản quang nhỏ ở lưng để dễ phân biệt hướng chạy
-    const stripeGeo = new THREE.BoxGeometry(PLAYER.WIDTH + 0.04, 0.22, 0.18);
-    const stripeMat = new THREE.MeshStandardMaterial({
-      color: COLORS.PLAYER_ACCENT,
-      emissive: COLORS.PLAYER_ACCENT,
-      emissiveIntensity: 0.35,
-      roughness: 0.4,
-    });
-    const stripe = new THREE.Mesh(stripeGeo, stripeMat);
-    stripe.position.set(0, PLAYER.HEIGHT * 0.68, PLAYER.LENGTH / 2 - 0.05);
-    this.playerGroup.add(stripe);
-
-    // Chóa đèn pha nhỏ phía mũi xe (-Z)
-    const lampGeo = new THREE.BoxGeometry(0.32, 0.18, 0.08);
-    const lampMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      emissive: RENDER.HEADLIGHT_COLOR,
-      emissiveIntensity: 2.0,
-    });
-    const lamp = new THREE.Mesh(lampGeo, lampMat);
-    lamp.position.set(0, 0.95, -PLAYER.LENGTH / 2 - 0.02);
-    this.playerGroup.add(lamp);
-
-    this.disposableGeometries.push(bodyGeo, stripeGeo, lampGeo);
-    this.disposableMaterials.push(bodyMat, stripeMat, lampMat);
+    this.syncCameraAndHeadlight(this.player.renderX, this.player.renderY, this.player.renderZ);
   }
 
   private createDebugOverlay(): HTMLDivElement {
@@ -178,6 +150,7 @@ export class Game {
   pause(): void {
     if (this.state.transition('Paused')) {
       this.loop.pause();
+      this.input.setEnabled(false);
       this.events.emit('loop:pause', { paused: true });
     }
   }
@@ -185,6 +158,7 @@ export class Game {
   resume(): void {
     if (this.state.transition('Playing')) {
       this.loop.resume();
+      this.input.setEnabled(true);
       this.events.emit('loop:pause', { paused: false });
     }
   }
@@ -192,13 +166,25 @@ export class Game {
   private update(dt: number): void {
     if (!this.state.is('Playing')) return;
 
-    this.prevPlayerZ = this.playerZ;
-    const stepDistance = this.speed * dt;
-    this.playerZ -= stepDistance;
-    this.distance += stepDistance;
+    // 1. Cập nhật chuyển động & trạng thái người chơi trước để nếu vừa xong đổi làn sẽ nhận ngay lệnh buffer
+    this.player.update(dt, this.speed);
 
-    // Tái chế các tile đường đã đi qua sau lưng
-    this.road.update(this.playerZ);
+    // 2. Tiêu thụ các lệnh đang nằm trong buffer 0,15s, sau đó giảm TTL các lệnh còn chờ
+    this.input.consume((action) => this.player.handleAction(action));
+    this.input.update(dt);
+
+    // 3. Quãng đường & tái chế tile đường
+    this.distance += this.speed * dt;
+    this.road.update(this.player.z);
+
+    // 4. Camera bám theo làn mềm (lerp) và nghiêng nhẹ khi đổi làn
+    const targetCamX = this.player.x * CAMERA.FOLLOW_X_FACTOR;
+    const followAlpha = 1 - Math.exp(-CAMERA.FOLLOW_LERP * dt);
+    this.cameraX = THREE.MathUtils.lerp(this.cameraX, targetCamX, followAlpha);
+
+    const targetRoll = -this.player.leanDirection * CAMERA.ROLL_MAX;
+    const rollAlpha = 1 - Math.exp(-CAMERA.ROLL_LERP * dt);
+    this.cameraRoll = THREE.MathUtils.lerp(this.cameraRoll, targetRoll, rollAlpha);
 
     if (this.isDebug) {
       this.debugTimer += dt;
@@ -210,46 +196,45 @@ export class Game {
   }
 
   private render(alpha: number): void {
-    // Nội suy vị trí render giữa bước trước và bước hiện tại cho mượt ở màn hình >60Hz
-    const renderZ = THREE.MathUtils.lerp(this.prevPlayerZ, this.playerZ, alpha);
-    this.playerGroup.position.set(0, 0, renderZ);
-    this.syncCameraAndHeadlight(renderZ);
+    this.player.syncVisual(alpha);
+    this.syncCameraAndHeadlight(this.player.renderX, this.player.renderY, this.player.renderZ);
     this.renderer.render(this.scene, this.camera);
   }
 
-  private syncCameraAndHeadlight(z: number): void {
-    this.camera.position.set(CAMERA.OFFSET_X, CAMERA.OFFSET_Y, z + CAMERA.OFFSET_Z);
-    this.camera.lookAt(0, CAMERA.LOOK_AT_Y, z + CAMERA.LOOK_AHEAD_Z);
+  private syncCameraAndHeadlight(px: number, py: number, pz: number): void {
+    this.camera.position.set(
+      CAMERA.OFFSET_X + this.cameraX,
+      CAMERA.OFFSET_Y,
+      pz + CAMERA.OFFSET_Z,
+    );
+    this.camera.lookAt(this.cameraX * 0.7, CAMERA.LOOK_AT_Y, pz + CAMERA.LOOK_AHEAD_Z);
+    // Áp dụng độ nghiêng roll nhẹ quanh trục nhìn sau khi lookAt
+    if (Math.abs(this.cameraRoll) > 0.0001) {
+      this.camera.rotateZ(this.cameraRoll);
+    }
 
-    this.headlight.position.set(0, 1.05, z - PLAYER.LENGTH / 2);
-    this.headlightTarget.position.set(0, 0.1, z - 18);
+    this.headlight.position.set(px, py + 1.05, pz - PLAYER.LENGTH / 2);
+    this.headlightTarget.position.set(px, 0.1, pz - 18);
   }
 
   private updateDebugOverlay(): void {
     if (!this.debugEl) return;
     const { geometries, textures } = this.renderer.info.memory;
+    const laneNames = ['Trái (0)', 'Giữa (1)', 'Phải (2)'];
     this.debugEl.textContent =
       `FPS: ${this.loop.fps}\n` +
-      `Speed: ${this.speed.toFixed(1)} m/s\n` +
-      `Distance: ${Math.floor(this.distance)} m\n` +
-      `State: ${this.state.current}\n` +
-      `Mem: ${geometries} geo / ${textures} tex`;
+      `Speed: ${this.speed.toFixed(1)} m/s | Dist: ${Math.floor(this.distance)} m\n` +
+      `Lane: ${laneNames[this.player.lane]} | State: ${this.player.state}\n` +
+      `Pos: x=${this.player.x.toFixed(2)} y=${this.player.y.toFixed(2)} | BoxH: ${this.player.hitboxHeight.toFixed(2)}m\n` +
+      `Input: ${this.input.lastAction ?? '-'} | Mem: ${geometries} geo / ${textures} tex`;
   }
 
   dispose(): void {
     this.loop.stop();
     window.removeEventListener('resize', this.onResize);
+    this.input.dispose();
+    this.player.dispose();
     this.road.dispose();
-
-    for (const geo of this.disposableGeometries) {
-      geo.dispose();
-    }
-    for (const mat of this.disposableMaterials) {
-      mat.dispose();
-    }
-    this.disposableGeometries.length = 0;
-    this.disposableMaterials.length = 0;
-
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.debugEl?.remove();
