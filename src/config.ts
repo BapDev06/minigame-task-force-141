@@ -39,6 +39,76 @@ export const SPEED = {
   BASE_SPEED: 14,
 } as const;
 
+export const PHASE_1 = {
+  /** Tổng thời lượng Phase 1 (giây) */
+  DURATION: 120,
+  /** Tốc độ tăng theo bậc mỗi 15s: 14 -> 26 m/s */
+  START_SPEED: 14,
+  END_SPEED: 26,
+  SPEED_STEP_INTERVAL: 15,
+  /** Khoảng cách logic với tên cướp (mét) */
+  GAP_INITIAL: 150,
+  GAP_MIN: 30,
+  GAP_MAX: 150,
+  /** Tốc độ thu hẹp gap tự nhiên trong lúc truy đuổi bình thường (m/s) */
+  GAP_NATURAL_CLOSE_RATE: 0.55,
+  /** Mốc thời gian cướp dừng nghỉ mệt (giây) và thời gian nghỉ tối đa */
+  REST_TIMES: [45, 90] as readonly number[],
+  REST_MAX_DURATION: 6,
+  /** Sau khi nghỉ mệt, cướp rồ ga giãn nhẹ trong thời gian ngắn để không bị dính chặt 30m */
+  POST_REST_BOOST_DURATION: 2.2,
+  POST_REST_BOOST_RATE: 14,
+  /** Mốc chuyển khu vực Thành thị -> Khu dân cư (giây) */
+  BIOME_SWITCH_TIME: 60,
+  /** Chiều dài segment cổng chào chuyển khu vực (mét) */
+  TRANSITION_GATE_LENGTH: 40,
+} as const;
+
+export const THIEF = {
+  WIDTH: 0.9,
+  HEIGHT: 1.6,
+  LENGTH: 2.05,
+  /** Ánh xạ gap logic (30..150m) sang khoảng cách hiển thị trực quan phía trước xe (mét) */
+  VISUAL_DIST_MIN: 13,
+  VISUAL_DIST_MAX: 62,
+  LANE_CHANGE_SPEED: 7.5,
+  AI_MIN_HOLD_TIME: 1.8,
+  AI_MAX_HOLD_TIME: 3.4,
+} as const;
+
+export const MONEY = {
+  VALUES: {
+    trail: 10_000,
+    bundle: 100_000,
+    stack: 500_000,
+  },
+  COLORS: {
+    trail: 0xc69a5b,
+    bundle: 0x3fae6a,
+    stack: 0x3aa7c9,
+  },
+  /** Khoảng cách giữa các tờ tiền trong 1 vệt (trail) */
+  TRAIL_SPACING: 2.6,
+  /** Kích thước hitbox nhặt tiền (rộng hơn vật cản để dễ ăn) */
+  HITBOX_HALF_WIDTH: 0.72,
+  HITBOX_HALF_HEIGHT: 0.55,
+  HITBOX_HALF_LENGTH: 0.72,
+  /** Độ cao đặt tiền theo ngữ cảnh */
+  GROUND_Y: 0.65,
+  JUMP_Y: 1.55,
+  SLIDE_Y: 0.42,
+  /** Tốc độ xoay & biên độ lắc lư */
+  SPIN_SPEED: 3.2,
+  BOB_SPEED: 4.5,
+  BOB_AMPLITUDE: 0.14,
+} as const;
+
+export const SCORE = {
+  PER_METER: 1,
+  NEAR_MISS: 25,
+  PHASE1_GAP_MULTIPLIER: 10,
+} as const;
+
 export const INPUT = {
   /** Khoảng dịch chuyển tối thiểu (px) để nhận vuốt ngay */
   SWIPE_MIN_DISTANCE: 30,
@@ -282,6 +352,11 @@ export const COLORS = {
   CURB_LIGHT: 0x4b5368,
   PLAYER_BODY: 0x2f6fed,
   PLAYER_ACCENT: 0xf5d90a,
+  THIEF_BODY: 0x14161f,
+  THIEF_BAG: 0xc69a5b,
+  THIEF_TAILLIGHT: 0xe23b2e,
+  GATE_PILLAR: 0xf5d90a,
+  GATE_BANNER: 0x29e3f0,
   DEBUG_HITBOX: 0x29e3f0,
   DEBUG_OBSTACLE_HITBOX: 0xe23b2e,
 } as const;

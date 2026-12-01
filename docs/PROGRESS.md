@@ -69,3 +69,26 @@
 
 ### Việc còn lại
 - Sang **Phase 4**: thực thể Tên cướp (`Thief`), thanh khoảng cách, vệt tiền rơi (`Pickup`), nhặt tiền và cộng điểm.
+
+---
+
+## Phase 4 — Cướp + khoảng cách + tiền rơi + Phase 1 (0–120s)
+
+### Việc đã làm
+- Cập nhật `src/config.ts` & `src/core/EventBus.ts`: bổ sung hằng số `PHASE_1` (120s, tốc độ 14→26 m/s tăng bậc mỗi 15s, `gap` 150m → tối thiểu 30m, mốc nghỉ mệt 45s & 90s tối đa 6s, chuyển khu vực ở 60s), `THIEF`, `MONEY` (10.000đ / 100.000đ / 500.000đ) và `SCORE`; thêm event `money:collect`, `thief:restStart`, `thief:restEnd`, `phase:end`.
+- Tạo `src/entities/Thief.ts`: khối đen + bao tiền sau yên + đèn hậu đỏ phát sáng + `PointLight` đỏ; vị trí Z suy ra từ biến logic `gap`; chủ động né vật cản và đổi làn ngẫu nhiên; có trạng thái nghỉ mệt (tấp lề, thở dốc).
+- Tạo `src/entities/Pickup.ts`: tiền rơi `trail` (10k), `bundle` (100k), `stack` (500k) dùng object pooling (chung 3 geometry & 3 material), xoay tròn + lắc lư, hitbox rộng hơn vật cản để dễ nhặt.
+- Cập nhật `src/world/SegmentManager.ts` & thêm `src/data/segments/residential-hard.json`:
+  - Spawn tiền từ `money[]` với tự động chỉnh độ cao `y` theo ngữ cảnh (nhảy / chui / mặt đất) và bỏ qua nếu trùng vật cản đổi làn.
+  - Hỗ trợ chèn **1 segment cổng chào chuyển khu vực** (`transition-gate`, dài 40m) giữa Thành thị và Khu dân cư.
+  - Hỗ trợ `spawnMoneyBurst()` rải đợt tiền dày khi cướp nghỉ mệt rồi rồ ga chạy tiếp.
+- Tạo `src/systems/PhaseSystem.ts`: điều phối toàn bộ Phase 1 (0–120s), tốc độ theo bậc mỗi 15s, biến `gap` kẹp cứng `>= 30m`, đồng hồ đếm ngược có `pauseClock()`/`resumeClock()`, sự kiện nghỉ mệt giây 45 & 90, chọn segment `city` (0–60s, độ khó 1→2) → cổng chào → `residential` (60–120s, độ khó 2→3) bằng ước tính `earliestArrivalSec` theo tốc độ tối đa để dây phơi đồ chỉ xuất hiện sau giây 60.
+- Tạo `src/systems/ScoreSystem.ts` & `src/ui/Hud.ts`: tính điểm (1 điểm/m + 25 near-miss + thưởng khoảng cách cuối Phase 1), HUD tạm sát mép trên (thanh khoảng cách ta ←→ cướp, đồng hồ + phase, tiền nhặt nhảy số, điểm), bong bóng thoại cướp nghỉ mệt và bảng **"HẾT PHASE 1"**.
+- Cập nhật `src/systems/CollisionSystem.ts`, `src/core/Game.ts`, `src/style.css` và `scripts/validate-segments.mjs` (kiểm tra thêm tiền không trùng vật cản đổi làn).
+
+### Giả định đã chọn
+- Ánh xạ `gap` logic (30–150m) sang khoảng cách hiển thị 3D (13–62m) để tên cướp và đèn hậu đỏ luôn nhìn rõ phía trước trong phạm vi sương mù đêm (`FOG_FAR = 135m`).
+- Thêm phím `T` khi bật `?debug=1` để tua nhanh `+15s` giúp playtest nhanh các mốc 45s, 60s, 90s và 120s.
+
+### Việc còn lại
+- Sang **Phase 5**: hệ thống 3 buff (`BuffSystem`: CSGT Dọn đường + sự kiện thoại EV-CSGT lần đầu lưu localStorage, Khiên CSCĐ Hộ tống, Máy hút bụi).

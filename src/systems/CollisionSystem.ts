@@ -1,6 +1,7 @@
 import { COLLISION } from '../config';
 import type { EventBus } from '../core/EventBus';
 import type { Obstacle } from '../entities/Obstacle';
+import type { Pickup } from '../entities/Pickup';
 import type { Player } from '../entities/Player';
 
 export interface CollisionOptions {
@@ -9,8 +10,10 @@ export interface CollisionOptions {
 }
 
 /**
- * Hệ thống kiểm tra va chạm AABB giữa người chơi và vật cản,
- * đồng thời phát hiện Near-miss khi vượt sát vật cản ở làn kề trong cửa sổ 0,2s.
+ * Hệ thống kiểm tra va chạm AABB:
+ * - Player vs Obstacle (vấp là thua)
+ * - Near-miss khi vượt sát vật cản ở làn kề trong 0,2s
+ * - Player vs Pickup (nhặt tiền rơi)
  */
 export class CollisionSystem {
   private readonly events: EventBus;
@@ -20,7 +23,7 @@ export class CollisionSystem {
   }
 
   /**
-   * Trả về true nếu người chơi vừa va chạm và thua.
+   * Kiểm tra va chạm vật cản & Near-miss. Trả về true nếu người chơi vừa va chạm.
    */
   update(
     player: Player,
@@ -33,13 +36,11 @@ export class CollisionSystem {
     for (const obs of obstacles) {
       if (!obs.active) continue;
 
-      // Bỏ qua nhanh các vật cản nằm quá xa theo trục Z
       const dz = player.z - obs.worldZ;
       if (Math.abs(dz) > obs.spec.length + nearMissWindowMeters + 4) {
         continue;
       }
 
-      // 1. Kiểm tra va chạm AABB (hitbox vật cản đã thu nhỏ 10% so với mesh)
       if (!options.invincible && player.hitbox.intersectsBox(obs.hitbox)) {
         this.events.emit('player:crash', {
           obstacleType: obs.type,
@@ -48,12 +49,8 @@ export class CollisionSystem {
         return true;
       }
 
-      // 2. Kiểm tra Near-miss: đi ngang qua vật cản ở làn kề trong khoảng 0,2s mà không chạm
       if (!obs.nearMissChecked) {
         const halfLen = obs.spec.length / 2;
-        // Người chơi chạy về phía -Z nên khi vừa vượt qua mặt trước vật cản:
-        // player.z nằm trong khoảng [obs.worldZ - halfLen - window, obs.worldZ - halfLen]
-        // hoặc đang đi song song sát cạnh vật cản
         const passedFrontEdge =
           player.z <= obs.worldZ - halfLen &&
           player.z >= obs.worldZ - halfLen - nearMissWindowMeters;
@@ -65,7 +62,6 @@ export class CollisionSystem {
             if (diff < minLaneDiff) minLaneDiff = diff;
           }
 
-          // Làn kề: cách đúng 1 làn và không nằm trong cùng làn vật cản
           if (minLaneDiff === 1) {
             obs.nearMissChecked = true;
             this.events.emit('score:nearMiss', {
@@ -73,7 +69,6 @@ export class CollisionSystem {
               z: player.z,
             });
           } else {
-            // Đã vượt qua vật cản không ở làn kề → không cần xét lại
             obs.nearMissChecked = true;
           }
         }
@@ -81,5 +76,22 @@ export class CollisionSystem {
     }
 
     return false;
+  }
+
+  /** Kiểm tra nhặt tiền rơi (hitbox tiền rộng hơn vật cản để dễ thu) */
+  checkPickups(player: Player, pickups: readonly Pickup[]): void {
+    for (const pickup of pickups) {
+      if (!pickup.active) continue;
+      if (Math.abs(player.z - pickup.worldZ) > 3.5) continue;
+
+      if (player.hitbox.intersectsBox(pickup.hitbox)) {
+        pickup.deactivate();
+        this.events.emit('money:collect', {
+          kind: pickup.kind,
+          amount: pickup.amount,
+          z: pickup.worldZ,
+        });
+      }
+    }
   }
 }

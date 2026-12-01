@@ -1,19 +1,23 @@
 import * as THREE from 'three';
-import { CAMERA, COLLISION, PLAYER, RENDER, SPEED } from '../config';
+import { CAMERA, COLLISION, PHASE_1, PLAYER, RENDER } from '../config';
 import { EventBus } from './EventBus';
 import { GameLoop } from './GameLoop';
 import { Rng } from './Rng';
 import { StateMachine } from './StateMachine';
 import { Player } from '../entities/Player';
+import { Thief } from '../entities/Thief';
 import { InputManager } from '../input/InputManager';
 import { CollisionSystem } from '../systems/CollisionSystem';
+import { PhaseSystem } from '../systems/PhaseSystem';
+import { formatVnd, ScoreSystem } from '../systems/ScoreSystem';
+import { Hud } from '../ui/Hud';
 import { Road } from '../world/Road';
 import { SegmentManager } from '../world/SegmentManager';
 
 /**
  * Lớp điều phối chính của Chiến Dịch 141.
- * Phase 3: tích hợp SegmentManager (JSON + pooling), CollisionSystem (AABB + near-miss),
- * rung camera khi va chạm và màn hình GameOver tối giản có nút Chơi lại.
+ * Phase 4: tích hợp Tên cướp (Thief), tiền rơi (Pickup), PhaseSystem (Phase 1 0–120s),
+ * ScoreSystem và HUD tạm (thanh khoảng cách, đồng hồ, tiền, điểm).
  */
 export class Game {
   readonly events = new EventBus();
@@ -27,25 +31,26 @@ export class Game {
   private readonly loop: GameLoop;
   private readonly road: Road;
   private readonly player: Player;
+  private readonly thief: Thief;
   private readonly input: InputManager;
+  private readonly phase: PhaseSystem;
+  private readonly score: ScoreSystem;
   private readonly segments: SegmentManager;
   private readonly collision: CollisionSystem;
+  private readonly hud: Hud;
 
   // Đèn pha gắn theo xe
   private readonly headlight: THREE.SpotLight;
   private readonly headlightTarget = new THREE.Object3D();
 
-  // Trạng thái camera bám làn mềm, nghiêng nhẹ & rung khi va chạm
+  // Camera bám làn mềm, nghiêng nhẹ & rung khi va chạm
   private cameraX = 0;
   private cameraRoll = 0;
   private shakeTimer = 0;
 
-  // Trạng thái lượt chơi
-  private speed: number = SPEED.BASE_SPEED;
-  private distance = 0;
-  private nearMissCount = 0;
+  private speed: number = PHASE_1.START_SPEED;
 
-  // UI tạm thời của Phase 3 (GameOver + toast Near-miss)
+  // UI tạm thời GameOver + toast Near-miss
   private readonly gameOverEl: HTMLDivElement;
   private readonly gameOverStatsEl: HTMLParagraphElement;
   private readonly nearMissToastEl: HTMLDivElement;
@@ -69,14 +74,22 @@ export class Game {
   };
 
   private readonly onGlobalKeyDown = (e: KeyboardEvent): void => {
-    if (this.isDebug && e.code === 'KeyG' && !e.repeat) {
-      this.godMode = !this.godMode;
-      this.updateDebugOverlay();
-      return;
+    if (this.isDebug && !e.repeat) {
+      if (e.code === 'KeyG') {
+        this.godMode = !this.godMode;
+        this.updateDebugOverlay();
+        return;
+      }
+      if (e.code === 'KeyT' && this.state.is('Playing')) {
+        // Phím T khi debug: tua nhanh +15s để test mốc 45s / 60s / 90s / 120s
+        this.phase.debugSkipTime(15);
+        this.updateDebugOverlay();
+        return;
+      }
     }
 
     if (
-      this.state.is('GameOver') &&
+      (this.state.is('GameOver') || this.state.is('Win')) &&
       !e.repeat &&
       (e.code === 'KeyR' || e.code === 'Enter' || e.code === 'Space')
     ) {
@@ -117,7 +130,7 @@ export class Game {
       (container.clientHeight || window.innerHeight);
     this.camera = new THREE.PerspectiveCamera(CAMERA.FOV, aspect, CAMERA.NEAR, CAMERA.FAR);
 
-    // 4. Ánh sáng đêm (ambient nhẹ + ánh trăng + 1 đèn pha trước xe)
+    // 4. Ánh sáng đêm + 1 đèn pha trước xe
     const hemiLight = new THREE.HemisphereLight(0x3a4c7a, 0x0b1020, 0.75);
     this.scene.add(hemiLight);
 
@@ -137,23 +150,34 @@ export class Game {
     this.scene.add(this.headlightTarget);
     this.headlight.target = this.headlightTarget;
 
-    // 5. Đường 3 làn & hệ thống segment JSON
+    // 5. Đường 3 làn, Người chơi & Tên cướp
     this.road = new Road();
     this.scene.add(this.road.group);
-    this.segments = new SegmentManager(this.scene, this.rng, this.isDebug);
 
-    // 6. Người chơi + khung hitbox debug
     this.player = new Player(this.isDebug);
     this.scene.add(this.player.group);
     if (this.player.debugHelper) {
       this.scene.add(this.player.debugHelper);
     }
 
-    // 7. Điều khiển & va chạm
+    this.thief = new Thief();
+    this.scene.add(this.thief.group);
+
+    // 6. Hệ thống Phase 1, Score, Segment (dùng picker từ PhaseSystem), Input & Collision
+    this.phase = new PhaseSystem(this.events);
+    this.score = new ScoreSystem();
+    this.segments = new SegmentManager(
+      this.scene,
+      this.rng,
+      this.isDebug,
+      this.phase.createSegmentPicker(() => this.player.z),
+    );
     this.input = new InputManager(this.renderer.domElement);
     this.collision = new CollisionSystem(this.events);
 
-    // 8. UI tạm của Phase 3 (màn THUA + toast Near-miss)
+    // 7. HUD tạm + GameOver + Toast Near-miss
+    this.hud = new Hud(this.container, () => this.restart());
+
     const { overlay, stats } = this.createGameOverOverlay();
     this.gameOverEl = overlay;
     this.gameOverStatsEl = stats;
@@ -164,19 +188,31 @@ export class Game {
     this.nearMissToastEl.textContent = 'NEAR MISS! +25';
     this.container.appendChild(this.nearMissToastEl);
 
-    // 9. Overlay debug khi ?debug=1
+    // 8. Overlay debug khi ?debug=1
     if (this.isDebug) {
       this.debugEl = this.createDebugOverlay();
       this.container.appendChild(this.debugEl);
     }
 
-    // 10. Lắng nghe sự kiện va chạm & Near-miss
+    // 9. Lắng nghe sự kiện gameplay
     this.unsubscribers.push(
       this.events.on('player:crash', () => this.handleCrash()),
       this.events.on('score:nearMiss', () => this.handleNearMiss()),
+      this.events.on('money:collect', ({ amount }) => this.score.addMoney(amount)),
+      this.events.on('thief:restStart', () => {
+        this.thief.setResting(true);
+        this.hud.showThiefBubble('Cướp: "Hộc... hộc... mệt quá!"', PHASE_1.REST_MAX_DURATION);
+      }),
+      this.events.on('thief:restEnd', ({ burstLane }) => {
+        this.thief.setResting(false);
+        this.hud.showThiefBubble('Cướp: "Á! 141 tới sát rồi!"', 1.8);
+        // Rải đợt tiền dày từ vị trí cướp vừa rồ ga chạy tiếp
+        this.segments.spawnMoneyBurst(burstLane, this.thief.worldZ);
+      }),
+      this.events.on('phase:end', ({ finalGap }) => this.handlePhaseEnd(finalGap)),
     );
 
-    // 11. Vòng lặp game cố định 60Hz
+    // 10. Vòng lặp game cố định 60Hz
     this.loop = new GameLoop({
       update: (dt) => this.update(dt),
       render: (alpha) => this.render(alpha),
@@ -230,13 +266,25 @@ export class Game {
     this.input.setEnabled(false);
 
     this.gameOverStatsEl.textContent =
-      `Quãng đường: ${Math.floor(this.distance)} m · Near-miss: ${this.nearMissCount}`;
+      `Quãng đường: ${Math.floor(this.score.distance)} m · Điểm: ${this.score.totalScore.toLocaleString('vi-VN')}\n` +
+      `Tiền nhặt: ${formatVnd(this.score.money)} · Near-miss: ${this.score.nearMissCount}`;
     this.gameOverEl.classList.remove('hidden');
     this.updateDebugOverlay();
   }
 
+  private handlePhaseEnd(finalGap: number): void {
+    if (!this.state.is('Playing')) return;
+    this.state.transition('Win');
+    this.speed = 0;
+    this.input.setEnabled(false);
+
+    const gapBonus = this.score.applyPhase1GapBonus(finalGap);
+    this.hud.showPhaseEnd(finalGap, this.score.totalScore, this.score.money, gapBonus);
+    this.updateDebugOverlay();
+  }
+
   private handleNearMiss(): void {
-    this.nearMissCount += 1;
+    this.score.addNearMiss();
     this.nearMissToastTimer = 0.65;
     this.nearMissToastEl.classList.add('visible');
   }
@@ -251,15 +299,18 @@ export class Game {
     this.nearMissToastEl.classList.remove('visible');
     this.nearMissToastTimer = 0;
     this.shakeTimer = 0;
-    this.distance = 0;
-    this.nearMissCount = 0;
-    this.speed = SPEED.BASE_SPEED;
     this.cameraX = 0;
     this.cameraRoll = 0;
 
+    this.phase.reset();
+    this.score.reset();
+    this.speed = this.phase.currentSpeed;
+
     this.player.reset();
+    this.thief.reset();
     this.road.reset();
     this.segments.reset();
+    this.hud.reset();
     this.input.clearBuffer();
     this.input.setEnabled(true);
 
@@ -285,7 +336,6 @@ export class Game {
   }
 
   private update(dt: number): void {
-    // Rung camera khi vừa va chạm (vẫn chạy trong state GameOver)
     if (this.shakeTimer > 0) {
       this.shakeTimer = Math.max(0, this.shakeTimer - dt);
     }
@@ -299,24 +349,47 @@ export class Game {
 
     if (!this.state.is('Playing')) return;
 
-    // 1. Cập nhật chuyển động & trạng thái người chơi trước
-    this.player.update(dt, this.speed);
+    // 1. Cập nhật đồng hồ Phase 1, tốc độ theo bậc & khoảng cách gap
+    this.phase.update(dt, this.thief.lane);
+    if (!this.state.is('Playing')) return;
 
-    // 2. Tiêu thụ lệnh từ buffer 0,15s, rồi giảm TTL các lệnh còn lại
+    this.speed = this.phase.currentSpeed;
+
+    // 2. Cập nhật người chơi + tiêu thụ lệnh buffer 0,15s
+    this.player.update(dt, this.speed);
     this.input.consume((action) => this.player.handleAction(action));
     this.input.update(dt);
 
-    // 3. Quãng đường, đường vô tận & segment vật cản
-    this.distance += this.speed * dt;
+    // 3. Quãng đường, đường vô tận, segment (vật cản + tiền) & tên cướp
+    this.score.addDistance(this.speed * dt);
     this.road.update(this.player.z);
-    this.segments.update(this.player.z);
+    this.segments.update(dt, this.player.z);
+    this.thief.update(dt, this.player.z, this.phase.gap, this.segments.activeObstacles, this.rng);
 
-    // 4. Kiểm tra va chạm AABB & Near-miss
-    this.collision.update(this.player, this.segments.activeObstacles, this.speed, {
-      invincible: this.godMode,
-    });
+    // 4. Va chạm vật cản, Near-miss & nhặt tiền
+    const crashed = this.collision.update(
+      this.player,
+      this.segments.activeObstacles,
+      this.speed,
+      { invincible: this.godMode },
+    );
+    if (!crashed) {
+      this.collision.checkPickups(this.player, this.segments.activePickups);
+    }
 
-    // 5. Camera bám làn mềm (lerp) và nghiêng nhẹ khi đổi làn
+    // 5. Cập nhật HUD
+    this.hud.update(
+      {
+        phaseLabel: 'PHASE 1',
+        remainingSec: this.phase.remaining,
+        gap: this.phase.gap,
+        money: this.score.money,
+        score: this.score.totalScore,
+      },
+      dt,
+    );
+
+    // 6. Camera bám làn mềm & nghiêng nhẹ khi đổi làn
     const targetCamX = this.player.x * CAMERA.FOLLOW_X_FACTOR;
     const followAlpha = 1 - Math.exp(-CAMERA.FOLLOW_LERP * dt);
     this.cameraX = THREE.MathUtils.lerp(this.cameraX, targetCamX, followAlpha);
@@ -335,7 +408,6 @@ export class Game {
   }
 
   private render(alpha: number): void {
-    // Khi đã dừng ở GameOver thì giữ nguyên vị trí cuối (alpha = 1)
     const renderAlpha = this.state.is('Playing') ? alpha : 1;
     this.player.syncVisual(renderAlpha);
     this.syncCameraAndHeadlight(this.player.renderX, this.player.renderY, this.player.renderZ);
@@ -374,13 +446,12 @@ export class Game {
   private updateDebugOverlay(): void {
     if (!this.debugEl) return;
     const { geometries, textures } = this.renderer.info.memory;
-    const laneNames = ['Trái (0)', 'Giữa (1)', 'Phải (2)'];
     this.debugEl.textContent =
       `FPS: ${this.loop.fps} | State: ${this.state.current}${this.godMode ? ' [GOD]' : ''}\n` +
-      `Speed: ${this.speed.toFixed(1)} m/s | Dist: ${Math.floor(this.distance)} m | NM: ${this.nearMissCount}\n` +
-      `Lane: ${laneNames[this.player.lane]} | Player: ${this.player.state} | BoxH: ${this.player.hitboxHeight.toFixed(2)}m\n` +
-      `Biome: ${this.segments.activeBiome} | ActiveObs: ${this.segments.activeObstacles.length}\n` +
-      `Mem: ${geometries} geo / ${textures} tex | [G] GodMode`;
+      `Time: ${this.phase.elapsed.toFixed(1)}s / 120s | Speed: ${this.speed.toFixed(1)} m/s\n` +
+      `Gap: ${this.phase.gap.toFixed(1)}m${this.phase.isThiefResting ? ' (REST)' : ''} | Biome: ${this.segments.activeBiome}\n` +
+      `Obs: ${this.segments.activeObstacles.length} | Pickups: ${this.segments.activePickups.length} | Mem: ${geometries}g/${textures}t\n` +
+      `[G] GodMode | [T] +15s`;
   }
 
   dispose(): void {
@@ -392,8 +463,10 @@ export class Game {
 
     this.input.dispose();
     this.player.dispose();
+    this.thief.dispose();
     this.segments.dispose();
     this.road.dispose();
+    this.hud.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
     this.gameOverEl.remove();

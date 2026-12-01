@@ -109,6 +109,22 @@ function validateSegment(seg) {
     if (!VALID_MONEY_KINDS.has(m.kind)) errors.push(`money[${idx}]: kind không hợp lệ "${m.kind}"`);
     if (typeof m.z !== 'number' || m.z < 0 || m.z > SEGMENT_LENGTH) {
       errors.push(`money[${idx}]: z ngoài phạm vi [0, ${SEGMENT_LENGTH}]`);
+      return;
+    }
+
+    // Đảm bảo vệt tiền không đặt trùng vào vật cản đổi làn (lane-only)
+    const count = m.kind === 'trail' ? Math.max(1, m.count ?? 5) : 1;
+    for (let i = 0; i < count; i++) {
+      const mz = m.z + i * 2.6;
+      for (const s of spans) {
+        if (s.rule.avoid !== 'lane') continue;
+        if (!s.lanes.includes(m.lane)) continue;
+        if (mz >= s.zStart - 0.6 && mz <= s.zEnd + 0.6) {
+          errors.push(
+            `money[${idx}] (tờ #${i + 1} tại lane=${m.lane}, z=${mz.toFixed(1)}): đặt trùng vật cản đổi làn "${s.obs.type}"`,
+          );
+        }
+      }
     }
   });
 
