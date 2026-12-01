@@ -1,0 +1,60 @@
+/* Chiến Dịch 141 — design tokens khởi đầu. Cập nhật giá trị sau khi làm D0, giữ nguyên tên biến. */
+/* Cài font: npm i @fontsource/anton-sc @fontsource-variable/playpen-sans */
+/* Gói fontsource khai báo unicode-range theo subset, trình duyệt chỉ tải phần latin + vietnamese thực sự dùng. */
+@import '@fontsource/anton-sc';
+@import '@fontsource-variable/playpen-sans';
+
+:root {
+  /* Màu */
+  --color-bg: #0b1020;
+  --color-bg-elevated: #1a2240;
+  --color-asphalt: #2a2e38;
+  --color-primary: #f5d90a;   /* vàng phản quang — CSGT, nút chính */
+  --color-danger: #e23b2e;    /* đỏ tín hiệu — cướp, cảnh báo */
+  --color-cscd: #4f6b3a;      /* xanh CSCĐ */
+  --color-neon-pink: #ff4d9d;
+  --color-neon-cyan: #29e3f0;
+  --color-paper: #f4ebd9;     /* giấy bảng hiệu */
+  --color-ink: #121212;
+  --color-money-10k: #c69a5b;
+  --color-money-100k: #3fae6a;
+  --color-money-500k: #3aa7c9;
+
+  /* Font */
+  --font-display: 'Anton SC', 'Arial Narrow', sans-serif;      /* tiêu đề, số lớn HUD — chỉ weight 400 */
+  --font-body: 'Playpen Sans Variable', system-ui, sans-serif; /* nội dung, UI, thoại */
+
+  /* Cỡ chữ (màn dọc 390×844) */
+  --fs-display: 40px;
+  --fs-h1: 28px;
+  --fs-h2: 22px;
+  --fs-body: 16px;
+  --fs-caption: 13px;
+  --fs-hud-number: 24px;
+
+  /* Hình khối */
+  --radius-button: 10px;
+  --radius-panel: 12px;
+  --border-thick: 3px solid var(--color-ink);
+  --shadow-hard: 4px 4px 0 var(--color-ink);
+  --button-min-height: 56px;
+
+  /* Khoảng cách */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* Chuyển động */
+  --dur-fast: 150ms;
+  --dur-base: 250ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hud-number,
+.money {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+}
