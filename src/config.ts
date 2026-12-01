@@ -77,6 +77,167 @@ export const PLAYER = {
   LEAN_ANGLE: 0.24,
 } as const;
 
+export type AvoidAction = 'lane' | 'jump' | 'slide';
+export type Biome = 'city' | 'residential';
+
+export interface ObstacleSpec {
+  readonly avoid: AvoidAction;
+  readonly width: number;
+  readonly height: number;
+  readonly length: number;
+  /** Độ cao đáy vật cản so với mặt đường (0 cho vật dưới đất, > 0.9 cho vật treo chui) */
+  readonly yBottom: number;
+  readonly color: number;
+  readonly accentColor: number;
+  /** Cho phép phủ nhiều làn (1–3 làn) qua thuộc tính lanes[] */
+  readonly multiLane: boolean;
+  /** Nếu giới hạn chỉ xuất hiện ở 1 biome cụ thể */
+  readonly onlyBiome?: Biome;
+}
+
+/**
+ * 10 loại vật cản cốt lõi theo GDD & Phase 3.
+ * Vật cản chui có yBottom = 1.05m: đứng (1.55m) sẽ vấp, chui (0.775m) sẽ lọt an toàn.
+ * Vật cản nhảy có height <= 0.78m: nhảy đỉnh 1.6m sẽ vượt qua thoải mái.
+ */
+export const OBSTACLES = {
+  // Nhóm ĐỔI LÀN
+  motorbike: {
+    avoid: 'lane',
+    width: 0.85,
+    height: 1.45,
+    length: 2.0,
+    yBottom: 0,
+    color: 0xb83b5e,
+    accentColor: 0xff6b6b,
+    multiLane: false,
+  },
+  taxi: {
+    avoid: 'lane',
+    width: 1.6,
+    height: 1.5,
+    length: 4.0,
+    yBottom: 0,
+    color: 0xe6b800,
+    accentColor: 0x1e222d,
+    multiLane: false,
+  },
+  bus: {
+    avoid: 'lane',
+    width: 1.85,
+    height: 2.75,
+    length: 6.2,
+    yBottom: 0,
+    color: 0x2a7de1,
+    accentColor: 0xf4ebd9,
+    multiLane: false,
+  },
+  cargoTricycle: {
+    avoid: 'lane',
+    width: 1.38,
+    height: 1.65,
+    length: 3.1,
+    yBottom: 0,
+    color: 0x5d7a47,
+    accentColor: 0xc99a5b,
+    multiLane: false,
+  },
+
+  // Nhóm NHẢY
+  pothole: {
+    avoid: 'jump',
+    width: 1.55,
+    height: 0.24,
+    length: 1.7,
+    yBottom: 0,
+    color: 0x161a24,
+    accentColor: 0xff7a2f,
+    multiLane: false,
+  },
+  lowBarrier: {
+    avoid: 'jump',
+    width: 1.75,
+    height: 0.7,
+    length: 0.55,
+    yBottom: 0,
+    color: 0xe23b2e,
+    accentColor: 0xf4ebd9,
+    multiLane: true,
+  },
+  streetVendor: {
+    avoid: 'jump',
+    width: 1.48,
+    height: 0.76,
+    length: 1.35,
+    yBottom: 0,
+    color: 0xd97724,
+    accentColor: 0xf5d90a,
+    multiLane: false,
+  },
+
+  // Nhóm CHUI (treo cao yBottom = 1.05m)
+  hangingSign: {
+    avoid: 'slide',
+    width: 1.9,
+    height: 1.05,
+    length: 0.45,
+    yBottom: 1.05,
+    color: 0xff4d9d,
+    accentColor: 0x29e3f0,
+    multiLane: true,
+  },
+  boomGate: {
+    avoid: 'slide',
+    width: 1.95,
+    height: 0.34,
+    length: 0.3,
+    yBottom: 1.05,
+    color: 0xf5d90a,
+    accentColor: 0x121212,
+    multiLane: true,
+  },
+  clothesline: {
+    avoid: 'slide',
+    width: 1.95,
+    height: 0.68,
+    length: 0.28,
+    yBottom: 1.05,
+    color: 0x62d2a2,
+    accentColor: 0xf4ebd9,
+    multiLane: true,
+    onlyBiome: 'residential',
+  },
+} as const satisfies Record<string, ObstacleSpec>;
+
+export type ObstacleType = keyof typeof OBSTACLES;
+
+export const SEGMENT = {
+  /** Chiều dài cố định mỗi segment (mét) */
+  LENGTH: 120,
+  /** Khoảng trống an toàn đầu & cuối mỗi segment (mét) */
+  SAFE_MARGIN: 10,
+  /** Luôn giữ 3 segment hoạt động phía trước người chơi */
+  ACTIVE_AHEAD_COUNT: 3,
+  /** Khoảng đệm sau lưng trước khi dọn segment cũ */
+  DESPAWN_BEHIND_PLAYER: 20,
+  /** Thời gian phản xạ tối thiểu giữa 2 hàng vật cản (giây) */
+  MIN_ROW_GAP_TIME: 0.6,
+  /** Tốc độ tham chiếu tối đa (Phase 2 Casual = 28 m/s) khi validate khoảng cách hàng */
+  VALIDATE_MAX_SPEED: 28,
+  /** Không lặp lại segment trong N lần gần nhất (khi đủ số lượng segment) */
+  NO_REPEAT_HISTORY: 3,
+} as const;
+
+export const COLLISION = {
+  /** Hitbox vật cản nhỏ hơn hình vẽ 10% để công bằng */
+  OBSTACLE_HITBOX_SHRINK: 0.1,
+  /** Cửa sổ thời gian (giây) để tính Near-miss khi đi sát làn kề */
+  NEAR_MISS_TIME_WINDOW: 0.2,
+  /** Rung camera khi va chạm */
+  CAMERA_SHAKE_DURATION: 0.4,
+  CAMERA_SHAKE_INTENSITY: 0.32,
+} as const;
+
 export const CAMERA = {
   FOV: 60,
   NEAR: 0.1,
@@ -122,4 +283,5 @@ export const COLORS = {
   PLAYER_BODY: 0x2f6fed,
   PLAYER_ACCENT: 0xf5d90a,
   DEBUG_HITBOX: 0x29e3f0,
+  DEBUG_OBSTACLE_HITBOX: 0xe23b2e,
 } as const;

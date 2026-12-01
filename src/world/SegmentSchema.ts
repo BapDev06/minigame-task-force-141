@@ -1,0 +1,235 @@
+import { OBSTACLES, SEGMENT, type Biome, type ObstacleType } from '../config';
+import type { LaneIndex } from './LaneSystem';
+
+export type SegmentDifficulty = 1 | 2 | 3;
+
+export interface ObstaclePlacement {
+  type: ObstacleType;
+  lane: LaneIndex;
+  /** Vị trí dọc theo segment tính từ đầu segment (0 → 120m) */
+  z: number;
+  /** Danh sách làn bị phủ (dành cho vật cản 1–3 làn như lowBarrier, clothesline...) */
+  lanes?: LaneIndex[];
+}
+
+export interface MoneyPlacement {
+  lane: LaneIndex;
+  z: number;
+  kind: 'trail' | 'bundle' | 'stack';
+  count?: number;
+}
+
+export interface BuffSlotPlacement {
+  lane: LaneIndex;
+  z: number;
+}
+
+export interface SegmentData {
+  id: string;
+  biome: Biome;
+  difficulty: SegmentDifficulty;
+  length: number;
+  obstacles: ObstaclePlacement[];
+  money: MoneyPlacement[];
+  buffSlots: BuffSlotPlacement[];
+}
+
+const VALID_BIOMES: readonly Biome[] = ['city', 'residential'];
+const VALID_LANES = new Set<number>([0, 1, 2]);
+const VALID_MONEY_KINDS = new Set<string>(['trail', 'bundle', 'stack']);
+
+export function isObstacleType(value: string): value is ObstacleType {
+  return Object.prototype.hasOwnProperty.call(OBSTACLES, value);
+}
+
+/** Lấy danh sách làn chuẩn hóa (đã sắp xếp tăng dần) của 1 vật cản */
+export function resolveObstacleLanes(item: ObstaclePlacement): LaneIndex[] {
+  if (item.lanes && item.lanes.length > 0) {
+    return [...new Set(item.lanes)].sort((a, b) => a - b) as LaneIndex[];
+  }
+  return [item.lane];
+}
+
+/**
+ * Kiểm tra tính hợp lệ của 1 segment JSON theo đầy đủ quy tắc GDD & Phase 3.
+ * Trả về danh sách lỗi (mảng rỗng = hợp lệ).
+ */
+export function validateSegmentData(
+  raw: unknown,
+  maxSpeed: number = SEGMENT.VALIDATE_MAX_SPEED,
+): string[] {
+  const errors: string[] = [];
+
+  if (!raw || typeof raw !== 'object') {
+    return ['Segment phải là một object JSON'];
+  }
+
+  const seg = raw as Partial<SegmentData>;
+
+  if (typeof seg.id !== 'string' || seg.id.trim().length === 0) {
+    errors.push('Thiếu hoặc sai trường id');
+  }
+  if (!seg.biome || !VALID_BIOMES.includes(seg.biome)) {
+    errors.push(`biome không hợp lệ: ${String(seg.biome)}`);
+  }
+  if (seg.difficulty !== 1 && seg.difficulty !== 2 && seg.difficulty !== 3) {
+    errors.push(`difficulty phải là 1, 2 hoặc 3 (nhận: ${String(seg.difficulty)})`);
+  }
+  if (seg.length !== SEGMENT.LENGTH) {
+    errors.push(`length phải bằng ${SEGMENT.LENGTH}m (nhận: ${String(seg.length)})`);
+  }
+  if (!Array.isArray(seg.obstacles)) {
+    errors.push('obstacles phải là mảng');
+  }
+  if (!Array.isArray(seg.money)) {
+    errors.push('money phải là mảng');
+  }
+  if (!Array.isArray(seg.buffSlots)) {
+    errors.push('buffSlots phải là mảng');
+  }
+
+  if (errors.length > 0) {
+    return errors;
+  }
+
+  const obstacles = seg.obstacles as ObstaclePlacement[];
+  const money = seg.money as MoneyPlacement[];
+  const buffSlots = seg.buffSlots as BuffSlotPlacement[];
+
+  interface SpanEntry {
+    index: number;
+    item: ObstaclePlacement;
+    zStart: number;
+    zEnd: number;
+    lanes: LaneIndex[];
+  }
+
+  const spans: SpanEntry[] = [];
+
+  obstacles.forEach((obs, idx) => {
+    if (!isObstacleType(obs.type)) {
+      errors.push(`obstacles[${idx}]: loại vật cản không hợp lệ "${String(obs.type)}"`);
+      return;
+    }
+
+    const spec = OBSTACLES[obs.type];
+
+    if (!VALID_LANES.has(obs.lane)) {
+      errors.push(`obstacles[${idx}]: lane phải thuộc 0|1|2`);
+    }
+
+    const lanes = resolveObstacleLanes(obs);
+    for (const ln of lanes) {
+      if (!VALID_LANES.has(ln)) {
+        errors.push(`obstacles[${idx}]: lanes chứa làn không hợp lệ ${String(ln)}`);
+      }
+    }
+    if (lanes.length > 1 && !spec.multiLane) {
+      errors.push(`obstacles[${idx}]: loại "${obs.type}" không hỗ trợ phủ nhiều làn`);
+    }
+    // Kiểm tra các làn phải liền kề nhau khi dùng multiLane
+    if (lanes.length > 1) {
+      for (let i = 1; i < lanes.length; i++) {
+        if (lanes[i] - lanes[i - 1] !== 1) {
+          errors.push(`obstacles[${idx}]: lanes phải liền kề nhau (${lanes.join(',')})`);
+          break;
+        }
+      }
+    }
+
+    // Dây phơi đồ chỉ được xuất hiện ở khu dân cư (residential)
+    if ('onlyBiome' in spec && spec.onlyBiome && spec.onlyBiome !== seg.biome) {
+      errors.push(
+        `obstacles[${idx}]: "${obs.type}" chỉ được phép xuất hiện ở biome "${spec.onlyBiome}", không được có ở "${seg.biome}"`,
+      );
+    }
+
+    if (typeof obs.z !== 'number' || Number.isNaN(obs.z)) {
+      errors.push(`obstacles[${idx}]: z phải là số`);
+      return;
+    }
+
+    const halfLen = spec.length / 2;
+    const zStart = obs.z - halfLen;
+    const zEnd = obs.z + halfLen;
+
+    // 10m đầu và 10m cuối phải để trống cả 3 làn
+    if (zStart < SEGMENT.SAFE_MARGIN || zEnd > SEGMENT.LENGTH - SEGMENT.SAFE_MARGIN) {
+      errors.push(
+        `obstacles[${idx}] (${obs.type} tại z=${obs.z}): vi phạm vùng trống ${SEGMENT.SAFE_MARGIN}m đầu/cuối (chiếm [${zStart.toFixed(1)}, ${zEnd.toFixed(1)}])`,
+      );
+    }
+
+    spans.push({ index: idx, item: obs, zStart, zEnd, lanes });
+  });
+
+  // Kiểm tra money và buffSlots theo schema
+  money.forEach((m, idx) => {
+    if (!VALID_LANES.has(m.lane)) {
+      errors.push(`money[${idx}]: lane phải thuộc 0|1|2`);
+    }
+    if (!VALID_MONEY_KINDS.has(m.kind)) {
+      errors.push(`money[${idx}]: kind không hợp lệ "${String(m.kind)}"`);
+    }
+    if (typeof m.z !== 'number' || m.z < 0 || m.z > SEGMENT.LENGTH) {
+      errors.push(`money[${idx}]: z ngoài phạm vi [0, ${SEGMENT.LENGTH}]`);
+    }
+  });
+
+  buffSlots.forEach((b, idx) => {
+    if (!VALID_LANES.has(b.lane)) {
+      errors.push(`buffSlots[${idx}]: lane phải thuộc 0|1|2`);
+    }
+    if (typeof b.z !== 'number' || b.z < SEGMENT.SAFE_MARGIN || b.z > SEGMENT.LENGTH - SEGMENT.SAFE_MARGIN) {
+      errors.push(`buffSlots[${idx}]: z nên nằm trong [${SEGMENT.SAFE_MARGIN}, ${SEGMENT.LENGTH - SEGMENT.SAFE_MARGIN}]`);
+    }
+  });
+
+  // Gom vật cản chồng/gần nhau theo Z thành các "hàng" (row) để kiểm tra thế bí & khoảng cách 0,6s
+  const sorted = [...spans].sort((a, b) => a.zStart - b.zStart);
+  const rows: { zStart: number; zEnd: number; entries: SpanEntry[] }[] = [];
+  const ROW_MERGE_TOLERANCE = 2.0;
+
+  for (const entry of sorted) {
+    const lastRow = rows[rows.length - 1];
+    if (lastRow && entry.zStart <= lastRow.zEnd + ROW_MERGE_TOLERANCE) {
+      lastRow.entries.push(entry);
+      lastRow.zEnd = Math.max(lastRow.zEnd, entry.zEnd);
+    } else {
+      rows.push({ zStart: entry.zStart, zEnd: entry.zEnd, entries: [entry] });
+    }
+  }
+
+  const minGapMeters = SEGMENT.MIN_ROW_GAP_TIME * maxSpeed;
+
+  rows.forEach((row, rowIdx) => {
+    // Kiểm tra: mọi hàng phải có ít nhất 1 làn có thể vượt qua (trống, nhảy được hoặc chui được)
+    const laneBlockedHard = [false, false, false];
+    for (const entry of row.entries) {
+      const spec = OBSTACLES[entry.item.type];
+      if (spec.avoid === 'lane') {
+        for (const ln of entry.lanes) {
+          laneBlockedHard[ln] = true;
+        }
+      }
+    }
+    if (laneBlockedHard[0] && laneBlockedHard[1] && laneBlockedHard[2]) {
+      errors.push(
+        `Hàng vật cản #${rowIdx + 1} (z=${row.zStart.toFixed(1)}..${row.zEnd.toFixed(1)}): chặn kín cả 3 làn bằng vật cản đổi làn, không thể vượt qua`,
+      );
+    }
+
+    // Kiểm tra khoảng cách giữa 2 hàng liên tiếp >= 0.6s ở tốc độ tối đa
+    if (rowIdx > 0) {
+      const prevRow = rows[rowIdx - 1];
+      const gap = row.zStart - prevRow.zEnd;
+      if (gap < minGapMeters) {
+        errors.push(
+          `Khoảng cách giữa hàng #${rowIdx} (kết thúc ${prevRow.zEnd.toFixed(1)}m) và hàng #${rowIdx + 1} (bắt đầu ${row.zStart.toFixed(1)}m) chỉ là ${gap.toFixed(1)}m < tối thiểu ${minGapMeters.toFixed(1)}m (${SEGMENT.MIN_ROW_GAP_TIME}s ở ${maxSpeed} m/s)`,
+        );
+      }
+    }
+  });
+
+  return errors;
+}

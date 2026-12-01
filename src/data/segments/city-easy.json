@@ -1,0 +1,22 @@
+{
+  "id": "city-easy",
+  "biome": "city",
+  "difficulty": 1,
+  "length": 120,
+  "obstacles": [
+    { "type": "motorbike", "lane": 1, "z": 20 },
+    { "type": "pothole", "lane": 0, "z": 42 },
+    { "type": "taxi", "lane": 2, "z": 66 },
+    { "type": "lowBarrier", "lane": 1, "z": 90, "lanes": [0, 1] },
+    { "type": "hangingSign", "lane": 1, "z": 108 }
+  ],
+  "money": [
+    { "lane": 0, "z": 16, "kind": "trail", "count": 5 },
+    { "lane": 2, "z": 42, "kind": "trail", "count": 5 },
+    { "lane": 1, "z": 66, "kind": "bundle" },
+    { "lane": 1, "z": 108, "kind": "stack" }
+  ],
+  "buffSlots": [
+    { "lane": 1, "z": 54 }
+  ]
+}

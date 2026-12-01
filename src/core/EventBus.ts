@@ -1,12 +1,14 @@
+import type { ObstacleType } from '../config';
 import type { GameState } from './StateMachine';
 
 /**
  * Định nghĩa toàn bộ sự kiện nội bộ của game theo kiểu an toàn (typed).
- * Các phase sau sẽ mở rộng thêm event gameplay tại đây.
  */
 export interface GameEvents {
   'state:change': { from: GameState | null; to: GameState };
   'loop:pause': { paused: boolean };
+  'player:crash': { obstacleType: ObstacleType; z: number };
+  'score:nearMiss': { obstacleType: ObstacleType; z: number };
 }
 
 type EventKey = keyof GameEvents;
@@ -45,7 +47,6 @@ export class EventBus {
   emit<K extends EventKey>(event: K, payload: GameEvents[K]): void {
     const set = this.listeners.get(event);
     if (!set) return;
-    // Duyệt trên bản sao để listener có thể tự gỡ mình trong lúc emit
     for (const listener of [...set]) {
       (listener as Listener<K>)(payload);
     }

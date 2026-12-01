@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
+    "validate:segments": "node scripts/validate-segments.mjs",
     "format": "prettier --write \"src/**/*.{ts,css}\"",
     "preview": "vite preview"
   },

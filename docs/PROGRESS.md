@@ -47,3 +47,25 @@
 
 ### Việc còn lại
 - Sang **Phase 3**: hệ thống segment JSON (`SegmentManager`), 3 loại vật cản cơ bản (đổi làn / nhảy / chui), va chạm AABB (hitbox vật cản nhỏ hơn hình ~10%), vấp là thua và màn Game Over tối giản.
+
+---
+
+## Phase 3 — Hệ thống segment + vật cản + va chạm
+
+### Việc đã làm
+- Cập nhật `src/config.ts`: định nghĩa đầy đủ 10 loại vật cản (`OBSTACLES`: đổi làn `motorbike`/`taxi`/`bus`/`cargoTricycle`; nhảy `pothole`/`lowBarrier`/`streetVendor`; chui `hangingSign`/`boomGate`/`clothesline`), hằng số `SEGMENT` (dài 120m, trống 10m đầu/cuối, 3 segment phía trước, khoảng cách hàng tối thiểu 0,6s ở 28 m/s) và `COLLISION` (thu nhỏ hitbox vật cản 10%, cửa sổ Near-miss 0,2s, camera shake).
+- Tạo `src/world/SegmentSchema.ts`: định nghĩa schema TypeScript cho segment JSON (`obstacles`, `money`, `buffSlots`) và hàm `validateSegmentData()` kiểm tra đủ luật khi load.
+- Tạo 4 segment mẫu trong `src/data/segments/`: `city-easy.json`, `city-medium.json`, `residential-easy.json`, `residential-medium.json` (tự động nạp bằng `import.meta.glob`, thêm segment mới chỉ cần thêm file JSON).
+- Tạo `src/entities/Obstacle.ts`: thực thể vật cản tái sử dụng theo cơ chế object pooling, dùng chung 1 `unitBox` geometry + material cache theo loại (không rò bộ nhớ), hình dáng phân biệt rõ 3 cách né (xe có đèn hậu đỏ; vật nhảy thấp có viền sáng trên; vật chui treo cao `yBottom = 1.05m` kèm 2 cột chống trang trí), hitbox thu nhỏ 10% so với mesh, có `Box3Helper` đỏ khi `?debug=1`.
+- Tạo `src/world/SegmentManager.ts`: luôn giữ 3 segment phía trước, nhận `pickNext(context)` từ bên ngoài (mặc định đổi biome mỗi 4 segment + tránh lặp 3 segment gần nhất), trả vật cản đã qua về pool, có `reset()` dọn sạch khi chơi lại.
+- Tạo `src/systems/CollisionSystem.ts` & cập nhật `src/core/EventBus.ts`: kiểm tra AABB player vs obstacle (emit `player:crash`) và Near-miss làn kề trong 0,2s (emit `score:nearMiss`).
+- Cập nhật `src/core/Game.ts` & `src/style.css`: xử lý va chạm (dừng xe, rung camera, hiện màn hình **THUA** tối giản + nút **Chơi lại** / phím `Enter`/`Space`/`R`), toast `NEAR MISS! +25`, và phím `G` bật/tắt bất tử khi `?debug=1`.
+- Tạo script `scripts/validate-segments.mjs` và lệnh `npm run validate:segments` trong `package.json`.
+
+### Giả định đã chọn
+- Dùng tốc độ tối đa tham chiếu `28 m/s` (Casual Phase 2) để tính khoảng cách tối thiểu giữa 2 hàng vật cản (`0.6s × 28 = 16.8m`) nhằm đảm bảo mọi segment đều an toàn cho cả Phase 1 và Phase 2.
+- Segment đầu tiên bắt đầu tại `z = -24m` để người chơi có khoảng ~1,5 giây quan sát đường khi mới vào hoặc vừa bấm Chơi lại.
+- Hai cột chống bên lề của vật cản chui (`hangingSign`, `boomGate`, `clothesline`) chỉ mang tính thị giác, không nằm trong hitbox AABB.
+
+### Việc còn lại
+- Sang **Phase 4**: thực thể Tên cướp (`Thief`), thanh khoảng cách, vệt tiền rơi (`Pickup`), nhặt tiền và cộng điểm.

@@ -1,0 +1,25 @@
+{
+  "id": "residential-medium",
+  "biome": "residential",
+  "difficulty": 2,
+  "length": 120,
+  "obstacles": [
+    { "type": "cargoTricycle", "lane": 0, "z": 20 },
+    { "type": "streetVendor", "lane": 1, "z": 20 },
+    { "type": "boomGate", "lane": 1, "z": 44, "lanes": [1, 2] },
+    { "type": "motorbike", "lane": 0, "z": 44 },
+    { "type": "clothesline", "lane": 1, "z": 68, "lanes": [0, 1, 2] },
+    { "type": "cargoTricycle", "lane": 2, "z": 94 },
+    { "type": "streetVendor", "lane": 0, "z": 94 }
+  ],
+  "money": [
+    { "lane": 2, "z": 18, "kind": "trail", "count": 5 },
+    { "lane": 1, "z": 44, "kind": "bundle" },
+    { "lane": 1, "z": 68, "kind": "stack" },
+    { "lane": 1, "z": 94, "kind": "trail", "count": 5 }
+  ],
+  "buffSlots": [
+    { "lane": 2, "z": 56 },
+    { "lane": 1, "z": 80 }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "id": "city-medium",
+  "biome": "city",
+  "difficulty": 2,
+  "length": 120,
+  "obstacles": [
+    { "type": "bus", "lane": 0, "z": 20 },
+    { "type": "motorbike", "lane": 2, "z": 20 },
+    { "type": "hangingSign", "lane": 1, "z": 44, "lanes": [1, 2] },
+    { "type": "taxi", "lane": 0, "z": 44 },
+    { "type": "lowBarrier", "lane": 1, "z": 68, "lanes": [0, 1] },
+    { "type": "motorbike", "lane": 2, "z": 68 },
+    { "type": "bus", "lane": 1, "z": 96 },
+    { "type": "pothole", "lane": 0, "z": 96 }
+  ],
+  "money": [
+    { "lane": 1, "z": 16, "kind": "trail", "count": 6 },
+    { "lane": 1, "z": 44, "kind": "stack" },
+    { "lane": 2, "z": 96, "kind": "bundle" }
+  ],
+  "buffSlots": [
+    { "lane": 2, "z": 56 },
+    { "lane": 0, "z": 82 }
+  ]
+}

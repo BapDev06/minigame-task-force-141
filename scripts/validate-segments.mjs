@@ -1,0 +1,221 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const SEGMENTS_DIR = path.resolve(__dirname, '../src/data/segments');
+
+const SEGMENT_LENGTH = 120;
+const SAFE_MARGIN = 10;
+const MIN_ROW_GAP_TIME = 0.6;
+const VALIDATE_MAX_SPEED = 28;
+const MIN_ROW_GAP_METERS = MIN_ROW_GAP_TIME * VALIDATE_MAX_SPEED;
+const ROW_MERGE_TOLERANCE = 2.0;
+
+const OBSTACLE_RULES = {
+  motorbike: { avoid: 'lane', length: 2.0, multiLane: false },
+  taxi: { avoid: 'lane', length: 4.0, multiLane: false },
+  bus: { avoid: 'lane', length: 6.2, multiLane: false },
+  cargoTricycle: { avoid: 'lane', length: 3.1, multiLane: false },
+  pothole: { avoid: 'jump', length: 1.7, multiLane: false },
+  lowBarrier: { avoid: 'jump', length: 0.55, multiLane: true },
+  streetVendor: { avoid: 'jump', length: 1.35, multiLane: false },
+  hangingSign: { avoid: 'slide', length: 0.45, multiLane: true },
+  boomGate: { avoid: 'slide', length: 0.3, multiLane: true },
+  clothesline: { avoid: 'slide', length: 0.28, multiLane: true, onlyBiome: 'residential' },
+};
+
+const VALID_BIOMES = new Set(['city', 'residential']);
+const VALID_LANES = new Set([0, 1, 2]);
+const VALID_MONEY_KINDS = new Set(['trail', 'bundle', 'stack']);
+
+function validateSegment(seg) {
+  const errors = [];
+  if (!seg || typeof seg !== 'object') {
+    return ['File JSON phải là một object'];
+  }
+
+  if (typeof seg.id !== 'string' || seg.id.trim() === '') errors.push('Thiếu hoặc sai trường id');
+  if (!VALID_BIOMES.has(seg.biome)) errors.push(`biome không hợp lệ: ${seg.biome}`);
+  if (![1, 2, 3].includes(seg.difficulty)) errors.push(`difficulty phải là 1|2|3 (nhận: ${seg.difficulty})`);
+  if (seg.length !== SEGMENT_LENGTH) errors.push(`length phải bằng ${SEGMENT_LENGTH} (nhận: ${seg.length})`);
+  if (!Array.isArray(seg.obstacles)) errors.push('obstacles phải là mảng');
+  if (!Array.isArray(seg.money)) errors.push('money phải là mảng');
+  if (!Array.isArray(seg.buffSlots)) errors.push('buffSlots phải là mảng');
+
+  if (errors.length > 0) return errors;
+
+  const spans = [];
+
+  seg.obstacles.forEach((obs, idx) => {
+    const rule = OBSTACLE_RULES[obs.type];
+    if (!rule) {
+      errors.push(`obstacles[${idx}]: loại vật cản không hợp lệ "${obs.type}"`);
+      return;
+    }
+
+    if (!VALID_LANES.has(obs.lane)) {
+      errors.push(`obstacles[${idx}]: lane phải thuộc 0|1|2`);
+    }
+
+    const lanes =
+      Array.isArray(obs.lanes) && obs.lanes.length > 0
+        ? [...new Set(obs.lanes)].sort((a, b) => a - b)
+        : [obs.lane];
+
+    for (const ln of lanes) {
+      if (!VALID_LANES.has(ln)) {
+        errors.push(`obstacles[${idx}]: lanes chứa làn không hợp lệ (${ln})`);
+      }
+    }
+    if (lanes.length > 1 && !rule.multiLane) {
+      errors.push(`obstacles[${idx}]: loại "${obs.type}" không hỗ trợ phủ nhiều làn`);
+    }
+    if (lanes.length > 1) {
+      for (let i = 1; i < lanes.length; i++) {
+        if (lanes[i] - lanes[i - 1] !== 1) {
+          errors.push(`obstacles[${idx}]: lanes phải liền kề nhau (${lanes.join(',')})`);
+          break;
+        }
+      }
+    }
+
+    if (rule.onlyBiome && rule.onlyBiome !== seg.biome) {
+      errors.push(
+        `obstacles[${idx}]: "${obs.type}" chỉ được có ở biome "${rule.onlyBiome}", không được dùng trong "${seg.biome}"`,
+      );
+    }
+
+    if (typeof obs.z !== 'number' || Number.isNaN(obs.z)) {
+      errors.push(`obstacles[${idx}]: z phải là số`);
+      return;
+    }
+
+    const zStart = obs.z - rule.length / 2;
+    const zEnd = obs.z + rule.length / 2;
+
+    if (zStart < SAFE_MARGIN || zEnd > SEGMENT_LENGTH - SAFE_MARGIN) {
+      errors.push(
+        `obstacles[${idx}] (${obs.type} tại z=${obs.z}): vi phạm vùng trống ${SAFE_MARGIN}m đầu/cuối (chiếm [${zStart.toFixed(1)}, ${zEnd.toFixed(1)}])`,
+      );
+    }
+
+    spans.push({ obs, rule, zStart, zEnd, lanes });
+  });
+
+  seg.money.forEach((m, idx) => {
+    if (!VALID_LANES.has(m.lane)) errors.push(`money[${idx}]: lane phải thuộc 0|1|2`);
+    if (!VALID_MONEY_KINDS.has(m.kind)) errors.push(`money[${idx}]: kind không hợp lệ "${m.kind}"`);
+    if (typeof m.z !== 'number' || m.z < 0 || m.z > SEGMENT_LENGTH) {
+      errors.push(`money[${idx}]: z ngoài phạm vi [0, ${SEGMENT_LENGTH}]`);
+    }
+  });
+
+  seg.buffSlots.forEach((b, idx) => {
+    if (!VALID_LANES.has(b.lane)) errors.push(`buffSlots[${idx}]: lane phải thuộc 0|1|2`);
+    if (typeof b.z !== 'number' || b.z < SAFE_MARGIN || b.z > SEGMENT_LENGTH - SAFE_MARGIN) {
+      errors.push(`buffSlots[${idx}]: z phải nằm trong [${SAFE_MARGIN}, ${SEGMENT_LENGTH - SAFE_MARGIN}]`);
+    }
+  });
+
+  // Gom các vật cản gần nhau thành hàng (row)
+  const sorted = [...spans].sort((a, b) => a.zStart - b.zStart);
+  const rows = [];
+
+  for (const entry of sorted) {
+    const lastRow = rows[rows.length - 1];
+    if (lastRow && entry.zStart <= lastRow.zEnd + ROW_MERGE_TOLERANCE) {
+      lastRow.entries.push(entry);
+      lastRow.zEnd = Math.max(lastRow.zEnd, entry.zEnd);
+    } else {
+      rows.push({ zStart: entry.zStart, zEnd: entry.zEnd, entries: [entry] });
+    }
+  }
+
+  rows.forEach((row, rowIdx) => {
+    const hardBlocked = [false, false, false];
+    for (const entry of row.entries) {
+      if (entry.rule.avoid === 'lane') {
+        for (const ln of entry.lanes) hardBlocked[ln] = true;
+      }
+    }
+
+    if (hardBlocked[0] && hardBlocked[1] && hardBlocked[2]) {
+      errors.push(
+        `Hàng #${rowIdx + 1} (z=${row.zStart.toFixed(1)}..${row.zEnd.toFixed(1)}): chặn kín cả 3 làn bằng vật cản đổi làn — không thể vượt qua`,
+      );
+    }
+
+    if (rowIdx > 0) {
+      const prevRow = rows[rowIdx - 1];
+      const gap = row.zStart - prevRow.zEnd;
+      if (gap < MIN_ROW_GAP_METERS) {
+        errors.push(
+          `Khoảng cách giữa hàng #${rowIdx} (${prevRow.zEnd.toFixed(1)}m) và hàng #${rowIdx + 1} (${row.zStart.toFixed(1)}m) là ${gap.toFixed(1)}m < tối thiểu ${MIN_ROW_GAP_METERS.toFixed(1)}m (${MIN_ROW_GAP_TIME}s ở ${VALIDATE_MAX_SPEED} m/s)`,
+        );
+      }
+    }
+  });
+
+  return errors;
+}
+
+function main() {
+  if (!fs.existsSync(SEGMENTS_DIR)) {
+    console.error(`Không tìm thấy thư mục segment: ${SEGMENTS_DIR}`);
+    process.exit(1);
+  }
+
+  const files = fs
+    .readdirSync(SEGMENTS_DIR)
+    .filter((f) => f.endsWith('.json'))
+    .sort();
+
+  if (files.length === 0) {
+    console.error('Không có file segment JSON nào để kiểm tra.');
+    process.exit(1);
+  }
+
+  const seenIds = new Set();
+  let totalErrors = 0;
+
+  for (const file of files) {
+    const fullPath = path.join(SEGMENTS_DIR, file);
+    let data;
+    try {
+      data = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+    } catch (err) {
+      console.error(`✗ ${file}: JSON lỗi cú pháp — ${err.message}`);
+      totalErrors += 1;
+      continue;
+    }
+
+    const errors = validateSegment(data);
+    if (data?.id) {
+      if (seenIds.has(data.id)) {
+        errors.push(`Trùng id segment "${data.id}"`);
+      }
+      seenIds.add(data.id);
+    }
+
+    if (errors.length > 0) {
+      console.error(`✗ ${file} (${errors.length} lỗi):`);
+      for (const msg of errors) {
+        console.error(`    - ${msg}`);
+      }
+      totalErrors += errors.length;
+    } else {
+      console.log(
+        `✓ ${file} — ${data.biome} | độ khó ${data.difficulty} | ${data.obstacles.length} vật cản`,
+      );
+    }
+  }
+
+  console.log(`\nĐã kiểm tra ${files.length} segment (tổng lỗi: ${totalErrors}).`);
+  if (totalErrors > 0) {
+    process.exit(1);
+  }
+}
+
+main();

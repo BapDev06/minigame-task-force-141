@@ -1,0 +1,22 @@
+{
+  "id": "residential-easy",
+  "biome": "residential",
+  "difficulty": 1,
+  "length": 120,
+  "obstacles": [
+    { "type": "cargoTricycle", "lane": 2, "z": 20 },
+    { "type": "streetVendor", "lane": 1, "z": 44 },
+    { "type": "clothesline", "lane": 1, "z": 68, "lanes": [0, 1, 2] },
+    { "type": "motorbike", "lane": 0, "z": 92 },
+    { "type": "pothole", "lane": 2, "z": 92 }
+  ],
+  "money": [
+    { "lane": 1, "z": 18, "kind": "trail", "count": 5 },
+    { "lane": 1, "z": 44, "kind": "stack" },
+    { "lane": 1, "z": 68, "kind": "bundle" },
+    { "lane": 1, "z": 92, "kind": "trail", "count": 4 }
+  ],
+  "buffSlots": [
+    { "lane": 0, "z": 56 }
+  ]
+}
