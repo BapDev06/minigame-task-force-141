@@ -401,6 +401,7 @@ export class Game {
       },
     );
     this.player.groundFn = (x, z) => this.segments.groundHeightAt(x, z);
+    this.thief.groundFn = (x, z) => this.segments.groundHeightAt(x, z);
 
     this.input = new InputManager(this.renderer.domElement);
     this.input.setEnabled(false);

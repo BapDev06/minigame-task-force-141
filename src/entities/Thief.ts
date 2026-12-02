@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COLORS, PHASE_1, PHASE_2, THIEF } from '../config';
+import { COLORS, PHASE_1, PHASE_2, PLAYER, THIEF } from '../config';
 import { CharacterFactory, type CharacterInstance } from '../characters/CharacterFactory';
 import type { Rng } from '../core/Rng';
 import type { Obstacle } from './Obstacle';
@@ -30,6 +30,13 @@ export class Thief {
   private animTime = 0;
   private _isResting = false;
   private lastPlayerSpeed = 20;
+  /** Mặt đỡ (dốc / nóc xe tải) như người chơi */
+  groundFn: ((x: number, z: number) => number) | null = null;
+  private y = 0;
+  private vy = 0;
+  private grounded = true;
+  private duckTimer = 0;
+  private duck = 0;
   private lookBackTimer = 4;
 
   constructor() {
@@ -162,19 +169,28 @@ export class Thief {
       return;
     }
 
-    // Phase 1 & 2: né vật cản phía trước; nếu không nghỉ thì đổi làn ngẫu nhiên
-    const safeLane = this.findSafeLane(obstacles, rng);
-    if (safeLane !== null && safeLane !== this.currentLane) {
-      this.currentLane = safeLane;
-      this.aiTimer = rng.range(THIEF.AI_MIN_HOLD_TIME, THIEF.AI_MAX_HOLD_TIME);
+    // Phase 1 & 2: lái như người thật — nhìn trước, chọn làn thoáng nhất, nhảy / cúi / leo nóc xe tải
+    const speed = Math.max(10, playerSpeed);
+    const clear = this.laneClearance(obstacles);
+    const cur = this.currentLane;
+    // Vật chặn làn hiện tại gần hơn ~0,8s → đổi sang làn kề thoáng nhất (ưu tiên làn kề, không nhảy cóc 2 làn)
+    if (!this._isResting && clear[cur] < speed * 0.8 + 6) {
+      const options = ([0, 1, 2] as LaneIndex[]).filter((l) => Math.abs(l - cur) === 1);
+      options.sort((p, q) => clear[q] - clear[p]);
+      if (options.length > 0 && clear[options[0]] > clear[cur] + 4) {
+        this.currentLane = options[0];
+        this.aiTimer = rng.range(THIEF.AI_MIN_HOLD_TIME, THIEF.AI_MAX_HOLD_TIME);
+      }
     } else if (!this._isResting) {
+      // Thỉnh thoảng đổi làn cho sinh động, chỉ khi làn mới đủ thoáng
       this.aiTimer -= dt;
       if (this.aiTimer <= 0) {
         this.aiTimer = rng.range(THIEF.AI_MIN_HOLD_TIME, THIEF.AI_MAX_HOLD_TIME);
-        const candidates = this.getSafeLanes(obstacles).filter((ln) => ln !== this.currentLane);
-        if (candidates.length > 0) this.currentLane = rng.pick(candidates);
+        const options = ([0, 1, 2] as LaneIndex[]).filter((l) => Math.abs(l - cur) === 1 && clear[l] > speed * 1.6);
+        if (options.length > 0) this.currentLane = rng.pick(options);
       }
     }
+    this.handleVerticalDodge(dt, obstacles, speed);
 
     // Thỉnh thoảng ngoái lại nhìn
     this.lookBackTimer -= dt;
@@ -188,7 +204,9 @@ export class Thief {
     this.x = THREE.MathUtils.lerp(this.x, targetX, 1 - Math.exp(-THIEF.LANE_CHANGE_SPEED * dt));
     const vx = (this.x - prevX) / Math.max(dt, 0.001);
 
-    this.visualRoot.rotation.z = THREE.MathUtils.clamp(-vx * 0.05, -0.25, 0.25);
+    this.visualRoot.rotation.z = THREE.MathUtils.clamp(-vx * 0.05, -0.25, 0.25) + this.duck * 0.5;
+    this.visualRoot.rotation.y = this.duck * 0.55;
+    this.visualRoot.rotation.x = !this.grounded ? THREE.MathUtils.clamp(this.vy * 0.03, -0.25, 0.25) : 0;
     if (this._isResting) {
       this.visualRoot.position.y = Math.abs(Math.sin(this.animTime * 14) * 0.06);
       this.tailLightGlow.intensity = 3.5 + Math.sin(this.animTime * 10) * 1.5;
@@ -198,7 +216,64 @@ export class Thief {
     }
     this.bag.rotation.y = Math.sin(this.animTime * 7) * 0.2;
 
-    this.group.position.set(this.x, 0, this.z);
+    this.group.position.set(this.x, this.y, this.z);
+  }
+
+  /**
+   * Khoảng trống phía trước trên từng làn (m) tính tới vật phải ĐỔI LÀN mới qua được
+   * (xe cộ, thành xe tải khi đang ở mặt đường). Vật nhảy / chui không tính vì cướp tự nhảy / cúi.
+   */
+  private laneClearance(obstacles: readonly Obstacle[]): number[] {
+    const clear = [999, 999, 999];
+    for (const obs of obstacles) {
+      if (!obs.active || obs.pushedAside) continue;
+      const avoid = obs.spec.avoid;
+      if (avoid === 'none' || avoid === 'jump' || avoid === 'slide') continue;
+      // Xe tải có dốc: lên được bằng dốc nên không chặn; xe container chặn nếu đang ở mặt đường
+      if (obs.type === 'rampTruck' && !obs.isWaitingToCross) continue;
+      if (obs.isTruck && this.y > 1.8) continue;
+      if (obs.isWaitingToCross) continue;
+      const ahead = this.z - (obs.worldZ + obs.spec.length / 2); // khoảng tới mép sau vật
+      if (ahead < -obs.spec.length - 2 || ahead > 60) continue;
+      const lanes = obs.enter ? (obs.enter === 'left' ? [0, 1, 2].filter((l) => l <= obs.lanes[0]) : [0, 1, 2].filter((l) => l >= obs.lanes[0])) : obs.lanes;
+      for (const ln of lanes) clear[ln] = Math.min(clear[ln], Math.max(0, ahead));
+    }
+    return clear;
+  }
+
+  /** Nhảy qua vật thấp, cúi rạp qua vật treo, bám dốc / nóc xe tải như người chơi */
+  private handleVerticalDodge(dt: number, obstacles: readonly Obstacle[], speed: number): void {
+    const ground = this.groundFn ? this.groundFn(this.x, this.z) : 0;
+    for (const obs of obstacles) {
+      if (!obs.active || obs.pushedAside || !obs.lanes.includes(this.currentLane)) continue;
+      const ahead = this.z - (obs.worldZ + obs.spec.length / 2);
+      if (ahead < 0 || ahead > speed * 0.35 + 2) continue;
+      if (obs.spec.avoid === 'jump' && this.grounded) {
+        this.grounded = false;
+        this.vy = PLAYER.JUMP_VELOCITY;
+      } else if (obs.spec.avoid === 'slide') {
+        this.duckTimer = 0.6;
+      }
+    }
+    if (this.duckTimer > 0) this.duckTimer = Math.max(0, this.duckTimer - dt);
+    this.duck += ((this.duckTimer > 0 ? 1 : 0) - this.duck) * (1 - Math.exp(-14 * dt));
+
+    if (this.grounded) {
+      const rise = ground - this.y;
+      if (rise >= -0.05 && rise <= PLAYER.STEP_UP) this.y = ground;
+      else if (rise < -0.05) {
+        this.grounded = false;
+        this.vy = 0;
+      } else this.y = ground; // tránh kẹt trong thành xe (hình ảnh)
+    } else {
+      this.vy -= PLAYER.GRAVITY * dt;
+      this.y += this.vy * dt;
+      if (this.y <= ground) {
+        this.y = ground;
+        this.vy = 0;
+        this.grounded = true;
+      }
+    }
   }
 
   /** Đặt vị trí trực tiếp (cutscene) */
@@ -212,29 +287,13 @@ export class Thief {
     return this.lastPlayerSpeed;
   }
 
-  private getSafeLanes(obstacles: readonly Obstacle[]): LaneIndex[] {
-    const blocked = [false, false, false];
-    for (const obs of obstacles) {
-      if (!obs.active || obs.spec.avoid === 'none') continue;
-      const half = obs.spec.length / 2;
-      const dz = this.z - obs.worldZ; // > 0: vật cản ở phía trước cướp
-      if (dz > -3 - half && dz < 16 + half) {
-        for (const ln of obs.lanes) blocked[ln] = true;
-      }
-    }
-    const safe: LaneIndex[] = [];
-    for (const ln of [0, 1, 2] as const) if (!blocked[ln]) safe.push(ln);
-    return safe;
-  }
-
-  private findSafeLane(obstacles: readonly Obstacle[], rng: Rng): LaneIndex | null {
-    const safe = this.getSafeLanes(obstacles);
-    if (safe.includes(this.currentLane) || safe.length === 0) return null;
-    return rng.pick(safe);
-  }
-
   reset(): void {
     this.scripted = false;
+    this.y = 0;
+    this.vy = 0;
+    this.grounded = true;
+    this.duck = 0;
+    this.duckTimer = 0;
     this.currentLane = 1;
     this.x = LaneSystem.laneToX(1);
     this.z = -THIEF.VISUAL_DIST_MAX;
