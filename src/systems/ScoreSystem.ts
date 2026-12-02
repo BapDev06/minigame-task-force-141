@@ -1,4 +1,4 @@
-import { PHASE_1, SCORE } from '../config';
+import { PHASE_1, SCORE, TRUCK } from '../config';
 
 export interface RunSummary {
   won: boolean;
@@ -68,6 +68,10 @@ export class ScoreSystem {
 
   addDodgeProjectile(): void {
     this._dodgeCount += 1;
+  }
+
+  addTruckSurf(): void {
+    this._bonusPoints += TRUCK.SURF_SCORE;
   }
 
   addMoney(amount: number): void {

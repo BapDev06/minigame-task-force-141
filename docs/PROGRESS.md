@@ -199,3 +199,19 @@ Làm nối tiếp Phase 7 → 8a → 8 → 9 trong kiến trúc hiện tại c�
 7. Bỏ toast giữa màn khi nhặt buff / né đòn / khiên vỡ.
 8. Game sáng hơn.
 9. Graffiti chữ ngẫu nhiên trên tường nhà.
+
+---
+
+## Hoàn thành Phase 7 → 8a → 8 → 9 + Gói phản hồi gameplay (2026-12-02)
+
+### Đã hoàn thiện
+- **Phase 7 (Endless + Nâng cấp)**: `Storage.ts` (save gộp có version + migrate), `UpgradeSystem.ts` (0–10 cấp, chỉ cộng thời lượng ở Endless), `CasualMode.ts` & `EndlessMode.ts`, `PhaseSystem.ts` hỗ trợ cả 2 chế độ, màn hình Menu/Nâng cấp/Kết quả + lưu kỷ lục.
+- **Phase 8a (Nhân vật cáo 3D)**: `src/characters/*` + `src/data/roles.json`, load toàn bộ model GLB trong `public/models/`, hỗ trợ `?anim=1` (AnimViewer).
+- **Phase 8 (Art pass + Âm thanh)**: màn loading có `%`, font tự host (`@fontsource/anton-sc`, `@fontsource-variable/playpen-sans`), `Road.ts` (nhà phố InstancedMesh, biển neon, cột đèn, graffiti chữ ngẫu nhiên, vùng trống ngã tư), `ObstacleMeshes.ts` + `Obstacle.ts`, `Pickup.ts` (cọc tiền GLB), `AudioSystem.ts` (Web Audio SFX + `public/music/bg.mp3` chỉ phát khi vào chạy).
+- **Phase 9 (Cutscene + Polish)**: `CutsceneSystem.ts` in-engine (`CS0` bà đi bộ bị giật túi → công an từ lề leo lên xe đuổi, `CSGT_INTRO` camera di chuyển ngừng gen vật cản không đếm giờ, `CS2`, `CS3`, `CS4`, `CS5a` ngã xe văng người, `CS5b`), cài đặt (âm thanh/rung/chất lượng), hướng dẫn lần đầu, thẻ chia sẻ kết quả PNG, xử lý `webglcontextlost`, meta Open Graph.
+- **Gói phản hồi gameplay**: 13 segment (bao gồm chuỗi xe tải lướt nóc `rampTruck` + `containerTruck`, ngã tư `crossroad`, thùng phuy `barrels`, cột điện đổ `fallenPole`/`brokenPole`), súng phóng lựu bay chậm từ đúng vị trí xe cướp, cướp chạy xa hơn ở Áp sát, 2 xe CSGT hộ tống, xe CSCĐ cầm khiên có thời hạn ở cả 2 chế độ, bỏ toast giữa màn, ánh sáng đêm sáng rõ hơn.
+
+### Kiểm tra
+- `npm run validate:segments`: 13 segment, 0 lỗi.
+- `npm run lint`: 0 lỗi, 0 cảnh báo.
+- `npm run build` (`tsc -b && vite build`): pass sạch.

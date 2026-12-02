@@ -12,6 +12,7 @@ export interface GameEvents {
   'player:crash': { source: ObstacleType | ProjectileType; z: number };
   'score:nearMiss': { obstacleType: ObstacleType; z: number };
   'score:dodgeProjectile': { projectileType: ProjectileType };
+  'score:truckSurf': { z: number };
   'money:collect': { kind: MoneyKind; amount: number; z: number };
   'buff:collect': { type: BuffType; z: number };
   'buff:shieldBreak': { source: ObstacleType | ProjectileType };

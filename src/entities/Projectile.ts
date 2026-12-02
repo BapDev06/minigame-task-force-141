@@ -5,19 +5,39 @@ import type { Rng } from '../core/Rng';
 import type { Player } from './Player';
 import { LaneSystem, type LaneIndex } from '../world/LaneSystem';
 
-export type ProjectileType = 'bomb' | 'gun' | 'nails' | 'crate';
+export type ProjectileType = 'bomb' | 'rocket' | 'nails' | 'crate';
+
+/** Thời gian cướp quay lại vung tay trước khi đồ rời tay (cảnh báo hiện trước) */
+const WINDUP_SEC = 0.35;
+/** Thời gian bay vòng cầu của bom / túi đinh / két bia từ tay cướp xuống đường */
+const LOB_SEC = 0.55;
 
 interface ActiveProjectile {
   type: ProjectileType;
   lanes: LaneIndex[];
   mesh: THREE.Group;
   warnMesh?: THREE.Mesh;
-  effectMesh?: THREE.Mesh;
+  effectMesh?: THREE.Object3D;
+  blast?: THREE.Mesh;
+  /** Điểm xuất phát (vị trí xe cướp lúc ném) */
+  fromX: number;
+  fromZ: number;
+  /** Điểm rơi / mục tiêu */
+  toX: number;
   worldZ: number;
+  x: number;
+  y: number;
   timer: number;
-  state: 'warning' | 'active' | 'done';
+  state: 'lob' | 'armed' | 'active' | 'done';
   hitChecked: boolean;
   dodgedEmitted: boolean;
+  startDist: number;
+}
+
+interface PendingThrow {
+  type: ProjectileType;
+  lanes: LaneIndex[];
+  delay: number;
 }
 
 export interface ProjectileCollisionOptions {
@@ -25,12 +45,29 @@ export interface ProjectileCollisionOptions {
   tryAbsorbCrash?: (source: ProjectileType) => boolean;
 }
 
+export interface ProjectileContext {
+  /** Đang ở pha ném đồ và không bị CSGT dọn đường */
+  canThrow: boolean;
+  interval: number;
+  doubleWindow: boolean;
+  speed: number;
+  thiefX: number;
+  thiefZ: number;
+  player: Player;
+  rng: Rng;
+  options: ProjectileCollisionOptions;
+  /** Cướp bắt đầu ném (để Game phát hoạt ảnh, âm thanh, cảnh báo làn) */
+  onThrow?: (type: ProjectileType, lanes: LaneIndex[]) => void;
+  /** Bom nổ / đạn trúng mặt đường (rung camera + âm thanh) */
+  onExplode?: (x: number, z: number) => void;
+}
+
 /**
- * Hệ thống đồ cướp ném trong Phase 2 — Áp sát:
- * - bomb: vòng đỏ nhấp nháy 1,2s rồi nổ (đổi làn)
- * - gun: tia laser đỏ dọc 1 làn 1,0s rồi bắn (đổi làn)
- * - nails: đinh rải ngang 1–2 làn, thấy từ xa (nhảy)
- * - crate: két bia lăn theo làn (nhảy hoặc đổi làn)
+ * Đồ cướp ném trong Áp sát (Casual Phase 2 / Endless):
+ * - bomb: ném vòng cầu xuống làn trước mặt, vòng đỏ nháy, nổ khi người chơi chạy tới (đổi làn)
+ * - rocket: súng phóng lựu — đạn bay CHẬM từ đúng vị trí xe cướp về phía người chơi (đổi làn)
+ * - nails: túi đinh rải ngang 1–2 làn ngay sau xe cướp (nhảy)
+ * - crate: két bia rơi xuống rồi lăn chậm ngược về phía người chơi (nhảy / đổi làn)
  * Luôn chừa ít nhất 1 làn an toàn; né thành công +50 điểm; CSGT quét sạch; khiên đỡ được.
  */
 export class ProjectileManager {
@@ -38,95 +75,81 @@ export class ProjectileManager {
 
   private readonly events: EventBus;
   private readonly items: ActiveProjectile[] = [];
+  private readonly pending: PendingThrow[] = [];
   private readonly hitbox = new THREE.Box3();
 
-  // Nhịp ném Phase 2
   private throwCooldown = 2.0;
-  private pendingSecondThrowTimer = 0;
-  private pendingBlockedLanes: LaneIndex[] = [];
   private animTime = 0;
 
-  // Geometry & Material dùng chung (dispose sạch khi hủy)
   private readonly geos: THREE.BufferGeometry[] = [];
   private readonly mats: THREE.Material[] = [];
 
   private readonly bombRingGeo: THREE.RingGeometry;
-  private readonly bombBlastGeo: THREE.SphereGeometry;
-  private readonly laserGeo: THREE.BoxGeometry;
+  private readonly bombGeo: THREE.SphereGeometry;
+  private readonly blastGeo: THREE.SphereGeometry;
+  private readonly rocketBodyGeo: THREE.CylinderGeometry;
+  private readonly rocketTipGeo: THREE.ConeGeometry;
+  private readonly flameGeo: THREE.ConeGeometry;
+  private readonly trailGeo: THREE.PlaneGeometry;
   private readonly nailsGeo: THREE.BoxGeometry;
+  private readonly spikeGeo: THREE.ConeGeometry;
   private readonly crateGeo: THREE.BoxGeometry;
+  private readonly bottleGeo: THREE.CylinderGeometry;
 
   private readonly warnRedMat: THREE.MeshBasicMaterial;
-  private readonly blastMat: THREE.MeshStandardMaterial;
-  private readonly laserWarnMat: THREE.MeshBasicMaterial;
-  private readonly laserFireMat: THREE.MeshBasicMaterial;
-  private readonly nailsMat: THREE.MeshStandardMaterial;
-  private readonly crateMat: THREE.MeshStandardMaterial;
+  private readonly bombMat: THREE.MeshLambertMaterial;
+  private readonly blastMat: THREE.MeshBasicMaterial;
+  private readonly rocketMat: THREE.MeshLambertMaterial;
+  private readonly tipMat: THREE.MeshLambertMaterial;
+  private readonly flameMat: THREE.MeshBasicMaterial;
+  private readonly trailMat: THREE.MeshBasicMaterial;
+  private readonly nailsMat: THREE.MeshLambertMaterial;
+  private readonly spikeMat: THREE.MeshLambertMaterial;
+  private readonly crateMat: THREE.MeshLambertMaterial;
+  private readonly bottleMat: THREE.MeshLambertMaterial;
 
   constructor(scene: THREE.Scene, events: EventBus) {
     this.events = events;
     this.group.name = 'Projectiles';
     scene.add(this.group);
 
-    this.bombRingGeo = new THREE.RingGeometry(0.65, 1.02, 24);
+    const g = <T extends THREE.BufferGeometry>(geo: T): T => {
+      this.geos.push(geo);
+      return geo;
+    };
+    const m = <T extends THREE.Material>(mat: T): T => {
+      this.mats.push(mat);
+      return mat;
+    };
+
+    this.bombRingGeo = g(new THREE.RingGeometry(0.7, 1.05, 28));
     this.bombRingGeo.rotateX(-Math.PI / 2);
-    this.bombBlastGeo = new THREE.SphereGeometry(1.1, 14, 10);
-    this.laserGeo = new THREE.BoxGeometry(0.22, 0.14, 34);
-    this.nailsGeo = new THREE.BoxGeometry(1, PHASE_2.NAILS_HEIGHT, PHASE_2.NAILS_LENGTH);
-    this.crateGeo = new THREE.BoxGeometry(1.25, PHASE_2.CRATE_HEIGHT, PHASE_2.CRATE_LENGTH);
+    this.bombGeo = g(new THREE.SphereGeometry(0.26, 12, 10));
+    this.blastGeo = g(new THREE.SphereGeometry(1.2, 14, 10));
+    this.rocketBodyGeo = g(new THREE.CylinderGeometry(0.13, 0.13, 0.75, 10));
+    this.rocketBodyGeo.rotateX(Math.PI / 2);
+    this.rocketTipGeo = g(new THREE.ConeGeometry(0.13, 0.32, 10));
+    this.rocketTipGeo.rotateX(Math.PI / 2);
+    this.flameGeo = g(new THREE.ConeGeometry(0.16, 0.6, 8));
+    this.flameGeo.rotateX(-Math.PI / 2);
+    this.trailGeo = g(new THREE.PlaneGeometry(0.22, 3.2));
+    this.trailGeo.rotateX(-Math.PI / 2);
+    this.nailsGeo = g(new THREE.BoxGeometry(1, 0.08, PHASE_2.NAILS_LENGTH));
+    this.spikeGeo = g(new THREE.ConeGeometry(0.06, PHASE_2.NAILS_HEIGHT, 4));
+    this.crateGeo = g(new THREE.BoxGeometry(1.15, PHASE_2.CRATE_HEIGHT * 0.7, PHASE_2.CRATE_LENGTH));
+    this.bottleGeo = g(new THREE.CylinderGeometry(0.06, 0.07, 0.34, 6));
 
-    this.warnRedMat = new THREE.MeshBasicMaterial({
-      color: 0xe23b2e,
-      transparent: true,
-      opacity: 0.85,
-      side: THREE.DoubleSide,
-    });
-    this.blastMat = new THREE.MeshStandardMaterial({
-      color: 0xff6b2b,
-      emissive: 0xe23b2e,
-      emissiveIntensity: 2.2,
-      transparent: true,
-      opacity: 0.9,
-    });
-    this.laserWarnMat = new THREE.MeshBasicMaterial({
-      color: 0xff2d20,
-      transparent: true,
-      opacity: 0.75,
-    });
-    this.laserFireMat = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
-      transparent: true,
-      opacity: 0.95,
-    });
-    this.nailsMat = new THREE.MeshStandardMaterial({
-      color: 0xd8dce6,
-      emissive: 0xe23b2e,
-      emissiveIntensity: 0.55,
-      roughness: 0.35,
-      metalness: 0.6,
-    });
-    this.crateMat = new THREE.MeshStandardMaterial({
-      color: 0xd97724,
-      emissive: 0xf5d90a,
-      emissiveIntensity: 0.25,
-      roughness: 0.6,
-    });
-
-    this.geos.push(
-      this.bombRingGeo,
-      this.bombBlastGeo,
-      this.laserGeo,
-      this.nailsGeo,
-      this.crateGeo,
-    );
-    this.mats.push(
-      this.warnRedMat,
-      this.blastMat,
-      this.laserWarnMat,
-      this.laserFireMat,
-      this.nailsMat,
-      this.crateMat,
-    );
+    this.warnRedMat = m(new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.9, side: THREE.DoubleSide, toneMapped: false }));
+    this.bombMat = m(new THREE.MeshLambertMaterial({ color: 0x111318 }));
+    this.blastMat = m(new THREE.MeshBasicMaterial({ color: 0xffa23a, transparent: true, opacity: 0.85, toneMapped: false }));
+    this.rocketMat = m(new THREE.MeshLambertMaterial({ color: 0x556b2f }));
+    this.tipMat = m(new THREE.MeshLambertMaterial({ color: 0xe23b2e }));
+    this.flameMat = m(new THREE.MeshBasicMaterial({ color: 0xffc85a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    this.trailMat = m(new THREE.MeshBasicMaterial({ color: 0xff7a2f, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    this.nailsMat = m(new THREE.MeshLambertMaterial({ color: 0x4b5563 }));
+    this.spikeMat = m(new THREE.MeshLambertMaterial({ color: 0xe5e7eb, emissive: 0x7f1d1d, emissiveIntensity: 0.4 }));
+    this.crateMat = m(new THREE.MeshLambertMaterial({ color: 0xd97706 }));
+    this.bottleMat = m(new THREE.MeshLambertMaterial({ color: 0x15803d, emissive: 0x14532d, emissiveIntensity: 0.3 }));
   }
 
   get activeCount(): number {
@@ -135,12 +158,9 @@ export class ProjectileManager {
 
   /** CSGT Dọn đường quét sạch mọi đồ cướp ném */
   clearAll(): void {
-    for (const item of this.items) {
-      this.group.remove(item.mesh);
-    }
+    for (const item of this.items) this.group.remove(item.mesh);
     this.items.length = 0;
-    this.pendingSecondThrowTimer = 0;
-    this.pendingBlockedLanes = [];
+    this.pending.length = 0;
   }
 
   reset(): void {
@@ -149,405 +169,315 @@ export class ProjectileManager {
     this.animTime = 0;
   }
 
-  /**
-   * Cập nhật lịch ném đồ (khi đang ở Phase 2), chuyển động, cảnh báo và va chạm.
-   * Trả về true nếu người chơi vừa bị trúng đòn và thua.
-   */
-  update(
-    dt: number,
-    phase2Elapsed: number,
-    phase2Remaining: number,
-    canThrow: boolean,
-    player: Player,
-    rng: Rng,
-    options: ProjectileCollisionOptions,
-  ): boolean {
+  /** Cập nhật lịch ném, chuyển động và va chạm. Trả về true nếu người chơi vừa trúng đòn và thua. */
+  update(dt: number, ctx: ProjectileContext): boolean {
     this.animTime += dt;
+    const { player } = ctx;
 
-    // 1. Lập lịch ném đồ trong Phase 2 (tạm ngưng nếu CSGT đang Dọn đường)
-    if (canThrow) {
-      if (this.pendingSecondThrowTimer > 0) {
-        this.pendingSecondThrowTimer -= dt;
-        if (this.pendingSecondThrowTimer <= 0) {
-          this.spawnRandomAttack(player, rng, this.pendingBlockedLanes);
-          this.pendingBlockedLanes = [];
-        }
-      } else {
-        this.throwCooldown -= dt;
-        if (this.throwCooldown <= 0) {
-          const usedLanes = this.spawnRandomAttack(player, rng, []);
-          const interval =
-            phase2Elapsed < 30 ? PHASE_2.THROW_INTERVAL_EARLY : PHASE_2.THROW_INTERVAL_LATE;
-          this.throwCooldown = interval;
-
-          // 10s cuối có đợt ném 2 món liên tiếp (luôn chừa ít nhất 1 làn an toàn)
-          if (phase2Remaining <= PHASE_2.DOUBLE_THROW_LAST_SEC && usedLanes.length < 2) {
-            this.pendingSecondThrowTimer = PHASE_2.DOUBLE_THROW_DELAY;
-            this.pendingBlockedLanes = usedLanes;
+    // 1. Lịch ném: hết cooldown → cướp vung tay (cảnh báo) → WINDUP_SEC sau đồ rời tay
+    if (ctx.canThrow) {
+      this.throwCooldown -= dt;
+      if (this.throwCooldown <= 0) {
+        this.throwCooldown = ctx.interval;
+        const first = this.planAttack(player, ctx.rng, []);
+        if (first) {
+          this.pending.push({ ...first, delay: WINDUP_SEC });
+          ctx.onThrow?.(first.type, first.lanes);
+          // Cửa sổ cuối: ném thêm món thứ 2, vẫn chừa ít nhất 1 làn
+          if (ctx.doubleWindow && first.lanes.length < 2) {
+            const second = this.planAttack(player, ctx.rng, first.lanes);
+            if (second) {
+              this.pending.push({ ...second, delay: WINDUP_SEC + PHASE_2.DOUBLE_THROW_DELAY });
+              ctx.onThrow?.(second.type, second.lanes);
+            }
           }
         }
       }
     }
+    for (let i = this.pending.length - 1; i >= 0; i--) {
+      const p = this.pending[i];
+      p.delay -= dt;
+      if (p.delay <= 0) {
+        this.pending.splice(i, 1);
+        this.spawn(p.type, p.lanes, ctx);
+      }
+    }
 
-    // 2. Cập nhật từng projectile đang hoạt động
+    // 2. Cập nhật từng món
     for (let i = this.items.length - 1; i >= 0; i--) {
       const item = this.items[i];
-
-      if (item.type === 'bomb') {
-        const crashed = this.updateBomb(item, dt, player, options);
-        if (crashed) return true;
-      } else if (item.type === 'gun') {
-        const crashed = this.updateGun(item, dt, player, options);
-        if (crashed) return true;
-      } else if (item.type === 'nails') {
-        const crashed = this.updateNails(item, player, options);
-        if (crashed) return true;
-      } else {
-        const crashed = this.updateCrate(item, dt, player, options);
-        if (crashed) return true;
-      }
+      const crashed =
+        item.type === 'bomb'
+          ? this.updateBomb(item, dt, ctx)
+          : item.type === 'rocket'
+            ? this.updateRocket(item, dt, ctx)
+            : item.type === 'nails'
+              ? this.updateNails(item, dt, ctx)
+              : this.updateCrate(item, dt, ctx);
+      if (crashed) return true;
 
       if (item.state === 'done') {
         this.group.remove(item.mesh);
         this.items.splice(i, 1);
       }
     }
-
     return false;
   }
 
-  /**
-   * Chọn loại đồ ném và làn hợp lệ, luôn chừa ít nhất 1 làn an toàn so với `alreadyOccupiedLanes`.
-   */
-  private spawnRandomAttack(
-    player: Player,
-    rng: Rng,
-    alreadyOccupiedLanes: readonly LaneIndex[],
-  ): LaneIndex[] {
-    const types: readonly ProjectileType[] = ['bomb', 'gun', 'nails', 'crate'];
-    const type = rng.pick(types);
-
-    // Các làn có thể chọn mà vẫn đảm bảo tổng số làn bị đe dọa <= 2 (chừa ít nhất 1 làn an toàn)
-    const freeLanes = ([0, 1, 2] as const).filter((ln) => !alreadyOccupiedLanes.includes(ln));
-    if (freeLanes.length <= 1) {
-      return [];
+  /** Chọn loại đồ + làn, đảm bảo tổng làn bị đe dọa ≤ 2 */
+  private planAttack(player: Player, rng: Rng, occupied: readonly LaneIndex[]): { type: ProjectileType; lanes: LaneIndex[] } | null {
+    const busy = new Set<LaneIndex>(occupied);
+    for (const it of this.items) {
+      if (it.state !== 'done' && it.worldZ < player.z - 4) for (const l of it.lanes) busy.add(l);
     }
+    for (const p of this.pending) for (const l of p.lanes) busy.add(l);
+    const free = ([0, 1, 2] as const).filter((l) => !busy.has(l));
+    if (free.length <= 1 && busy.size >= 2) return null;
+    const candidates = free.length > 0 ? free : ([0, 1, 2] as LaneIndex[]);
 
-    // Ưu tiên nhắm vào làn người chơi đang chạy (nếu hợp lệ) để tạo áp lực né
-    const preferredLane = freeLanes.includes(player.lane) ? player.lane : rng.pick(freeLanes);
+    const type = rng.pick<ProjectileType>(['bomb', 'rocket', 'nails', 'crate']);
+    const preferred = candidates.includes(player.lane) ? player.lane : rng.pick(candidates);
 
-    if (type === 'bomb') {
-      this.spawnBomb(preferredLane, player.z);
-      return [preferredLane];
+    if (type === 'nails' && busy.size === 0 && rng.next() < 0.55) {
+      const pair: LaneIndex[] = preferred === 0 ? [0, 1] : preferred === 2 ? [1, 2] : rng.next() < 0.5 ? [0, 1] : [1, 2];
+      return { type, lanes: pair };
     }
-
-    if (type === 'gun') {
-      this.spawnGun(preferredLane, player.z);
-      return [preferredLane];
-    }
-
-    if (type === 'crate') {
-      this.spawnCrate(preferredLane, player.z - 36);
-      return [preferredLane];
-    }
-
-    // nails: rải 1–2 làn (chỉ rải 2 làn khi chưa có làn nào bị chiếm và vẫn chừa 1 làn trống)
-    let lanes: LaneIndex[] = [preferredLane];
-    if (alreadyOccupiedLanes.length === 0 && rng.next() < 0.55) {
-      if (preferredLane === 0) lanes = [0, 1];
-      else if (preferredLane === 2) lanes = [1, 2];
-      else lanes = rng.next() < 0.5 ? [0, 1] : [1, 2];
-    }
-    this.spawnNails(lanes, player.z - 42);
-    return lanes;
+    return { type, lanes: [preferred] };
   }
 
-  private spawnBomb(lane: LaneIndex, playerZ: number): void {
+  private spawn(type: ProjectileType, lanes: LaneIndex[], ctx: ProjectileContext): void {
     const mesh = new THREE.Group();
-    const x = LaneSystem.laneToX(lane);
-
-    const warnMesh = new THREE.Mesh(this.bombRingGeo, this.warnRedMat);
-    warnMesh.position.y = 0.05;
-
-    const effectMesh = new THREE.Mesh(this.bombBlastGeo, this.blastMat);
-    effectMesh.position.y = 0.9;
-    effectMesh.visible = false;
-
-    mesh.add(warnMesh, effectMesh);
-    mesh.position.set(x, 0, playerZ - 1.2);
-    this.group.add(mesh);
-
-    this.items.push({
-      type: 'bomb',
-      lanes: [lane],
-      mesh,
-      warnMesh,
-      effectMesh,
-      worldZ: playerZ - 1.2,
-      timer: PHASE_2.BOMB_WARN_SEC,
-      state: 'warning',
-      hitChecked: false,
-      dodgedEmitted: false,
-    });
-  }
-
-  private spawnGun(lane: LaneIndex, playerZ: number): void {
-    const mesh = new THREE.Group();
-    const x = LaneSystem.laneToX(lane);
-
-    const warnMesh = new THREE.Mesh(this.laserGeo, this.laserWarnMat);
-    warnMesh.position.set(0, 0.9, -12);
-
-    const effectMesh = new THREE.Mesh(this.laserGeo, this.laserFireMat);
-    effectMesh.position.set(0, 0.9, -12);
-    effectMesh.scale.set(2.8, 2.8, 1);
-    effectMesh.visible = false;
-
-    mesh.add(warnMesh, effectMesh);
-    mesh.position.set(x, 0, playerZ);
-    this.group.add(mesh);
-
-    this.items.push({
-      type: 'gun',
-      lanes: [lane],
-      mesh,
-      warnMesh,
-      effectMesh,
-      worldZ: playerZ,
-      timer: PHASE_2.GUN_WARN_SEC,
-      state: 'warning',
-      hitChecked: false,
-      dodgedEmitted: false,
-    });
-  }
-
-  private spawnNails(lanes: LaneIndex[], worldZ: number): void {
-    const mesh = new THREE.Group();
+    const playerZ = ctx.player.z;
     const minLane = lanes[0];
     const maxLane = lanes[lanes.length - 1];
-    const centerX = (LaneSystem.laneToX(minLane) + LaneSystem.laneToX(maxLane)) / 2;
-    const spanWidth =
-      lanes.length === 1 ? 1.75 : (maxLane - minLane) * ROAD.LANE_WIDTH + 1.75;
-
-    const strip = new THREE.Mesh(this.nailsGeo, this.nailsMat);
-    strip.scale.set(spanWidth, 1, 1);
-    strip.position.y = PHASE_2.NAILS_HEIGHT / 2;
-    mesh.add(strip);
-
-    mesh.position.set(centerX, 0, worldZ);
-    this.group.add(mesh);
-
-    this.items.push({
-      type: 'nails',
+    const toX = (LaneSystem.laneToX(minLane) + LaneSystem.laneToX(maxLane)) / 2;
+    const item: ActiveProjectile = {
+      type,
       lanes,
       mesh,
-      worldZ,
+      fromX: ctx.thiefX,
+      fromZ: ctx.thiefZ + 1.2,
+      toX,
+      worldZ: ctx.thiefZ + 1.2,
+      x: ctx.thiefX,
+      y: 1.3,
       timer: 0,
-      state: 'active',
+      state: 'lob',
       hitChecked: false,
       dodgedEmitted: false,
-    });
-  }
+      startDist: Math.max(1, playerZ - ctx.thiefZ),
+    };
 
-  private spawnCrate(lane: LaneIndex, worldZ: number): void {
-    const mesh = new THREE.Group();
-    const x = LaneSystem.laneToX(lane);
+    if (type === 'bomb') {
+      // Điểm rơi: nơi người chơi sẽ tới sau ~1,2s
+      item.worldZ = Math.min(ctx.thiefZ + 3, playerZ - ctx.speed * PHASE_2.BOMB_WARN_SEC);
+      const bomb = new THREE.Mesh(this.bombGeo, this.bombMat);
+      const ring = new THREE.Mesh(this.bombRingGeo, this.warnRedMat);
+      ring.visible = false;
+      const blast = new THREE.Mesh(this.blastGeo, this.blastMat);
+      blast.visible = false;
+      mesh.add(bomb, ring, blast);
+      item.effectMesh = bomb;
+      item.warnMesh = ring;
+      item.blast = blast;
+    } else if (type === 'rocket') {
+      const body = new THREE.Mesh(this.rocketBodyGeo, this.rocketMat);
+      const tip = new THREE.Mesh(this.rocketTipGeo, this.tipMat);
+      tip.position.z = 0.5;
+      const flame = new THREE.Mesh(this.flameGeo, this.flameMat);
+      flame.position.z = -0.65;
+      const trail = new THREE.Mesh(this.trailGeo, this.trailMat);
+      trail.position.set(0, -0.02, -2.2);
+      const rocket = new THREE.Group();
+      rocket.add(body, tip, flame, trail);
+      mesh.add(rocket);
+      item.effectMesh = rocket;
+      item.y = PHASE_2.ROCKET_Y;
+      item.state = 'active';
+    } else if (type === 'nails') {
+      item.worldZ = ctx.thiefZ + 2.5;
+      const span = lanes.length === 1 ? 1.75 : (maxLane - minLane) * ROAD.LANE_WIDTH + 1.75;
+      const strip = new THREE.Group();
+      const base = new THREE.Mesh(this.nailsGeo, this.nailsMat);
+      base.scale.x = span;
+      strip.add(base);
+      const n = Math.round(span / 0.28);
+      for (let i = 0; i < n; i++) {
+        for (const dz of [-0.4, 0, 0.4]) {
+          const spike = new THREE.Mesh(this.spikeGeo, this.spikeMat);
+          spike.position.set(-span / 2 + (i + 0.5) * (span / n), PHASE_2.NAILS_HEIGHT / 2, dz + (i % 2) * 0.12);
+          strip.add(spike);
+        }
+      }
+      mesh.add(strip);
+      item.effectMesh = strip;
+    } else {
+      item.worldZ = ctx.thiefZ + 2.5;
+      const crate = new THREE.Group();
+      const box = new THREE.Mesh(this.crateGeo, this.crateMat);
+      box.position.y = PHASE_2.CRATE_HEIGHT * 0.35;
+      crate.add(box);
+      for (let i = 0; i < 6; i++) {
+        const b = new THREE.Mesh(this.bottleGeo, this.bottleMat);
+        b.position.set(-0.4 + (i % 3) * 0.4, PHASE_2.CRATE_HEIGHT * 0.78, -0.25 + Math.floor(i / 3) * 0.5);
+        crate.add(b);
+      }
+      mesh.add(crate);
+      item.effectMesh = crate;
+    }
 
-    const box = new THREE.Mesh(this.crateGeo, this.crateMat);
-    box.position.y = PHASE_2.CRATE_HEIGHT / 2;
-    mesh.add(box);
-
-    mesh.position.set(x, 0, worldZ);
+    mesh.position.set(item.x, item.y, item.fromZ);
     this.group.add(mesh);
-
-    this.items.push({
-      type: 'crate',
-      lanes: [lane],
-      mesh,
-      effectMesh: box,
-      worldZ,
-      timer: 0,
-      state: 'active',
-      hitChecked: false,
-      dodgedEmitted: false,
-    });
+    this.items.push(item);
   }
 
-  private updateBomb(
-    item: ActiveProjectile,
-    dt: number,
-    player: Player,
-    options: ProjectileCollisionOptions,
-  ): boolean {
-    item.worldZ = player.z - 1.2;
-    item.mesh.position.z = item.worldZ;
-    item.timer -= dt;
+  /** Bay vòng cầu từ tay cướp xuống điểm rơi; trả về true khi đã chạm đất */
+  private updateLob(item: ActiveProjectile, dt: number): boolean {
+    item.timer += dt;
+    const t = Math.min(1, item.timer / LOB_SEC);
+    item.x = THREE.MathUtils.lerp(item.fromX, item.toX, t);
+    const z = THREE.MathUtils.lerp(item.fromZ, item.worldZ, t);
+    item.y = THREE.MathUtils.lerp(1.3, 0, t) + Math.sin(t * Math.PI) * 1.6;
+    item.mesh.position.set(item.x, Math.max(0, item.y), z);
+    if (item.effectMesh) item.effectMesh.rotation.x += dt * 9;
+    if (t >= 1) {
+      item.y = 0;
+      item.mesh.position.set(item.x, 0, item.worldZ);
+      if (item.effectMesh) item.effectMesh.rotation.set(0, 0, 0);
+      return true;
+    }
+    return false;
+  }
 
-    if (item.state === 'warning') {
+  private crashOrAbsorb(item: ActiveProjectile, ctx: ProjectileContext): boolean {
+    item.hitChecked = true;
+    if (ctx.options.invincible) return false;
+    if (ctx.options.tryAbsorbCrash?.(item.type)) {
+      item.state = 'done';
+      return false;
+    }
+    this.events.emit('player:crash', { source: item.type, z: ctx.player.z });
+    return true;
+  }
+
+  private emitDodge(item: ActiveProjectile): void {
+    if (item.hitChecked || item.dodgedEmitted) return;
+    item.dodgedEmitted = true;
+    this.events.emit('score:dodgeProjectile', { projectileType: item.type });
+  }
+
+  private updateBomb(item: ActiveProjectile, dt: number, ctx: ProjectileContext): boolean {
+    const blast = item.blast;
+    const { player } = ctx;
+    if (item.state === 'lob') {
+      if (this.updateLob(item, dt)) {
+        item.state = 'armed';
+        if (item.warnMesh) item.warnMesh.visible = true;
+        if (item.effectMesh) item.effectMesh.position.y = 0.26;
+      }
+      return false;
+    }
+    if (item.state === 'armed') {
       if (item.warnMesh) {
         const pulse = 0.85 + Math.sin(this.animTime * 22) * 0.2;
         item.warnMesh.scale.set(pulse, pulse, 1);
+        item.warnMesh.position.y = 0.04;
       }
-      if (item.timer <= 0) {
+      // Nổ khi người chơi chạy tới điểm rơi
+      if (player.z - item.worldZ <= 1.0) {
         item.state = 'active';
         item.timer = PHASE_2.BOMB_ACTIVE_SEC;
         if (item.warnMesh) item.warnMesh.visible = false;
-        if (item.effectMesh) item.effectMesh.visible = true;
+        if (item.effectMesh) item.effectMesh.visible = false;
+        if (blast) {
+          blast.visible = true;
+          blast.position.y = 0.9;
+        }
+        ctx.onExplode?.(item.x, item.worldZ);
+        const hit = player.lane === item.lanes[0] && Math.abs(player.z - item.worldZ) <= PHASE_2.BOMB_HIT_HALF_LENGTH;
+        if (hit) return this.crashOrAbsorb(item, ctx);
       }
       return false;
     }
-
     if (item.state === 'active') {
-      if (!item.hitChecked && player.lane === item.lanes[0]) {
-        item.hitChecked = true;
-        if (!options.invincible) {
-          if (options.tryAbsorbCrash?.('bomb')) {
-            item.state = 'done';
-            return false;
-          }
-          this.events.emit('player:crash', { source: 'bomb', z: player.z });
-          return true;
-        }
-      }
-
+      item.timer -= dt;
+      if (blast) blast.scale.setScalar(1 + (PHASE_2.BOMB_ACTIVE_SEC - item.timer) * 3);
       if (item.timer <= 0) {
         item.state = 'done';
-        if (!item.hitChecked && !item.dodgedEmitted) {
-          item.dodgedEmitted = true;
-          this.events.emit('score:dodgeProjectile', { projectileType: 'bomb' });
-        }
+        this.emitDodge(item);
       }
     }
     return false;
   }
 
-  private updateGun(
-    item: ActiveProjectile,
-    dt: number,
-    player: Player,
-    options: ProjectileCollisionOptions,
-  ): boolean {
-    item.worldZ = player.z;
-    item.mesh.position.z = item.worldZ;
-    item.timer -= dt;
-
-    if (item.state === 'warning') {
-      if (item.warnMesh) {
-        item.warnMesh.visible = Math.floor(this.animTime * 18) % 2 === 0;
-      }
-      if (item.timer <= 0) {
-        item.state = 'active';
-        item.timer = PHASE_2.GUN_ACTIVE_SEC;
-        if (item.warnMesh) item.warnMesh.visible = false;
-        if (item.effectMesh) item.effectMesh.visible = true;
-      }
-      return false;
+  private updateRocket(item: ActiveProjectile, dt: number, ctx: ProjectileContext): boolean {
+    const { player } = ctx;
+    // Đạn bay chậm về phía người chơi với tốc độ tương đối cố định
+    item.worldZ += (PHASE_2.ROCKET_REL_SPEED - ctx.speed) * dt;
+    const dist = player.z - item.worldZ;
+    // Nửa đầu quãng bay: lượn từ làn xe cướp sang làn mục tiêu
+    const steer = THREE.MathUtils.smoothstep(1 - dist / item.startDist, 0, 0.45);
+    item.x = THREE.MathUtils.lerp(item.fromX, item.toX, steer);
+    item.mesh.position.set(item.x, item.y + Math.sin(this.animTime * 18) * 0.03, item.worldZ);
+    if (item.effectMesh) {
+      item.effectMesh.rotation.z += dt * 8;
+      const flame = item.effectMesh.children[2];
+      if (flame) flame.scale.setScalar(0.8 + Math.random() * 0.5);
     }
 
-    if (item.state === 'active') {
-      if (!item.hitChecked && player.lane === item.lanes[0]) {
-        item.hitChecked = true;
-        if (!options.invincible) {
-          if (options.tryAbsorbCrash?.('gun')) {
-            item.state = 'done';
-            return false;
-          }
-          this.events.emit('player:crash', { source: 'gun', z: player.z });
-          return true;
-        }
-      }
-
-      if (item.timer <= 0) {
-        item.state = 'done';
-        if (!item.hitChecked && !item.dodgedEmitted) {
-          item.dodgedEmitted = true;
-          this.events.emit('score:dodgeProjectile', { projectileType: 'gun' });
-        }
-      }
+    this.hitbox.min.set(item.x - PHASE_2.ROCKET_HALF_WIDTH, item.y - PHASE_2.ROCKET_HALF_HEIGHT, item.worldZ - PHASE_2.ROCKET_HALF_LENGTH);
+    this.hitbox.max.set(item.x + PHASE_2.ROCKET_HALF_WIDTH, item.y + PHASE_2.ROCKET_HALF_HEIGHT, item.worldZ + PHASE_2.ROCKET_HALF_LENGTH);
+    if (!item.hitChecked && player.hitbox.intersectsBox(this.hitbox)) {
+      ctx.onExplode?.(item.x, item.worldZ);
+      const crashed = this.crashOrAbsorb(item, ctx);
+      item.state = 'done';
+      return crashed;
+    }
+    if (dist < -3) {
+      this.emitDodge(item);
+      if (dist < -14) item.state = 'done';
     }
     return false;
   }
 
-  private updateNails(
-    item: ActiveProjectile,
-    player: Player,
-    options: ProjectileCollisionOptions,
-  ): boolean {
+  private updateNails(item: ActiveProjectile, dt: number, ctx: ProjectileContext): boolean {
+    const { player } = ctx;
+    if (item.state === 'lob') {
+      if (this.updateLob(item, dt)) item.state = 'active';
+      return false;
+    }
     const minLane = item.lanes[0];
     const maxLane = item.lanes[item.lanes.length - 1];
-    const centerX = (LaneSystem.laneToX(minLane) + LaneSystem.laneToX(maxLane)) / 2;
-    const spanWidth =
-      item.lanes.length === 1 ? 1.6 : (maxLane - minLane) * ROAD.LANE_WIDTH + 1.6;
+    const spanWidth = item.lanes.length === 1 ? 1.6 : (maxLane - minLane) * ROAD.LANE_WIDTH + 1.6;
+    this.hitbox.min.set(item.toX - spanWidth / 2, 0, item.worldZ - PHASE_2.NAILS_LENGTH * 0.45);
+    this.hitbox.max.set(item.toX + spanWidth / 2, PHASE_2.NAILS_HEIGHT, item.worldZ + PHASE_2.NAILS_LENGTH * 0.45);
 
-    this.hitbox.min.set(
-      centerX - spanWidth / 2,
-      0,
-      item.worldZ - PHASE_2.NAILS_LENGTH * 0.45,
-    );
-    this.hitbox.max.set(
-      centerX + spanWidth / 2,
-      PHASE_2.NAILS_HEIGHT,
-      item.worldZ + PHASE_2.NAILS_LENGTH * 0.45,
-    );
-
-    if (!item.hitChecked && !options.invincible && player.hitbox.intersectsBox(this.hitbox)) {
-      item.hitChecked = true;
-      if (options.tryAbsorbCrash?.('nails')) {
-        item.state = 'done';
-        return false;
-      }
-      this.events.emit('player:crash', { source: 'nails', z: player.z });
-      return true;
-    }
-
-    // Vượt qua thảm đinh an toàn → +50 điểm
+    if (!item.hitChecked && player.hitbox.intersectsBox(this.hitbox)) return this.crashOrAbsorb(item, ctx);
     if (player.z < item.worldZ - 2.2) {
-      if (!item.hitChecked && !item.dodgedEmitted) {
-        item.dodgedEmitted = true;
-        this.events.emit('score:dodgeProjectile', { projectileType: 'nails' });
-      }
-      if (player.z < item.worldZ - 14) {
-        item.state = 'done';
-      }
+      this.emitDodge(item);
+      if (player.z < item.worldZ - 14) item.state = 'done';
     }
     return false;
   }
 
-  private updateCrate(
-    item: ActiveProjectile,
-    dt: number,
-    player: Player,
-    options: ProjectileCollisionOptions,
-  ): boolean {
-    // Két bia lăn ngược về phía người chơi (+Z)
-    item.worldZ += PHASE_2.CRATE_ROLL_SPEED * dt;
-    item.mesh.position.z = item.worldZ;
-    if (item.effectMesh) {
-      item.effectMesh.rotation.x += dt * 10;
+  private updateCrate(item: ActiveProjectile, dt: number, ctx: ProjectileContext): boolean {
+    const { player } = ctx;
+    if (item.state === 'lob') {
+      if (this.updateLob(item, dt)) item.state = 'active';
+      return false;
     }
+    // Két bia lăn chậm ngược về phía người chơi
+    item.worldZ += PHASE_2.CRATE_REL_ROLL * dt;
+    item.mesh.position.z = item.worldZ;
+    if (item.effectMesh) item.effectMesh.rotation.x += dt * 4;
 
-    const x = LaneSystem.laneToX(item.lanes[0]);
+    const x = item.toX;
     this.hitbox.min.set(x - 0.56, 0, item.worldZ - PHASE_2.CRATE_LENGTH * 0.45);
     this.hitbox.max.set(x + 0.56, PHASE_2.CRATE_HEIGHT * 0.9, item.worldZ + PHASE_2.CRATE_LENGTH * 0.45);
-
-    if (!item.hitChecked && !options.invincible && player.hitbox.intersectsBox(this.hitbox)) {
-      item.hitChecked = true;
-      if (options.tryAbsorbCrash?.('crate')) {
-        item.state = 'done';
-        return false;
-      }
-      this.events.emit('player:crash', { source: 'crate', z: player.z });
-      return true;
-    }
-
+    if (!item.hitChecked && player.hitbox.intersectsBox(this.hitbox)) return this.crashOrAbsorb(item, ctx);
     if (player.z < item.worldZ - 2.2) {
-      if (!item.hitChecked && !item.dodgedEmitted) {
-        item.dodgedEmitted = true;
-        this.events.emit('score:dodgeProjectile', { projectileType: 'crate' });
-      }
-      if (player.z < item.worldZ - 12) {
-        item.state = 'done';
-      }
+      this.emitDodge(item);
+      if (player.z < item.worldZ - 12) item.state = 'done';
     }
     return false;
   }

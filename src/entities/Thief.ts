@@ -1,18 +1,24 @@
 import * as THREE from 'three';
-import { COLORS, PHASE_1, THIEF } from '../config';
+import { COLORS, PHASE_1, PHASE_2, THIEF } from '../config';
+import { CharacterFactory, type CharacterInstance } from '../characters/CharacterFactory';
 import type { Rng } from '../core/Rng';
 import type { Obstacle } from './Obstacle';
 import { LaneSystem, type LaneIndex } from '../world/LaneSystem';
 
 /**
- * Thực thể Tên cướp (Kền Kền) luôn chạy phía trước người chơi.
- * Khoảng cách thực tế là biến logic `gap` (mét) do PhaseSystem quản lý;
- * vị trí hiển thị 3D suy ra từ `gap` để người chơi luôn thấy đèn hậu đỏ phía trước.
+ * Tên cướp (fox_cuop trên bike_xeso, ôm bao tiền rách) luôn chạy phía trước người chơi.
+ * Khoảng cách thực là biến logic `gap` (PhaseSystem); vị trí 3D suy ra từ gap.
+ * Áp sát: cướp chạy cách ~30–37 m để đồ ném có thời gian bay tới, người chơi kịp né.
  */
 export class Thief {
   readonly group = new THREE.Group();
+  readonly visualRoot = new THREE.Group();
+  character: CharacterInstance | null = null;
+  /** Cutscene đang điều khiển vị trí → bỏ qua update gameplay */
+  scripted = false;
 
-  private readonly visualRoot = new THREE.Group();
+  private readonly placeholder = new THREE.Group();
+  private readonly bag: THREE.Mesh;
   private readonly tailLightGlow: THREE.PointLight;
   private readonly disposableGeometries: THREE.BufferGeometry[] = [];
   private readonly disposableMaterials: THREE.Material[] = [];
@@ -23,91 +29,103 @@ export class Thief {
   private aiTimer = 2.0;
   private animTime = 0;
   private _isResting = false;
+  private lastPlayerSpeed = 20;
+  private lookBackTimer = 4;
 
   constructor() {
     this.group.name = 'Thief';
     this.group.add(this.visualRoot);
-    this.tailLightGlow = this.buildPlaceholderMesh();
+    this.visualRoot.add(this.placeholder);
+
+    const bodyGeo = new THREE.BoxGeometry(THIEF.WIDTH, THIEF.HEIGHT, THIEF.LENGTH);
+    const bodyMat = new THREE.MeshLambertMaterial({ color: COLORS.THIEF_BODY });
+    const body = new THREE.Mesh(bodyGeo, bodyMat);
+    body.position.y = THIEF.HEIGHT / 2;
+    this.placeholder.add(body);
+
+    // Bao tiền rách ôm sau yên (luôn hiện, kể cả khi đã có model)
+    const bagGeo = new THREE.DodecahedronGeometry(0.34, 0);
+    bagGeo.scale(1, 0.85, 1);
+    const bagMat = new THREE.MeshLambertMaterial({ color: COLORS.THIEF_BAG });
+    this.bag = new THREE.Mesh(bagGeo, bagMat);
+    this.bag.position.set(0, 1.0, 0.62);
+    this.visualRoot.add(this.bag);
+
+    // Đèn hậu đỏ hắt xuống đường phía sau xe cướp
+    const tailGeo = new THREE.BoxGeometry(0.4, 0.14, 0.06);
+    const tailMat = new THREE.MeshBasicMaterial({ color: COLORS.THIEF_TAILLIGHT, toneMapped: false });
+    const tail = new THREE.Mesh(tailGeo, tailMat);
+    tail.position.set(0, 0.72, THIEF.LENGTH / 2 - 0.15);
+    this.visualRoot.add(tail);
+    this.tailLightGlow = new THREE.PointLight(COLORS.THIEF_TAILLIGHT, 5.5, 11, 1.6);
+    this.tailLightGlow.position.set(0, 0.9, THIEF.LENGTH / 2 + 0.4);
+    this.visualRoot.add(this.tailLightGlow);
+
+    this.disposableGeometries.push(bodyGeo, bagGeo, tailGeo);
+    this.disposableMaterials.push(bodyMat, bagMat, tailMat);
     this.group.position.set(this.x, 0, this.z);
   }
 
   get lane(): LaneIndex {
     return this.currentLane;
   }
-
   get worldZ(): number {
     return this.z;
   }
-
   get worldX(): number {
     return this.x;
   }
-
   get isResting(): boolean {
     return this._isResting;
   }
+  get bagMesh(): THREE.Mesh {
+    return this.bag;
+  }
 
-  private buildPlaceholderMesh(): THREE.PointLight {
-    // Thân xe + áo khoác đen
-    const bodyGeo = new THREE.BoxGeometry(THIEF.WIDTH, THIEF.HEIGHT, THIEF.LENGTH);
-    const bodyMat = new THREE.MeshStandardMaterial({
-      color: COLORS.THIEF_BODY,
-      roughness: 0.45,
-      metalness: 0.25,
-    });
-    const body = new THREE.Mesh(bodyGeo, bodyMat);
-    body.position.y = THIEF.HEIGHT / 2;
-    this.visualRoot.add(body);
+  attachCharacter(): void {
+    if (this.character) return;
+    this.character = CharacterFactory.create('thief', true);
+    this.visualRoot.add(this.character.root);
+    this.placeholder.visible = false;
+  }
 
-    // Bao tiền rách ôm sau yên
-    const bagGeo = new THREE.BoxGeometry(0.62, 0.52, 0.58);
-    const bagMat = new THREE.MeshStandardMaterial({
-      color: COLORS.THIEF_BAG,
-      roughness: 0.8,
-    });
-    const bag = new THREE.Mesh(bagGeo, bagMat);
-    bag.position.set(0, 1.05, 0.55);
-    this.visualRoot.add(bag);
-
-    // Đèn hậu đỏ nổi bật hướng về người chơi (+Z)
-    const tailGeo = new THREE.BoxGeometry(0.54, 0.2, 0.1);
-    const tailMat = new THREE.MeshStandardMaterial({
-      color: COLORS.THIEF_TAILLIGHT,
-      emissive: COLORS.THIEF_TAILLIGHT,
-      emissiveIntensity: 3.0,
-    });
-    const tail = new THREE.Mesh(tailGeo, tailMat);
-    tail.position.set(0, 0.82, THIEF.LENGTH / 2 + 0.04);
-    this.visualRoot.add(tail);
-
-    // Ánh sáng đỏ hắt nhẹ xuống mặt đường phía sau xe cướp
-    const glow = new THREE.PointLight(COLORS.THIEF_TAILLIGHT, 5.5, 11, 1.6);
-    glow.position.set(0, 0.9, THIEF.LENGTH / 2 + 0.4);
-    this.visualRoot.add(glow);
-
-    this.disposableGeometries.push(bodyGeo, bagGeo, tailGeo);
-    this.disposableMaterials.push(bodyMat, bagMat, tailMat);
-    return glow;
+  /** Cướp quay lại ném / bắn (clip one-shot) */
+  playThrow(): void {
+    this.character?.controller?.playOnce('throw_back', 'ride_idle');
   }
 
   setResting(resting: boolean): void {
     this._isResting = resting;
     if (resting) {
-      // Tấp vào lề phải hoặc trái khi nghỉ mệt cho đúng kịch bản GDD
+      // Tấp vào lề khi nghỉ mệt
       this.currentLane = this.currentLane === 1 ? 2 : this.currentLane;
+      this.character?.controller?.play('rest_pant');
+    } else {
+      this.character?.controller?.playOnce('rest_startle', 'ride_idle');
     }
   }
 
-  /**
-   * Ánh xạ gap logic (30..150m) sang khoảng cách hiển thị trực quan phía trước người chơi.
-   */
+  /** Ánh xạ gap logic (30..150m) sang khoảng cách hiển thị phía trước người chơi */
   private gapToVisualDistance(gap: number): number {
-    const ratio = THREE.MathUtils.clamp(
-      (gap - PHASE_1.GAP_MIN) / (PHASE_1.GAP_MAX - PHASE_1.GAP_MIN),
-      0,
-      1,
-    );
+    const ratio = THREE.MathUtils.clamp((gap - PHASE_1.GAP_MIN) / (PHASE_1.GAP_MAX - PHASE_1.GAP_MIN), 0, 1);
     return THREE.MathUtils.lerp(THIEF.VISUAL_DIST_MIN, THIEF.VISUAL_DIST_MAX, ratio);
+  }
+
+  /** Vị trí Z hiển thị theo phase (dùng chung cho Projectile để phóng đúng chỗ xe cướp) */
+  visualDistanceFor(phase: 1 | 2 | 3, gap: number, mashRatio: number): number {
+    if (phase === 3) return THREE.MathUtils.lerp(5.2, 2.15, mashRatio);
+    if (phase === 2) {
+      const r = (gap - PHASE_2.GAP_MIN) / (PHASE_2.GAP_MAX - PHASE_2.GAP_MIN);
+      return THREE.MathUtils.lerp(PHASE_2.THIEF_VISUAL_MIN, PHASE_2.THIEF_VISUAL_MAX, THREE.MathUtils.clamp(r, 0, 1));
+    }
+    return this.gapToVisualDistance(gap);
+  }
+
+  /** Cập nhật hoạt ảnh khi cutscene điều khiển (không đổi vị trí) */
+  animateOnly(dt: number, speed: number): void {
+    if (!this.character) return;
+    this.character.controller?.update(dt, speed, 0);
+    CharacterFactory.spinWheels(this.character, speed, dt);
   }
 
   update(
@@ -118,23 +136,16 @@ export class Thief {
     rng: Rng,
     phase: 1 | 2 | 3 = 1,
     mashRatio = 0,
+    playerSpeed = 20,
   ): void {
     this.animTime += dt;
+    this.lastPlayerSpeed = playerSpeed;
+    this.animateOnly(dt, playerSpeed);
+    if (this.scripted) return;
 
-    // 1. Vị trí Z hiển thị suy ra từ biến logic gap & phase hiện tại
-    let visualDist: number;
-    if (phase === 3) {
-      // Phase 3: xe người chơi nhích sát đuôi xe cướp theo % thanh húc (5.2m -> 2.15m)
-      visualDist = THREE.MathUtils.lerp(5.2, 2.15, mashRatio);
-    } else if (phase === 2) {
-      // Phase 2: cướp luôn hiện rõ ngay trước mặt 10–15m
-      visualDist = THREE.MathUtils.clamp(gap * 0.72, 9.5, 15.5);
-    } else {
-      visualDist = this.gapToVisualDistance(gap);
-    }
-    this.z = playerZ - visualDist;
+    this.z = playerZ - this.visualDistanceFor(phase, gap, mashRatio);
 
-    // 2. Phase 3: cướp chạy giữa đường đê và loạng choạng dần theo % thanh húc
+    // Phase 3: cướp giữa đường đê, loạng choạng dần theo % thanh húc
     if (phase === 3) {
       this.currentLane = 1;
       const wobble = Math.sin(this.animTime * (8 + mashRatio * 14)) * (0.25 + mashRatio * 0.65);
@@ -146,7 +157,7 @@ export class Thief {
       return;
     }
 
-    // 3. Phase 1 & 2: chủ động né vật cản gần phía trước; nếu không nghỉ thì đổi làn ngẫu nhiên
+    // Phase 1 & 2: né vật cản phía trước; nếu không nghỉ thì đổi làn ngẫu nhiên
     const safeLane = this.findSafeLane(obstacles, rng);
     if (safeLane !== null && safeLane !== this.currentLane) {
       this.currentLane = safeLane;
@@ -156,63 +167,69 @@ export class Thief {
       if (this.aiTimer <= 0) {
         this.aiTimer = rng.range(THIEF.AI_MIN_HOLD_TIME, THIEF.AI_MAX_HOLD_TIME);
         const candidates = this.getSafeLanes(obstacles).filter((ln) => ln !== this.currentLane);
-        if (candidates.length > 0) {
-          this.currentLane = rng.pick(candidates);
-        }
+        if (candidates.length > 0) this.currentLane = rng.pick(candidates);
       }
     }
 
-    // 4. Di chuyển ngang mượt sang làn mục tiêu
+    // Thỉnh thoảng ngoái lại nhìn
+    this.lookBackTimer -= dt;
+    if (this.lookBackTimer <= 0 && !this._isResting) {
+      this.lookBackTimer = rng.range(4, 7);
+      this.character?.controller?.playOnce('ride_look_back', 'ride_idle');
+    }
+
     const targetX = LaneSystem.laneToX(this.currentLane);
     const prevX = this.x;
-    const lerpAlpha = 1 - Math.exp(-THIEF.LANE_CHANGE_SPEED * dt);
-    this.x = THREE.MathUtils.lerp(this.x, targetX, lerpAlpha);
+    this.x = THREE.MathUtils.lerp(this.x, targetX, 1 - Math.exp(-THIEF.LANE_CHANGE_SPEED * dt));
     const vx = (this.x - prevX) / Math.max(dt, 0.001);
 
-    // 5. Nghiêng thân xe khi lạng & nhịp thở dốc khi đang nghỉ mệt
     this.visualRoot.rotation.z = THREE.MathUtils.clamp(-vx * 0.05, -0.25, 0.25);
     if (this._isResting) {
-      const pant = Math.sin(this.animTime * 14) * 0.06;
-      this.visualRoot.position.y = Math.abs(pant);
+      this.visualRoot.position.y = Math.abs(Math.sin(this.animTime * 14) * 0.06);
       this.tailLightGlow.intensity = 3.5 + Math.sin(this.animTime * 10) * 1.5;
     } else {
       this.visualRoot.position.y = 0;
       this.tailLightGlow.intensity = 5.5;
     }
+    this.bag.rotation.y = Math.sin(this.animTime * 7) * 0.2;
 
     this.group.position.set(this.x, 0, this.z);
   }
 
-  /** Trả về danh sách các làn không bị vật cản chặn trong tầm gần xe cướp */
+  /** Đặt vị trí trực tiếp (cutscene) */
+  placeAt(x: number, z: number): void {
+    this.x = x;
+    this.z = z;
+    this.group.position.set(x, 0, z);
+  }
+
+  get speedHint(): number {
+    return this.lastPlayerSpeed;
+  }
+
   private getSafeLanes(obstacles: readonly Obstacle[]): LaneIndex[] {
     const blocked = [false, false, false];
     for (const obs of obstacles) {
-      if (!obs.active) continue;
-      // Kiểm tra vật cản nằm gần vị trí hiện tại hoặc sắp tới trước mặt cướp (14m)
-      const dz = this.z - obs.worldZ; // > 0 nghĩa là vật cản ở phía trước cướp
-      if (dz > -3 && dz < 16) {
-        for (const ln of obs.lanes) {
-          blocked[ln] = true;
-        }
+      if (!obs.active || obs.spec.avoid === 'none') continue;
+      const half = obs.spec.length / 2;
+      const dz = this.z - obs.worldZ; // > 0: vật cản ở phía trước cướp
+      if (dz > -3 - half && dz < 16 + half) {
+        for (const ln of obs.lanes) blocked[ln] = true;
       }
     }
     const safe: LaneIndex[] = [];
-    for (const ln of [0, 1, 2] as const) {
-      if (!blocked[ln]) safe.push(ln);
-    }
+    for (const ln of [0, 1, 2] as const) if (!blocked[ln]) safe.push(ln);
     return safe;
   }
 
-  /** Nếu làn hiện tại sắp vướng vật cản, chọn 1 làn an toàn để né */
   private findSafeLane(obstacles: readonly Obstacle[], rng: Rng): LaneIndex | null {
     const safe = this.getSafeLanes(obstacles);
-    if (safe.includes(this.currentLane) || safe.length === 0) {
-      return null;
-    }
+    if (safe.includes(this.currentLane) || safe.length === 0) return null;
     return rng.pick(safe);
   }
 
   reset(): void {
+    this.scripted = false;
     this.currentLane = 1;
     this.x = LaneSystem.laneToX(1);
     this.z = -THIEF.VISUAL_DIST_MAX;
@@ -221,6 +238,21 @@ export class Thief {
     this._isResting = false;
     this.visualRoot.position.set(0, 0, 0);
     this.visualRoot.rotation.set(0, 0, 0);
+    this.visualRoot.visible = true;
+    this.group.visible = true;
+    this.bag.visible = true;
+    if (this.bag.parent !== this.visualRoot) this.visualRoot.add(this.bag);
+    this.bag.position.set(0, 1.0, 0.62);
+    const ch = this.character;
+    if (ch && ch.bikeGroup) {
+      ch.bikeGroup.position.set(0, 0, 0);
+      ch.bikeGroup.rotation.set(0, 0, 0);
+      if (ch.foxGroup.parent !== ch.bikeGroup) ch.bikeGroup.add(ch.foxGroup);
+      ch.foxGroup.position.set(0, 0.27, 0.1);
+      ch.foxGroup.rotation.set(0, Math.PI, 0);
+      ch.foxGroup.scale.setScalar(1);
+      ch.controller?.play('ride_idle');
+    }
     this.group.position.set(this.x, 0, this.z);
   }
 
@@ -229,5 +261,6 @@ export class Thief {
     for (const mat of this.disposableMaterials) mat.dispose();
     this.disposableGeometries.length = 0;
     this.disposableMaterials.length = 0;
+    this.character?.controller?.dispose();
   }
 }

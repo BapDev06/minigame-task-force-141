@@ -1,218 +1,265 @@
 import * as THREE from 'three';
-import { BUFF, COLLISION, COLORS, OBSTACLES, ROAD, type ObstacleSpec, type ObstacleType } from '../config';
+import { BUFF, COLLISION, COLORS, CROSS, DROP, OBSTACLES, ROAD, TRUCK, type ObstacleSpec, type ObstacleType } from '../config';
 import { LaneSystem, type LaneIndex } from '../world/LaneSystem';
+import { buildObstacleMesh, type ObstacleAnimRefs } from './ObstacleMeshes';
 
-/**
- * Bộ tài nguyên dùng chung cho toàn bộ Obstacle (unit geometry + material cache theo loại).
- * Giúp object pooling chạy ổn định, không tạo mới geometry/material trong suốt phiên chơi.
- */
-export class ObstacleAssets {
-  readonly unitBox = new THREE.BoxGeometry(1, 1, 1);
-  readonly pillarMat = new THREE.MeshLambertMaterial({
-    color: 0x3b4254,
-  });
-  readonly tailLightMat = new THREE.MeshLambertMaterial({
-    color: 0xff3b30,
-    emissive: 0xff2d20,
-    emissiveIntensity: 1.4,
-  });
+export type CrossEnter = 'left' | 'right';
 
-  private readonly mainMats = new Map<ObstacleType, THREE.MeshLambertMaterial>();
-  private readonly accentMats = new Map<ObstacleType, THREE.MeshLambertMaterial>();
-
-  getMainMaterial(type: ObstacleType): THREE.MeshLambertMaterial {
-    let mat = this.mainMats.get(type);
-    if (!mat) {
-      const spec = OBSTACLES[type];
-      mat = new THREE.MeshLambertMaterial({
-        color: spec.color,
-      });
-      this.mainMats.set(type, mat);
-    }
-    return mat;
-  }
-
-  getAccentMaterial(type: ObstacleType): THREE.MeshLambertMaterial {
-    let mat = this.accentMats.get(type);
-    if (!mat) {
-      const spec = OBSTACLES[type];
-      mat = new THREE.MeshLambertMaterial({
-        color: spec.accentColor,
-        emissive: spec.accentColor,
-        emissiveIntensity: spec.avoid === 'lane' ? 0.15 : 0.45,
-      });
-      this.accentMats.set(type, mat);
-    }
-    return mat;
-  }
-
-  dispose(): void {
-    this.unitBox.dispose();
-    this.pillarMat.dispose();
-    this.tailLightMat.dispose();
-    for (const mat of this.mainMats.values()) mat.dispose();
-    for (const mat of this.accentMats.values()) mat.dispose();
-    this.mainMats.clear();
-    this.accentMats.clear();
-  }
+export interface ObstacleActivateOptions {
+  /** Xe ở ngã tư: chờ trên đường ngang rồi lao ra chặn làn */
+  enter?: CrossEnter;
+  /** Cột điện do cướp thả: đổ xuống trong DROP.POLE_FALL_SEC rồi mới có va chạm */
+  falling?: boolean;
 }
 
 /**
- * Thực thể chướng ngại vật có thể tái sử dụng (object pooling).
- * Hỗ trợ cấu hình lại cho mọi ObstacleType và số làn (1–3 làn) mà không tạo mới mesh.
+ * Chướng ngại vật tái sử dụng (object pooling theo khóa loại + số làn, vì mỗi loại có hình riêng).
+ * Hitbox luôn lấy từ OBSTACLES (nhỏ hơn hình 10%), KHÔNG lấy từ bounding box của mesh.
  */
 export class Obstacle {
   readonly group = new THREE.Group();
   readonly hitbox = new THREE.Box3();
   readonly debugHelper: THREE.Box3Helper | null;
+  readonly type: ObstacleType;
+  readonly laneSpan: number;
 
-  private readonly bodyMesh: THREE.Mesh;
-  private readonly accentMesh: THREE.Mesh;
-  private readonly leftPillar: THREE.Mesh;
-  private readonly rightPillar: THREE.Mesh;
+  /** Phần hình ảnh: tách riêng để xoay (xe ngã tư) / đổ (cột điện) quanh gốc */
+  private readonly body = new THREE.Group();
+  private readonly anim: ObstacleAnimRefs;
 
-  type: ObstacleType = 'motorbike';
   lanes: LaneIndex[] = [1];
   active = false;
-  /** Đánh dấu đã xử lý Near-miss cho vật cản này hay chưa */
   nearMissChecked = false;
-  /** Vật cản đã bị CSGT đẩy dạt sang lề hay chưa */
   pushedAside = false;
-  private pushTargetX = 0;
-  /** Tọa độ Z tâm vật cản trong thế giới */
+  /** Đã cộng điểm "lướt nóc xe tải" chưa */
+  surfAwarded = false;
   worldZ = 0;
+  centerX = 0;
 
-  constructor(assets: ObstacleAssets, debug: boolean) {
-    this.bodyMesh = new THREE.Mesh(assets.unitBox, assets.getMainMaterial('motorbike'));
-    this.accentMesh = new THREE.Mesh(assets.unitBox, assets.getAccentMaterial('motorbike'));
-    this.leftPillar = new THREE.Mesh(assets.unitBox, assets.pillarMat);
-    this.rightPillar = new THREE.Mesh(assets.unitBox, assets.pillarMat);
+  private pushTargetX = 0;
+  private animTime = Math.random() * 10;
 
-    this.group.add(this.bodyMesh, this.accentMesh, this.leftPillar, this.rightPillar);
+  // Ngã tư
+  enter: CrossEnter | null = null;
+  private crossState: 'wait' | 'dash' | 'stopped' = 'stopped';
+  private crossT = 0;
+  private crossFromX = 0;
+  private crossToX = 0;
+  /** Vừa lao ra (để Game phát còi + cảnh báo) */
+  crossJustTriggered = false;
+
+  // Cột điện đổ
+  private fallT = 1;
+
+  constructor(type: ObstacleType, laneSpan: number, debug: boolean) {
+    this.type = type;
+    this.laneSpan = laneSpan;
+    const built = buildObstacleMesh(type, laneSpan);
+    this.anim = built.anim;
+    this.body.add(built.group);
+    this.group.add(this.body);
     this.group.visible = false;
 
-    this.debugHelper = debug
-      ? new THREE.Box3Helper(this.hitbox, new THREE.Color(COLORS.DEBUG_OBSTACLE_HITBOX))
-      : null;
-    if (this.debugHelper) {
-      this.debugHelper.visible = false;
-    }
+    this.debugHelper = debug ? new THREE.Box3Helper(this.hitbox, new THREE.Color(COLORS.DEBUG_OBSTACLE_HITBOX)) : null;
+    if (this.debugHelper) this.debugHelper.visible = false;
+  }
+
+  static poolKey(type: ObstacleType, laneSpan: number): string {
+    return `${type}:${laneSpan}`;
   }
 
   get spec(): ObstacleSpec {
-    return OBSTACLES[this.type];
+    return OBSTACLES[this.type] as ObstacleSpec;
   }
 
-  /**
-   * Kích hoạt và cấu hình lại vật cản từ pool.
-   */
-  activate(
-    assets: ObstacleAssets,
-    type: ObstacleType,
-    lanes: LaneIndex[],
-    worldZ: number,
-  ): void {
-    this.type = type;
+  /** Vật cản có va chạm AABB thông thường (xe tải dùng kiểm tra thành xe riêng, ngã tư không va chạm) */
+  get collidable(): boolean {
+    return this.active && !this.pushedAside && this.spec.avoid !== 'none' && this.fallT >= 1;
+  }
+
+  get isTruck(): boolean {
+    return this.spec.avoid === 'ramp';
+  }
+
+  /** Xe ngã tư đang đứng chờ ngoài đường (chưa chặn làn) */
+  get isWaitingToCross(): boolean {
+    return this.enter !== null && this.crossState === 'wait';
+  }
+
+  activate(lanes: LaneIndex[], worldZ: number, opts: ObstacleActivateOptions = {}): void {
     this.lanes = lanes;
     this.worldZ = worldZ;
     this.active = true;
     this.nearMissChecked = false;
     this.pushedAside = false;
-    this.pushTargetX = 0;
-    this.group.rotation.set(0, 0, 0);
+    this.surfAwarded = false;
+    this.crossJustTriggered = false;
+    this.enter = opts.enter ?? null;
+    this.fallT = opts.falling ? 0 : 1;
 
-    const spec = OBSTACLES[type];
     const minLane = lanes[0];
     const maxLane = lanes[lanes.length - 1];
-    const centerX = (LaneSystem.laneToX(minLane) + LaneSystem.laneToX(maxLane)) / 2;
-    const spanWidth =
-      lanes.length === 1 ? spec.width : (maxLane - minLane) * ROAD.LANE_WIDTH + spec.width;
+    this.centerX = (LaneSystem.laneToX(minLane) + LaneSystem.laneToX(maxLane)) / 2;
+    if (this.type === 'crossroad') this.centerX = 0;
 
-    this.group.position.set(centerX, 0, worldZ);
+    this.group.position.set(this.centerX, 0, worldZ);
+    this.group.rotation.set(0, 0, 0);
+    this.body.rotation.set(0, 0, 0);
+    this.body.position.set(0, 0, 0);
+    for (const h of this.anim.hazard) h.visible = false;
 
-    // 1. Thân chính vật cản
-    this.bodyMesh.material = assets.getMainMaterial(type);
-    this.bodyMesh.scale.set(spanWidth, spec.height, spec.length);
-    this.bodyMesh.position.set(0, spec.yBottom + spec.height / 2, 0);
-
-    // 2. Chi tiết nhấn (gợi rõ cách né: đèn hậu cho xe, viền sáng cho vật nhảy/chui)
-    if (spec.avoid === 'lane') {
-      // Đèn hậu đỏ sáng ở mặt sau (+Z hướng về người chơi)
-      this.accentMesh.material = assets.tailLightMat;
-      this.accentMesh.scale.set(spanWidth * 0.72, 0.2, 0.08);
-      this.accentMesh.position.set(0, spec.yBottom + spec.height * 0.48, spec.length / 2 + 0.02);
-    } else if (spec.avoid === 'jump') {
-      // Thanh/viền phản quang ở mép trên cùng cho vật cản thấp
-      this.accentMesh.material = assets.getAccentMaterial(type);
-      this.accentMesh.scale.set(spanWidth + 0.04, Math.min(0.14, spec.height * 0.45), spec.length + 0.04);
-      this.accentMesh.position.set(0, spec.yBottom + spec.height - 0.05, 0);
+    if (this.enter) {
+      // Xe quay ngang 90°, đứng chờ trên đường ngang; điểm dừng: mép trong chạm ranh làn `lane`
+      const side = this.enter === 'left' ? -1 : 1;
+      const lane = this.enter === 'left' ? maxLane : minLane;
+      const len = this.spec.length;
+      const boundary = LaneSystem.laneToX(lane) - side * (ROAD.LANE_WIDTH / 2);
+      this.crossToX = boundary + side * (len / 2);
+      this.crossFromX = side * (ROAD.WIDTH / 2 + CROSS.WAIT_OFFSET_X);
+      this.centerX = this.crossFromX;
+      this.group.position.x = this.crossFromX;
+      this.group.rotation.y = side * (Math.PI / 2);
+      this.crossState = 'wait';
+      this.crossT = 0;
     } else {
-      // Viền sáng ở cạnh dưới vật treo để người chơi nhận ra khoảng trống chui qua
-      this.accentMesh.material = assets.getAccentMaterial(type);
-      this.accentMesh.scale.set(spanWidth + 0.04, 0.12, spec.length + 0.04);
-      this.accentMesh.position.set(0, spec.yBottom + 0.06, 0);
+      this.crossState = 'stopped';
     }
 
-    // 3. Hai cột chống mỏng cho vật cản treo cao (chỉ trang trí, không nằm trong hitbox)
-    const showPillars = spec.avoid === 'slide';
-    this.leftPillar.visible = showPillars;
-    this.rightPillar.visible = showPillars;
-    if (showPillars) {
-      const pillarHeight = spec.yBottom + spec.height;
-      const halfSpan = spanWidth / 2 + 0.08;
-      this.leftPillar.scale.set(0.1, pillarHeight, 0.1);
-      this.leftPillar.position.set(-halfSpan, pillarHeight / 2, 0);
-      this.rightPillar.scale.set(0.1, pillarHeight, 0.1);
-      this.rightPillar.position.set(halfSpan, pillarHeight / 2, 0);
-    }
-
-    // 4. Tính hitbox AABB thu nhỏ 10% so với mesh (luật Hitbox công bằng trong GDD)
-    const shrink = 1 - COLLISION.OBSTACLE_HITBOX_SHRINK;
-    const hitHalfW = (spanWidth * shrink) / 2;
-    const hitHalfL = (spec.length * shrink) / 2;
-    const hitHeight = spec.height * shrink;
-    const hitYOffset = (spec.height - hitHeight) / 2;
-
-    this.hitbox.min.set(
-      centerX - hitHalfW,
-      spec.yBottom + hitYOffset,
-      worldZ - hitHalfL,
-    );
-    this.hitbox.max.set(
-      centerX + hitHalfW,
-      spec.yBottom + hitYOffset + hitHeight,
-      worldZ + hitHalfL,
-    );
-
+    this.applyFall();
+    this.updateHitbox();
     this.group.visible = true;
     if (this.debugHelper) {
-      this.debugHelper.visible = true;
+      this.debugHelper.visible = this.spec.avoid !== 'none';
       this.debugHelper.updateMatrixWorld(true);
     }
   }
 
-  /** CSGT Dọn đường: đánh dấu đẩy vật cản trượt dạt sang lề gần nhất */
+  /** Bề rộng phủ của vật cản (1–3 làn) */
+  get spanWidth(): number {
+    const spec = this.spec;
+    if (this.type === 'crossroad') return ROAD.WIDTH;
+    return this.laneSpan === 1 ? spec.width : (this.laneSpan - 1) * ROAD.LANE_WIDTH + spec.width;
+  }
+
+  private updateHitbox(): void {
+    const spec = this.spec;
+    const shrink = 1 - COLLISION.OBSTACLE_HITBOX_SHRINK;
+    // Xe ngã tư quay ngang: đổi trục dài sang X
+    const sideways = this.enter !== null;
+    const w = sideways ? spec.length : this.spanWidth;
+    const l = sideways ? spec.width : spec.length;
+    const hitH = spec.height * shrink;
+    const yOff = (spec.height - hitH) / 2;
+    const x = this.group.position.x;
+    this.hitbox.min.set(x - (w * shrink) / 2, spec.yBottom + yOff, this.worldZ - (l * shrink) / 2);
+    this.hitbox.max.set(x + (w * shrink) / 2, spec.yBottom + yOff + hitH, this.worldZ + (l * shrink) / 2);
+    if (this.debugHelper) this.debugHelper.updateMatrixWorld(true);
+  }
+
+  /**
+   * Độ cao mặt nóc xe tải tại tọa độ thế giới z (0 nếu ngoài xe).
+   * Dốc nằm ở đuôi xe (+Z, phía người chơi), cabin ở đầu (-Z).
+   */
+  truckSurfaceAt(z: number): number {
+    if (!this.isTruck) return 0;
+    const L = this.spec.length;
+    const d = this.worldZ + L / 2 - z; // khoảng cách từ đuôi xe về phía đầu
+    if (d < 0 || d > L) return 0;
+    const R = this.type === 'rampTruck' ? TRUCK.RAMP_LEN : 0;
+    const cargoEnd = L - TRUCK.CAB_LEN;
+    if (d < R) return (TRUCK.DECK_H * d) / R;
+    if (d < cargoEnd) return TRUCK.DECK_H;
+    return TRUCK.CAB_H;
+  }
+
+  /** Người chơi có nằm trong bề ngang xe tải không */
+  overlapsTruckX(x: number, halfPlayerW: number): boolean {
+    return Math.abs(x - this.group.position.x) < this.spec.width / 2 + halfPlayerW * 0.6;
+  }
+
   triggerPushAside(): void {
-    if (this.pushedAside || !this.active) return;
+    if (this.pushedAside || !this.active || this.spec.avoid === 'none') return;
     this.pushedAside = true;
     this.nearMissChecked = true;
     const dir = this.group.position.x < 0 ? -1 : 1;
     this.pushTargetX = dir * BUFF.CSGT_PUSH_OFFSET_X;
-    if (this.debugHelper) {
-      this.debugHelper.visible = false;
+    for (const h of this.anim.hazard) h.visible = true;
+    if (this.debugHelper) this.debugHelper.visible = false;
+  }
+
+  /** Cập nhật mỗi bước: tween đẩy lề, xe ngã tư, cột đổ, hiệu ứng nháy/lắc */
+  update(dt: number, playerZ: number, speed: number): void {
+    if (!this.active) return;
+    this.animTime += dt;
+
+    if (this.pushedAside) {
+      const a = 1 - Math.exp(-BUFF.CSGT_PUSH_LERP * dt);
+      this.group.position.x = THREE.MathUtils.lerp(this.group.position.x, this.pushTargetX, a);
+      const dir = this.pushTargetX < 0 ? 1 : -1;
+      this.group.rotation.y = THREE.MathUtils.lerp(this.group.rotation.y, dir * 0.45, a);
+    } else if (this.enter) {
+      this.updateCross(dt, playerZ, speed);
+    }
+
+    if (this.fallT < 1) {
+      this.fallT = Math.min(1, this.fallT + dt / DROP.POLE_FALL_SEC);
+      this.applyFall();
+    }
+
+    // Đèn nháy / vải phơi lắc / bánh xe
+    const blinkOn = Math.floor(this.animTime * 3) % 2 === 0;
+    for (const b of this.anim.blink) b.visible = blinkOn;
+    for (let i = 0; i < this.anim.sway.length; i++) {
+      this.anim.sway[i].rotation.x = Math.sin(this.animTime * 3 + i) * 0.18;
+    }
+    if (this.pushedAside) {
+      const on = Math.floor(this.animTime * 4) % 2 === 0;
+      for (const h of this.anim.hazard) h.visible = on;
     }
   }
 
-  /** Cập nhật tween trượt sang lề cho vật cản bị CSGT đẩy */
-  updatePush(dt: number): void {
-    if (!this.active || !this.pushedAside) return;
-    const alpha = 1 - Math.exp(-BUFF.CSGT_PUSH_LERP * dt);
-    this.group.position.x = THREE.MathUtils.lerp(this.group.position.x, this.pushTargetX, alpha);
-    const dir = this.pushTargetX < 0 ? 1 : -1;
-    this.group.rotation.y = THREE.MathUtils.lerp(this.group.rotation.y, dir * 0.45, alpha);
+  private updateCross(dt: number, playerZ: number, speed: number): void {
+    if (this.crossState === 'wait') {
+      const distAhead = playerZ - this.worldZ;
+      if (distAhead > 0 && distAhead <= Math.max(14, speed * CROSS.TRIGGER_SEC)) {
+        this.crossState = 'dash';
+        this.crossT = 0;
+        this.crossJustTriggered = true;
+      }
+      return;
+    }
+    if (this.crossState === 'dash') {
+      this.crossT = Math.min(1, this.crossT + dt / CROSS.DASH_SEC);
+      const e = 1 - Math.pow(1 - this.crossT, 3);
+      this.group.position.x = THREE.MathUtils.lerp(this.crossFromX, this.crossToX, e);
+      // Phanh gấp: thân xe lắc nhẹ cuối pha lao ra
+      this.body.rotation.z = Math.sin(this.crossT * Math.PI) * 0.06;
+      if (this.crossT >= 1) {
+        this.crossState = 'stopped';
+        for (const h of this.anim.hazard) h.visible = true;
+      }
+      this.updateHitbox();
+    }
   }
 
-  /** Khiên CSCĐ đỡ đòn: phá vỡ/ẩn ngay vật cản vừa va chạm */
+  /** Cột điện đổ: xoay quanh gốc cột ở lề trái từ thẳng đứng xuống nằm ngang */
+  private applyFall(): void {
+    if (this.fallT >= 1) {
+      this.body.rotation.z = 0;
+      this.body.position.set(0, 0, 0);
+      return;
+    }
+    const e = this.fallT * this.fallT; // rơi nhanh dần
+    const angle = (1 - e) * (-Math.PI / 2);
+    const pivot = new THREE.Vector3(-this.spanWidth / 2 - 0.9, this.spec.yBottom + this.spec.height / 2, 0);
+    this.body.rotation.z = angle;
+    // Giữ gốc cột cố định: p = pivot - R·pivot
+    const c = Math.cos(angle);
+    const s = Math.sin(angle);
+    this.body.position.set(pivot.x - (c * pivot.x - s * pivot.y), pivot.y - (s * pivot.x + c * pivot.y), 0);
+  }
+
+  /** Khiên CSCĐ đỡ đòn: phá vỡ / ẩn vật cản vừa va chạm */
   shatter(): void {
     this.deactivate();
   }
@@ -220,21 +267,29 @@ export class Obstacle {
   deactivate(): void {
     this.active = false;
     this.pushedAside = false;
+    this.enter = null;
     this.group.visible = false;
-    if (this.debugHelper) {
-      this.debugHelper.visible = false;
-    }
+    if (this.debugHelper) this.debugHelper.visible = false;
   }
 
   dispose(): void {
+    // Không dispose phần nhân vật GLB (dùng chung geometry với model gốc)
+    const visit = (o: THREE.Object3D): void => {
+      if (o.userData.shared) return;
+      const m = o as THREE.Mesh;
+      if (m.isMesh) {
+        m.geometry.dispose();
+        const mats = Array.isArray(m.material) ? m.material : [m.material];
+        for (const mat of mats) mat.dispose();
+      }
+      for (const c of o.children) visit(c);
+    };
+    visit(this.group);
     if (this.debugHelper) {
       this.debugHelper.geometry.dispose();
       const mat = this.debugHelper.material;
-      if (Array.isArray(mat)) {
-        for (const m of mat) m.dispose();
-      } else {
-        mat.dispose();
-      }
+      if (Array.isArray(mat)) for (const m of mat) m.dispose();
+      else mat.dispose();
     }
   }
 }

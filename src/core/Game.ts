@@ -1,5 +1,15 @@
 import * as THREE from 'three';
-import { CAMERA, COLLISION, PHASE_1, PLAYER, RENDER, type BuffType } from '../config';
+import {
+  CAMERA,
+  COLLISION,
+  DROP,
+  PHASE_1,
+  PLAYER,
+  RENDER,
+  type BuffType,
+  type ObstacleType,
+} from '../config';
+import { AnimationLibrary } from '../characters/AnimationLibrary';
 import { EventBus } from './EventBus';
 import { GameLoop } from './GameLoop';
 import { Rng } from './Rng';
@@ -8,22 +18,26 @@ import { Player } from '../entities/Player';
 import { ProjectileManager } from '../entities/Projectile';
 import { Thief } from '../entities/Thief';
 import { InputManager } from '../input/InputManager';
-import { Storage } from '../save/Storage';
+import { Storage, type SaveSettings } from '../save/Storage';
+import { AudioSystem } from '../systems/AudioSystem';
 import { BuffSystem } from '../systems/BuffSystem';
 import { CollisionSystem } from '../systems/CollisionSystem';
-import { CutsceneSystem } from '../systems/CutsceneSystem';
+import { CutsceneSystem, type CutsceneContext } from '../systems/CutsceneSystem';
 import { PhaseSystem, type CasualPhase } from '../systems/PhaseSystem';
-import { formatVnd, ScoreSystem } from '../systems/ScoreSystem';
-import { Dialogue } from '../ui/Dialogue';
+import { ScoreSystem } from '../systems/ScoreSystem';
+import type { GameMode } from '../systems/UpgradeSystem';
 import { Hud } from '../ui/Hud';
 import { Screens } from '../ui/Screens';
+import type { LaneIndex } from '../world/LaneSystem';
 import { Road } from '../world/Road';
 import { SegmentManager } from '../world/SegmentManager';
 
 /**
- * Lớp điều phối chính của Chiến Dịch 141.
- * Phase 6: Hoàn chỉnh trọn vòng Casual 190s (Menu → CS0 → P1 120s → CS2 → P2 60s → CS3 → P3 10s → CS4/CS5 → Kết quả)
- * cùng lưu ví tiền `cd141.wallet` và phím debug 1/2/3 nhảy thẳng phase.
+ * Lớp điều phối chính của Chiến Dịch 141:
+ * - Casual 190s (P1 -> P2 -> P3) & Endless vô tận + nâng cấp 3 buff.
+ * - Nhân vật cáo 3D + cutscene in-engine (CS0, CSGT_INTRO, CS2-CS5b).
+ * - Âm thanh Web Audio + nhạc nền chỉ bắt đầu khi vào chạy.
+ * - Xe tải dốc/nóc thùng, ngã tư, cột điện đổ, súng phóng lựu, xử lý mất WebGL context.
  */
 export class Game {
   readonly events = new EventBus();
@@ -46,8 +60,8 @@ export class Game {
   private readonly segments: SegmentManager;
   private readonly collision: CollisionSystem;
   private readonly cutscenes: CutsceneSystem;
+  private readonly audio: AudioSystem;
   private readonly hud: Hud;
-  private readonly dialogue: Dialogue;
   private readonly screens: Screens;
 
   // Đèn pha gắn theo xe
@@ -62,12 +76,11 @@ export class Game {
   private camLookAheadZ: number = CAMERA.LOOK_AHEAD_Z;
   private shakeTimer = 0;
 
+  private mode: GameMode = 'casual';
   private speed: number = PHASE_1.START_SPEED;
   private blinkClock = 0;
-
-  // Toast Near-miss
-  private readonly nearMissToastEl: HTMLDivElement;
-  private nearMissToastTimer = 0;
+  private dropTimer: number = DROP.START_SEC;
+  private contextLostBanner: HTMLDivElement | null = null;
 
   // Debug (?debug=1)
   private readonly isDebug: boolean;
@@ -79,8 +92,9 @@ export class Game {
 
   private getTargetPixelRatio(): number {
     const dpr = window.devicePixelRatio || 1;
+    const settings = Storage.getSettings();
+    if (settings.quality === 'low') return 1;
     const isCoarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
-    // Trên điện thoại màn Retina 3x, cap 1.5 giúp giảm ~44% tải GPU mà vẫn sắc nét
     const cap = isCoarsePointer ? 1.5 : RENDER.MAX_PIXEL_RATIO;
     return Math.min(dpr, cap);
   }
@@ -94,17 +108,44 @@ export class Game {
     this.renderer.setSize(width, height, false);
   };
 
+  private readonly onContextLost = (e: Event): void => {
+    e.preventDefault();
+    this.loop.stop();
+    this.audio.pauseMusic();
+    if (!this.contextLostBanner) {
+      const el = document.createElement('div');
+      el.className = 'screen-overlay';
+      el.innerHTML =
+        '<div class="gameover-card"><h2 class="screen-heading">MẤT KẾT NỐI ĐỒ HỌA</h2>' +
+        '<p class="gameover-stats">Đang khôi phục WebGL... Vui lòng tải lại nếu màn hình không tự hồi.</p></div>';
+      this.container.appendChild(el);
+      this.contextLostBanner = el;
+    }
+  };
+
+  private readonly onContextRestored = (): void => {
+    this.contextLostBanner?.remove();
+    this.contextLostBanner = null;
+    this.onResize();
+    this.loop.start();
+    if (this.state.is('Playing')) {
+      this.audio.resumeMusic();
+    }
+  };
+
   /** Bấm liên tục trong Phase 3 (tap màn hình / click chuột) */
   private readonly onPhase3PointerDown = (e: PointerEvent): void => {
-    if (!this.state.is('Playing') || this.phase.currentPhase !== 3) return;
+    this.audio.unlock();
+    if (!this.state.is('Playing') || this.mode !== 'casual' || this.phase.currentPhase !== 3) return;
     e.preventDefault();
     this.triggerPhase3Tap();
   };
 
   private readonly onGlobalKeyDown = (e: KeyboardEvent): void => {
-    // Phase 3 trên PC: Space để bấm húc liên tục
+    this.audio.unlock();
     if (
       this.state.is('Playing') &&
+      this.mode === 'casual' &&
       this.phase.currentPhase === 3 &&
       !e.repeat &&
       e.code === 'Space'
@@ -159,7 +200,7 @@ export class Game {
       (e.code === 'KeyR' || e.code === 'Enter')
     ) {
       e.preventDefault();
-      this.startCasualRun();
+      this.startRun(this.mode);
     }
   };
 
@@ -181,25 +222,32 @@ export class Game {
     );
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = RENDER.EXPOSURE;
     this.container.appendChild(this.renderer.domElement);
 
-    // 2. Scene đêm + sương mù xanh than
+    // 2. Scene đêm sáng rõ (ưu tiên nhìn rõ vật cản)
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(RENDER.SKY_COLOR);
-    this.scene.fog = new THREE.Fog(RENDER.SKY_COLOR, RENDER.FOG_NEAR, RENDER.FOG_FAR);
+    this.scene.fog = new THREE.Fog(RENDER.FOG_COLOR, RENDER.FOG_NEAR, RENDER.FOG_FAR);
 
-    // 3. Camera sau lưng
+    // 3. Camera
     const aspect =
       (container.clientWidth || window.innerWidth) /
       (container.clientHeight || window.innerHeight);
     this.camera = new THREE.PerspectiveCamera(CAMERA.FOV, aspect, CAMERA.NEAR, CAMERA.FAR);
 
-    // 4. Ánh sáng đêm + đèn pha
-    const hemiLight = new THREE.HemisphereLight(0x3a4c7a, 0x0b1020, 0.75);
+    // 4. Ánh sáng đêm sáng rõ + đèn pha
+    const hemiLight = new THREE.HemisphereLight(
+      RENDER.HEMI_SKY,
+      RENDER.HEMI_GROUND,
+      RENDER.HEMI_INTENSITY,
+    );
     this.scene.add(hemiLight);
 
-    const moonLight = new THREE.DirectionalLight(0x6b84c7, 0.45);
+    const ambientLight = new THREE.AmbientLight(0xdce6ff, RENDER.AMBIENT_INTENSITY);
+    this.scene.add(ambientLight);
+
+    const moonLight = new THREE.DirectionalLight(RENDER.MOON_COLOR, RENDER.MOON_INTENSITY);
     moonLight.position.set(12, 24, 10);
     this.scene.add(moonLight);
 
@@ -209,17 +257,23 @@ export class Game {
       RENDER.HEADLIGHT_DISTANCE,
       RENDER.HEADLIGHT_ANGLE,
       RENDER.HEADLIGHT_PENUMBRA,
-      1.2,
+      1.1,
     );
     this.scene.add(this.headlight);
     this.scene.add(this.headlightTarget);
     this.headlight.target = this.headlightTarget;
 
-    // 5. Đường 3 làn, Người chơi & Tên cướp
+    // 5. Âm thanh
+    this.audio = new AudioSystem();
+    this.audio.setMuted(Storage.getSettings().muted);
+    this.audio.preloadMusic();
+
+    // 6. Đường 3 làn, Người chơi & Tên cướp
     this.road = new Road();
     this.scene.add(this.road.group);
 
     this.player = new Player(this.isDebug);
+    this.player.onLand = (impact) => this.audio.playLand(impact);
     this.scene.add(this.player.group);
     if (this.player.debugHelper) {
       this.scene.add(this.player.debugHelper);
@@ -228,7 +282,7 @@ export class Game {
     this.thief = new Thief();
     this.scene.add(this.thief.group);
 
-    // 6. Các hệ thống gameplay
+    // 7. Các hệ thống gameplay
     this.phase = new PhaseSystem(this.events);
     this.score = new ScoreSystem();
     this.buffs = new BuffSystem(this.scene, this.events);
@@ -240,8 +294,7 @@ export class Game {
       this.phase.createSegmentPicker(() => this.player.z),
       {
         pickBuffForSlot: (slotEtaSec) => {
-          // Phase 3 không spawn buff
-          if (this.phase.currentPhase === 3) return null;
+          if (this.mode === 'casual' && this.phase.currentPhase === 3) return null;
           return this.buffs.pickBuffForSlot(slotEtaSec);
         },
         getTiming: () => ({
@@ -250,50 +303,53 @@ export class Game {
           speed: this.phase.currentSpeed,
         }),
       },
+      {
+        onCrossroad: (zNear, zFar) => this.road.addClearZone(zNear, zFar),
+        onCrossTrigger: () => this.audio.playHornBrake(),
+        onBiome: (biome, fromZ) => this.road.addBiomeMarker(biome, fromZ),
+      },
     );
+    this.player.groundFn = (x, z) => this.segments.groundHeightAt(x, z);
+
     this.input = new InputManager(this.renderer.domElement);
     this.input.setEnabled(false);
     this.collision = new CollisionSystem(this.events);
 
-    // 7. UI: Menu/Result, HUD, Dialogue EV-CSGT, CutsceneSystem
+    // 8. UI: Screens, HUD, CutsceneSystem (không còn toast giữa màn)
     this.hud = new Hud(this.container);
-    this.dialogue = new Dialogue(this.container);
     this.cutscenes = new CutsceneSystem(this.container);
     this.screens = new Screens(this.container, {
-      onStartCasual: () => this.startCasualRun(),
-      onRetry: () => this.startCasualRun(),
+      onStartCasual: () => this.startRun('casual'),
+      onStartEndless: () => this.startRun('endless'),
+      onRetry: () => this.startRun(this.mode),
       onBackToMenu: () => this.showMenu(),
+      onSettingsChanged: (settings) => this.applySettings(settings),
     });
 
-    this.nearMissToastEl = document.createElement('div');
-    this.nearMissToastEl.className = 'nearmiss-toast';
-    this.nearMissToastEl.textContent = 'NEAR MISS! +25';
-    this.container.appendChild(this.nearMissToastEl);
-
-    // 8. Debug overlay
     if (this.isDebug) {
       this.debugEl = this.createDebugOverlay();
       this.container.appendChild(this.debugEl);
     }
 
-    // 9. Sự kiện gameplay
+    // 9. Sự kiện gameplay (KHÔNG hiện toast giữa màn khi nhặt buff / né đòn / vỡ khiên)
     this.unsubscribers.push(
       this.events.on('player:crash', () => this.handleCrash()),
-      this.events.on('score:nearMiss', () => this.handleNearMiss()),
-      this.events.on('score:dodgeProjectile', () => {
-        this.score.addDodgeProjectile();
-        this.hud.showBuffToast('NÉ ĐÒN! +50', 0.75);
+      this.events.on('score:nearMiss', () => this.score.addNearMiss()),
+      this.events.on('score:dodgeProjectile', () => this.score.addDodgeProjectile()),
+      this.events.on('score:truckSurf', () => this.score.addTruckSurf()),
+      this.events.on('money:collect', ({ amount }) => {
+        this.score.addMoney(amount);
+        this.audio.playMoney();
       }),
-      this.events.on('money:collect', ({ amount }) => this.score.addMoney(amount)),
       this.events.on('buff:collect', ({ type }) => this.handleBuffCollect(type)),
       this.events.on('buff:shieldBreak', () => {
         this.score.markShieldUsed();
         this.shakeTimer = COLLISION.CAMERA_SHAKE_DURATION * 0.6;
-        this.hud.showBuffToast('KHIÊN CSCĐ ĐỠ ĐÒN!', 1.3);
+        this.audio.playShieldBreak();
       }),
       this.events.on('buff:duplicateShield', ({ bonus }) => {
         this.score.addMoney(bonus);
-        this.hud.showBuffToast(`+${formatVnd(bonus)} (Đã có khiên!)`, 1.3);
+        this.audio.playMoney();
       }),
       this.events.on('thief:restStart', () => {
         this.thief.setResting(true);
@@ -304,7 +360,9 @@ export class Game {
         this.hud.showThiefBubble('Cướp: "Á! 141 tới sát rồi!"', 1.8);
         this.segments.spawnMoneyBurst(burstLane, this.thief.worldZ);
       }),
-      this.events.on('phase:end', ({ phase, finalGap }) => this.handlePhaseTransition(phase, finalGap)),
+      this.events.on('phase:end', ({ phase, finalGap }) =>
+        this.handlePhaseTransition(phase, finalGap),
+      ),
       this.events.on('phase3:win', ({ remainingSec }) => this.handleWin(remainingSec)),
       this.events.on('phase3:escape', () => this.handleEscape()),
     );
@@ -318,7 +376,33 @@ export class Game {
     window.addEventListener('resize', this.onResize);
     window.addEventListener('keydown', this.onGlobalKeyDown);
     this.renderer.domElement.addEventListener('pointerdown', this.onPhase3PointerDown);
+    this.renderer.domElement.addEventListener('webglcontextlost', this.onContextLost);
+    this.renderer.domElement.addEventListener('webglcontextrestored', this.onContextRestored);
     this.syncCameraAndHeadlight(this.player.renderX, this.player.renderY, this.player.renderZ);
+  }
+
+  private applySettings(settings: Readonly<SaveSettings>): void {
+    this.audio.setMuted(settings.muted);
+    this.renderer.setPixelRatio(this.getTargetPixelRatio());
+  }
+
+  private cutsceneCtx(): CutsceneContext {
+    return {
+      scene: this.scene,
+      player: this.player,
+      thief: this.thief,
+      sfx: (name) => {
+        if (name === 'whoosh') this.audio.playWhoosh();
+        else if (name === 'crash') this.audio.playCrash();
+        else if (name === 'rev') this.audio.playRev();
+        else if (name === 'impact') this.audio.playImpact();
+        else if (name === 'siren') this.audio.playSiren();
+        else if (name === 'laugh') this.audio.playLaugh();
+      },
+      shake: (dur) => {
+        this.shakeTimer = Math.max(this.shakeTimer, dur);
+      },
+    };
   }
 
   private createDebugOverlay(): HTMLDivElement {
@@ -329,54 +413,84 @@ export class Game {
   }
 
   start(): void {
-    this.showMenu();
     this.loop.start();
+    void AnimationLibrary.getInstance()
+      .load((ratio) => this.screens.setLoadingProgress(ratio))
+      .then(() => {
+        this.player.attachCharacter();
+        this.thief.attachCharacter();
+        this.cutscenes.initProps(this.scene);
+        this.screens.hideLoading();
+        this.showMenu();
+      });
   }
 
   private showMenu(): void {
-    this.dialogue.cancel();
     this.cutscenes.cancelAll();
+    this.audio.stopMusic(0.4);
+    this.audio.updateEngine(0, false, 0.016, false);
     this.input.setEnabled(false);
     this.hud.setVisible(false);
-    this.screens.showMenu(Storage.getWallet());
+    this.screens.showMenu();
     this.state.transition('Menu');
     this.updateDebugOverlay();
   }
 
-  /** Bắt đầu 1 trận Casual 190s mới từ CS0 */
-  private startCasualRun(): void {
-    this.resetWorldState();
-    this.screens.hideAll();
-    this.hud.setVisible(false);
-    this.state.transition('Cutscene');
-    this.phase.pauseClock();
-    this.input.setEnabled(false);
+  private startRun(mode: GameMode): void {
+    this.audio.unlock();
+    this.mode = mode;
+    this.screens.showTutorialIfNeeded(() => {
+      this.resetWorldState(mode);
+      this.screens.hideAll();
+      this.hud.setVisible(false);
 
-    this.cutscenes.play('CS0', () => {
-      Storage.incrementPlayCount();
-      this.hud.setVisible(true);
-      this.phase.resumeClock();
-      this.input.setEnabled(true);
-      this.state.transition('Playing');
-      this.updateDebugOverlay();
+      if (mode === 'endless') {
+        // Endless vào chạy ngay và bắt đầu nhạc nền
+        this.hud.setVisible(true);
+        this.phase.resumeClock();
+        this.input.setEnabled(true);
+        this.audio.startMusic();
+        this.state.transition('Playing');
+        this.updateDebugOverlay();
+        return;
+      }
+
+      // Casual: chạy cutscene CS0 trước, nhạc nền CHỈ bắt đầu sau khi CS0 kết thúc
+      this.state.transition('Cutscene');
+      this.phase.pauseClock();
+      this.input.setEnabled(false);
+
+      this.cutscenes.play('CS0', this.cutsceneCtx(), () => {
+        Storage.incrementPlayCount();
+        this.camera.fov = CAMERA.FOV;
+        this.camera.updateProjectionMatrix();
+        this.hud.setVisible(true);
+        this.phase.resumeClock();
+        this.input.setEnabled(true);
+        this.audio.startMusic();
+        this.state.transition('Playing');
+        this.updateDebugOverlay();
+      });
     });
   }
 
-  private resetWorldState(): void {
-    this.dialogue.cancel();
+  private resetWorldState(mode: GameMode): void {
     this.cutscenes.cancelAll();
-    this.nearMissToastEl.classList.remove('visible');
-    this.nearMissToastTimer = 0;
+    this.audio.stopMusic(0.2);
     this.shakeTimer = 0;
     this.cameraX = 0;
     this.cameraRoll = 0;
     this.camOffsetY = CAMERA.OFFSET_Y;
     this.camOffsetZ = CAMERA.OFFSET_Z;
     this.camLookAheadZ = CAMERA.LOOK_AHEAD_Z;
+    this.camera.fov = CAMERA.FOV;
+    this.camera.updateProjectionMatrix();
     this.blinkClock = 0;
+    this.dropTimer = DROP.START_SEC;
 
-    this.phase.reset();
+    this.phase.reset(mode);
     this.score.reset();
+    this.buffs.setMode(mode);
     this.buffs.reset();
     this.projectiles.reset();
     this.speed = this.phase.currentSpeed;
@@ -385,21 +499,23 @@ export class Game {
     this.player.setBlinking(false, 0);
     this.thief.reset();
     this.road.reset();
+    this.segments.setSuppressObstacles(false);
     this.segments.reset();
     this.hud.reset();
     this.input.clearBuffer();
   }
 
-  /** Nhảy thẳng vào Phase 1 / 2 / 3 bằng phím 1/2/3 khi ?debug=1 */
   private debugJumpToPhase(targetPhase: CasualPhase): void {
     this.screens.hideAll();
-    this.dialogue.cancel();
     this.cutscenes.cancelAll();
     this.projectiles.reset();
     this.buffs.reset();
+    this.mode = 'casual';
+    this.phase.setMode('casual');
     this.phase.startPhase(targetPhase);
     this.phase.resumeClock();
     this.hud.setVisible(true);
+    this.audio.startMusic();
 
     if (targetPhase === 3) {
       this.player.centerForPhase3();
@@ -410,28 +526,40 @@ export class Game {
 
     this.segments.clearAndRefillAhead(this.player.z);
     this.state.transition('Playing');
-    this.hud.showBuffToast(`[DEBUG] PHASE ${targetPhase}`, 1.0);
     this.updateDebugOverlay();
   }
 
   private triggerPhase3Tap(): void {
     this.phase.registerPhase3Tap();
     this.hud.pulseMashBar();
+    this.audio.playRamTap();
     this.shakeTimer = 0.08;
   }
 
   private handlePhaseTransition(endedPhase: 1 | 2, finalGap: number): void {
     if (!this.state.is('Playing')) return;
+
+    // Endless: chuyển nhịp Truy đuổi <-> Áp sát liên tục không cutscene ngắt quãng
+    if (this.mode === 'endless') {
+      this.projectiles.clearAll();
+      this.phase.advanceEndless();
+      this.buffs.resetPityForPhase();
+      this.segments.clearAndRefillAhead(this.player.z);
+      return;
+    }
+
     this.state.transition('Cutscene');
     this.phase.pauseClock();
     this.input.setEnabled(false);
     this.projectiles.clearAll();
 
     if (endedPhase === 1) {
-      const gapBonus = this.score.applyPhase1GapBonus(finalGap);
-      this.hud.showBuffToast(`THƯỞNG KHOẢNG CÁCH +${gapBonus.toLocaleString('vi-VN')}`, 1.8);
-      this.cutscenes.play('CS2', () => {
+      this.score.applyPhase1GapBonus(finalGap);
+      this.cutscenes.play('CS2', this.cutsceneCtx(), () => {
+        this.camera.fov = CAMERA.FOV;
+        this.camera.updateProjectionMatrix();
         this.phase.startPhase(2);
+        this.buffs.resetPityForPhase();
         this.segments.clearAndRefillAhead(this.player.z);
         this.phase.resumeClock();
         this.input.setEnabled(true);
@@ -441,7 +569,9 @@ export class Game {
     }
 
     // Hết Phase 2 → CS3 → vào Phase 3 (đường đê không vật cản, tắt vuốt, bật TAP)
-    this.cutscenes.play('CS3', () => {
+    this.cutscenes.play('CS3', this.cutsceneCtx(), () => {
+      this.camera.fov = CAMERA.FOV;
+      this.camera.updateProjectionMatrix();
       this.buffs.reset();
       this.player.setBlinking(false, 0);
       this.player.centerForPhase3();
@@ -455,37 +585,41 @@ export class Game {
 
   private handleBuffCollect(type: BuffType): void {
     if (type === 'csgt') {
-      if (!this.dialogue.hasSeenCsgtIntro()) {
+      this.audio.playBuffCsgt();
+      this.projectiles.clearAll();
+
+      // Lần đầu nhặt CSGT: cutscene di chuyển camera (ngừng gen vật cản, KHÔNG hiện đếm giờ)
+      if (!Storage.hasSeenCsgtIntro()) {
+        Storage.markCsgtIntroSeen();
         this.state.transition('Cutscene');
         this.phase.pauseClock();
         this.input.setEnabled(false);
-        this.dialogue.playCsgtIntro(() => {
+        this.hud.setVisible(false);
+        this.segments.setSuppressObstacles(true);
+        this.segments.pushAsideAhead(this.player.z, 65);
+        this.buffs.activateBuff('csgt');
+
+        this.cutscenes.play('CSGT_INTRO', this.cutsceneCtx(), () => {
+          this.camera.fov = CAMERA.FOV;
+          this.camera.updateProjectionMatrix();
+          this.segments.setSuppressObstacles(false);
+          this.hud.setVisible(true);
           this.phase.resumeClock();
-          this.input.setEnabled(this.phase.currentPhase !== 3);
+          this.input.setEnabled(!(this.mode === 'casual' && this.phase.currentPhase === 3));
           this.state.transition('Playing');
+          // Nạp lại trọn thời gian CSGT sau khi hết cutscene
           this.buffs.activateBuff('csgt');
           this.projectiles.clearAll();
         });
         return;
       }
 
-      this.hud.showBuffToast('CSGT: "Dọn đường cho anh!"', 1.0);
       this.buffs.activateBuff('csgt');
-      this.projectiles.clearAll();
       return;
     }
 
-    if (type === 'cscd') {
-      const hadShield = this.buffs.hasShield;
-      this.buffs.activateBuff('cscd');
-      if (!hadShield) {
-        this.hud.showBuffToast('CSCĐ HỘ TỐNG · KHIÊN SẴN SÀNG!', 1.2);
-      }
-      return;
-    }
-
-    this.buffs.activateBuff('vacuum');
-    this.hud.showBuffToast('MÁY HÚT BỤI · 30s!', 1.2);
+    this.audio.playBuffGeneric();
+    this.buffs.activateBuff(type);
   }
 
   private handleCrash(): void {
@@ -496,8 +630,14 @@ export class Game {
     this.shakeTimer = COLLISION.CAMERA_SHAKE_DURATION;
     this.input.setEnabled(false);
     this.hud.setVisible(false);
+    this.audio.stopMusic(0.6);
+    if (Storage.getSettings().vibrate) {
+      navigator.vibrate?.(COLLISION.VIBRATE_CRASH_MS);
+    }
 
-    this.cutscenes.play('CS5a', () => {
+    this.cutscenes.play('CS5a', this.cutsceneCtx(), () => {
+      this.camera.fov = CAMERA.FOV;
+      this.camera.updateProjectionMatrix();
       this.finishRun('crash', 0);
     });
   }
@@ -509,8 +649,12 @@ export class Game {
     this.speed = 0;
     this.input.setEnabled(false);
     this.hud.setVisible(false);
+    this.audio.stopMusic(0.8);
+    this.audio.playWin();
 
-    this.cutscenes.play('CS4', () => {
+    this.cutscenes.play('CS4', this.cutsceneCtx(), () => {
+      this.camera.fov = CAMERA.FOV;
+      this.camera.updateProjectionMatrix();
       this.finishRun('win', remainingSec);
     });
   }
@@ -522,35 +666,74 @@ export class Game {
     this.speed = 0;
     this.input.setEnabled(false);
     this.hud.setVisible(false);
+    this.audio.stopMusic(0.6);
 
-    this.cutscenes.play('CS5b', () => {
+    this.cutscenes.play('CS5b', this.cutsceneCtx(), () => {
+      this.camera.fov = CAMERA.FOV;
+      this.camera.updateProjectionMatrix();
       this.finishRun('escape', 0);
     });
   }
 
   private finishRun(reason: 'win' | 'crash' | 'escape', phase3RemainingSec: number): void {
     const summary = this.score.finalizeRun(reason, phase3RemainingSec);
-    // Lưu tiền nhặt được (kèm thưởng thắng nếu có) vào ví localStorage kể cả khi thua
     const newWallet = Storage.addWallet(summary.moneyEarned);
+    const isNewRecord =
+      this.mode === 'endless'
+        ? Storage.submitEndlessDistance(summary.distance)
+        : Storage.submitCasualScore(summary.finalScore);
 
     this.state.transition(reason === 'win' ? 'Win' : 'GameOver');
-    this.screens.showResult(summary, newWallet);
+    this.screens.showResult(summary, newWallet, {
+      mode: this.mode,
+      loopReached: this.phase.loop,
+      isNewRecord,
+    });
     this.updateDebugOverlay();
   }
 
-  private handleNearMiss(): void {
-    this.score.addNearMiss();
-    this.nearMissToastTimer = 0.65;
-    this.nearMissToastEl.classList.add('visible');
+  /** Cướp thả cột điện đổ trong giai đoạn truy đuổi (Phase 1 / Endless Truy đuổi) */
+  private updateThiefDrops(dt: number): void {
+    if (this.phase.currentPhase !== 1 || this.phase.isThiefResting || this.buffs.isCsgtActive) {
+      return;
+    }
+    this.dropTimer -= dt;
+    if (this.dropTimer > 0) return;
+
+    this.dropTimer = this.rng.range(DROP.INTERVAL_MIN, DROP.INTERVAL_MAX);
+    const dropZ = this.player.z - Math.max(26, this.speed * 1.45);
+    if (!this.segments.isAreaClear(dropZ, DROP.CLEAR_RADIUS)) return;
+
+    const kind: ObstacleType = this.rng.next() < 0.5 ? 'fallenPole' : 'brokenPole';
+    const lanePairs: readonly (readonly LaneIndex[])[] = [
+      [0, 1],
+      [1, 2],
+      [0, 1, 2],
+    ];
+    const lanes = [...this.rng.pick(lanePairs)];
+    this.segments.spawnDynamicObstacle(kind, lanes, dropZ, true);
+    this.audio.playPoleCrash();
   }
 
   private update(dt: number): void {
-    // Cutscene hoặc sự kiện thoại EV-CSGT (đồng hồ 190s đang tạm dừng)
     if (this.state.is('Cutscene')) {
-      if (this.dialogue.isActive) {
-        this.dialogue.update(dt);
-      } else if (this.cutscenes.isPlaying) {
-        this.cutscenes.update(dt, this.camera, this.player.x, this.player.z);
+      // Trong cutscene CSGT_INTRO, cho đường & 2 xe CSGT chạy nhẹ để thấy xe phóng lên hộ tống
+      if (this.cutscenes.currentId === 'CSGT_INTRO') {
+        const cruise = Math.max(12, this.speed * 0.75);
+        this.player.update(dt, cruise);
+        this.road.update(this.player.z);
+        this.buffs.update(dt, this.player.x, this.player.y, this.player.z, cruise);
+        this.segments.update(dt, {
+          csgtActive: true,
+          vacuumActive: this.buffs.isVacuumActive,
+          playerX: this.player.x,
+          playerY: this.player.y,
+          playerZ: this.player.z,
+          speed: cruise,
+        });
+      }
+      if (this.cutscenes.isPlaying) {
+        this.cutscenes.update(dt, this.camera);
       }
       return;
     }
@@ -559,35 +742,40 @@ export class Game {
       this.shakeTimer = Math.max(0, this.shakeTimer - dt);
     }
 
-    if (this.nearMissToastTimer > 0) {
-      this.nearMissToastTimer = Math.max(0, this.nearMissToastTimer - dt);
-      if (this.nearMissToastTimer === 0) {
-        this.nearMissToastEl.classList.remove('visible');
-      }
+    if (!this.state.is('Playing')) {
+      this.audio.updateEngine(0, false, dt, false);
+      return;
     }
-
-    if (!this.state.is('Playing')) return;
 
     this.blinkClock += dt;
 
-    // 1. Cập nhật đồng hồ Phase 1/2/3 & khoảng cách gap
+    // 1. Cập nhật đồng hồ Phase & khoảng cách gap
     this.phase.update(dt, this.thief.lane, this.buffs.extraGapCloseRate);
     if (!this.state.is('Playing')) return;
 
     this.speed = this.phase.currentSpeed * this.buffs.speedMultiplier;
+    this.audio.updateEngine(this.speed, true, dt, this.phase.currentPhase >= 2);
 
-    // 2. Cập nhật người chơi (Phase 3 tắt vuốt, chỉ chạy thẳng húc đuôi cướp)
+    // 2. Cập nhật người chơi
     this.player.update(dt, this.speed);
-    if (this.phase.currentPhase !== 3) {
-      this.input.consume((action) => this.player.handleAction(action));
+    if (!(this.mode === 'casual' && this.phase.currentPhase === 3)) {
+      this.input.consume((action) => {
+        const ok = this.player.handleAction(action);
+        if (ok) {
+          if (action === 'LEFT' || action === 'RIGHT') this.audio.playSwipe();
+          else if (action === 'JUMP') this.audio.playJump();
+          else if (action === 'SLIDE') this.audio.playSlide();
+        }
+        return ok;
+      });
       this.input.update(dt);
     }
 
     // 3. Cập nhật 3 buff & nhấp nháy bất tử sau vỡ khiên
-    this.buffs.update(dt, this.player.x, this.player.y, this.player.z);
+    this.buffs.update(dt, this.player.x, this.player.y, this.player.z, this.speed);
     this.player.setBlinking(this.buffs.isPlayerBlinking, this.blinkClock);
 
-    // 4. Quãng đường, đường vô tận, segment & tên cướp
+    // 4. Quãng đường, đường vô tận, segment, cột điện đổ & tên cướp
     this.score.addDistance(this.speed * dt);
     this.road.update(this.player.z);
     this.segments.update(dt, {
@@ -596,7 +784,9 @@ export class Game {
       playerX: this.player.x,
       playerY: this.player.y,
       playerZ: this.player.z,
+      speed: this.speed,
     });
+    this.updateThiefDrops(dt);
     this.thief.update(
       dt,
       this.player.z,
@@ -605,13 +795,15 @@ export class Game {
       this.rng,
       this.phase.currentPhase,
       this.phase.mashRatio,
+      this.speed,
     );
 
-    // 5. Va chạm vật cản, đồ cướp ném (Phase 2), Near-miss, nhặt tiền & buff
+    // 5. Va chạm vật cản, đồ cướp ném, Near-miss, nhặt tiền & buff
     const isInvincible = this.godMode || this.buffs.isInvincible;
     let crashed = false;
+    const isPhase3 = this.mode === 'casual' && this.phase.currentPhase === 3;
 
-    if (this.phase.currentPhase !== 3) {
+    if (!isPhase3) {
       crashed = this.collision.update(
         this.player,
         this.segments.activeObstacles,
@@ -623,25 +815,36 @@ export class Game {
       );
     }
 
-    if (!crashed && this.phase.currentPhase === 2) {
+    if (!crashed && this.phase.isThrowPhase) {
       if (this.buffs.isCsgtActive) {
         this.projectiles.clearAll();
       }
-      crashed = this.projectiles.update(
-        dt,
-        this.phase.elapsed,
-        this.phase.remaining,
-        !this.buffs.isCsgtActive,
-        this.player,
-        this.rng,
-        {
+      crashed = this.projectiles.update(dt, {
+        canThrow: !this.buffs.isCsgtActive,
+        interval: this.phase.throwInterval,
+        doubleWindow: this.phase.doubleThrowWindow,
+        speed: this.speed,
+        thiefX: this.thief.worldX,
+        thiefZ: this.thief.worldZ,
+        player: this.player,
+        rng: this.rng,
+        options: {
           invincible: isInvincible,
           tryAbsorbCrash: (source) => this.buffs.tryAbsorbCrash(source),
         },
-      );
+        onThrow: (type) => {
+          this.thief.playThrow();
+          if (type === 'rocket') this.audio.playRocket();
+          else this.audio.playThrow();
+        },
+        onExplode: () => {
+          this.audio.playExplosion();
+          this.shakeTimer = Math.max(this.shakeTimer, 0.16);
+        },
+      });
     }
 
-    if (!crashed && this.phase.currentPhase !== 3) {
+    if (!crashed && !isPhase3) {
       this.collision.checkPickups(this.player, this.segments.activePickups);
       this.collision.checkBuffPickups(this.player, this.segments.activeBuffPickups);
     }
@@ -649,6 +852,9 @@ export class Game {
     // 6. Cập nhật HUD
     this.hud.update(
       {
+        mode: this.mode,
+        loop: this.phase.loop,
+        distance: this.score.distance,
         phase: this.phase.currentPhase,
         phaseLabel: this.phase.phaseLabel,
         remainingSec: this.phase.remaining,
@@ -662,7 +868,7 @@ export class Game {
       dt,
     );
 
-    // 7. Camera bám làn mềm + kéo gần theo Phase 2 / 3
+    // 7. Camera bám làn mềm + nâng nhẹ khi lướt trên nóc xe tải
     const targetCamX = this.player.x * CAMERA.FOLLOW_X_FACTOR;
     const followAlpha = 1 - Math.exp(-CAMERA.FOLLOW_LERP * dt);
     this.cameraX = THREE.MathUtils.lerp(this.cameraX, targetCamX, followAlpha);
@@ -671,26 +877,25 @@ export class Game {
     const rollAlpha = 1 - Math.exp(-CAMERA.ROLL_LERP * dt);
     this.cameraRoll = THREE.MathUtils.lerp(this.cameraRoll, targetRoll, rollAlpha);
 
+    const surfLift = this.player.y * 0.55;
     const targetOffY =
-      this.phase.currentPhase === 3
+      (isPhase3
         ? CAMERA.PHASE3_OFFSET_Y
-        : this.phase.currentPhase === 2
+        : this.phase.isThrowPhase
           ? CAMERA.PHASE2_OFFSET_Y
-          : CAMERA.OFFSET_Y;
-    const targetOffZ =
-      this.phase.currentPhase === 3
-        ? CAMERA.PHASE3_OFFSET_Z
-        : this.phase.currentPhase === 2
-          ? CAMERA.PHASE2_OFFSET_Z
-          : CAMERA.OFFSET_Z;
-    const targetLookZ =
-      this.phase.currentPhase === 3
-        ? CAMERA.PHASE3_LOOK_AHEAD_Z
-        : this.phase.currentPhase === 2
-          ? CAMERA.PHASE2_LOOK_AHEAD_Z
-          : CAMERA.LOOK_AHEAD_Z;
+          : CAMERA.OFFSET_Y) + surfLift;
+    const targetOffZ = isPhase3
+      ? CAMERA.PHASE3_OFFSET_Z
+      : this.phase.isThrowPhase
+        ? CAMERA.PHASE2_OFFSET_Z
+        : CAMERA.OFFSET_Z;
+    const targetLookZ = isPhase3
+      ? CAMERA.PHASE3_LOOK_AHEAD_Z
+      : this.phase.isThrowPhase
+        ? CAMERA.PHASE2_LOOK_AHEAD_Z
+        : CAMERA.LOOK_AHEAD_Z;
 
-    const zoomAlpha = 1 - Math.exp(-4 * dt);
+    const zoomAlpha = 1 - Math.exp(-5 * dt);
     this.camOffsetY = THREE.MathUtils.lerp(this.camOffsetY, targetOffY, zoomAlpha);
     this.camOffsetZ = THREE.MathUtils.lerp(this.camOffsetZ, targetOffZ, zoomAlpha);
     this.camLookAheadZ = THREE.MathUtils.lerp(this.camLookAheadZ, targetLookZ, zoomAlpha);
@@ -707,7 +912,6 @@ export class Game {
   private render(alpha: number): void {
     const renderAlpha = this.state.is('Playing') ? alpha : 1;
     this.player.syncVisual(renderAlpha);
-    // Khi CutsceneSystem đang chạy thì camera do CutsceneSystem điều khiển
     if (!this.cutscenes.isPlaying) {
       this.syncCameraAndHeadlight(this.player.renderX, this.player.renderY, this.player.renderZ);
     }
@@ -731,7 +935,7 @@ export class Game {
     );
     this.camera.lookAt(
       this.cameraX * 0.7 + shakeX * 0.5,
-      CAMERA.LOOK_AT_Y + shakeY * 0.5,
+      CAMERA.LOOK_AT_Y + py * 0.4 + shakeY * 0.5,
       pz + this.camLookAheadZ,
     );
 
@@ -748,10 +952,10 @@ export class Game {
     const { geometries, textures } = this.renderer.info.memory;
     const { calls, triangles } = this.renderer.info.render;
     this.debugEl.textContent =
-      `FPS: ${this.loop.fps} | Calls: ${calls} | Tris: ${triangles} | P${this.phase.currentPhase}${this.godMode ? ' [GOD]' : ''}\n` +
-      `PhaseTime: ${this.phase.elapsed.toFixed(1)}/${this.phase.duration}s | Total: ${this.phase.totalGameplayElapsed.toFixed(1)}/190s\n` +
-      `Speed: ${this.speed.toFixed(1)} m/s | Gap: ${this.phase.gap.toFixed(1)}m | Proj: ${this.projectiles.activeCount}\n` +
-      `Mem: ${geometries}g/${textures}t | [1/2/3]Phase [G]God [T]+15s [C/X/V]Buff`;
+      `FPS: ${this.loop.fps} | Calls: ${calls} | Tris: ${triangles} | ${this.mode.toUpperCase()} L${this.phase.loop} P${this.phase.currentPhase}${this.godMode ? ' [GOD]' : ''}\n` +
+      `PhaseTime: ${this.phase.elapsed.toFixed(1)}/${this.phase.duration}s | Speed: ${this.speed.toFixed(1)} m/s | Gap: ${this.phase.gap.toFixed(1)}m\n` +
+      `Y: ${this.player.y.toFixed(2)}m | Proj: ${this.projectiles.activeCount} | Mem: ${geometries}g/${textures}t\n` +
+      `[1/2/3]Phase [G]God [T]+15s [C/X/V]Buff`;
   }
 
   dispose(): void {
@@ -759,9 +963,12 @@ export class Game {
     window.removeEventListener('resize', this.onResize);
     window.removeEventListener('keydown', this.onGlobalKeyDown);
     this.renderer.domElement.removeEventListener('pointerdown', this.onPhase3PointerDown);
+    this.renderer.domElement.removeEventListener('webglcontextlost', this.onContextLost);
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.onContextRestored);
     for (const unsub of this.unsubscribers) unsub();
     this.unsubscribers.length = 0;
 
+    this.audio.dispose();
     this.input.dispose();
     this.player.dispose();
     this.thief.dispose();
@@ -770,12 +977,11 @@ export class Game {
     this.segments.dispose();
     this.road.dispose();
     this.hud.dispose();
-    this.dialogue.dispose();
     this.cutscenes.dispose();
     this.screens.dispose();
     this.renderer.dispose();
     this.renderer.domElement.remove();
-    this.nearMissToastEl.remove();
+    this.contextLostBanner?.remove();
     this.debugEl?.remove();
     this.events.clear();
   }

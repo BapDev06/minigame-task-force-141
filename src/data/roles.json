@@ -1,0 +1,11 @@
+{
+  "cshs": { "label": "CSHS Tổ 141", "model": "fox_congan", "bike": "bike_cshs", "props": ["jacket_jean"] },
+  "thief": { "label": "Tên Cướp", "model": "fox_cuop", "bike": "bike_xeso", "props": [] },
+  "csgt": { "label": "CSGT Dọn Đường", "model": "fox_csgt", "bike": "bike_csgt", "props": [] },
+  "cscd": { "label": "CSCĐ Hộ Tống", "model": "fox_cscd", "bike": "bike_cscd", "props": [] },
+  "backup": { "label": "Công an tiếp viện", "model": "fox_congan", "bike": "bike_congan", "props": [] },
+  "shopkeeper": { "label": "Chủ tiệm tạp hóa", "model": "fox_dan2", "bike": null, "props": [] },
+  "civilian": { "label": "Người dân đi xe máy", "model": "fox_dan1", "bike": "bike_xeso", "props": [] },
+  "vendor": { "label": "Cô bán hàng rong", "model": "fox_banhangrong", "bike": null, "props": [] },
+  "mpc": { "label": "Cô bán bánh tráng MPC", "model": "fox_mpc", "bike": null, "props": [] }
+}

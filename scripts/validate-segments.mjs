@@ -24,7 +24,22 @@ const OBSTACLE_RULES = {
   hangingSign: { avoid: 'slide', length: 0.45, multiLane: true },
   boomGate: { avoid: 'slide', length: 0.3, multiLane: true },
   clothesline: { avoid: 'slide', length: 0.28, multiLane: true, onlyBiome: 'residential' },
+  barrels: { avoid: 'jump', length: 0.9, multiLane: true },
+  fallenPole: { avoid: 'jump', length: 0.55, multiLane: true },
+  brokenPole: { avoid: 'slide', length: 0.55, multiLane: true },
+  rampTruck: { avoid: 'ramp', length: 13.6, width: 2.0, multiLane: false },
+  containerTruck: { avoid: 'ramp', length: 11.4, width: 2.0, multiLane: false },
+  crossroad: { avoid: 'none', length: 12, multiLane: true },
 };
+// Bề rộng xe (xe ngã tư quay ngang nên chiều dài theo Z = bề rộng)
+const VEHICLE_WIDTH = { motorbike: 0.85, taxi: 1.6, bus: 1.85, cargoTricycle: 1.38 };
+
+/** Làn bị chặn thật sự (xe ngã tư chặn từ mép đường vào tới `lane`) */
+function blockedLanes(obs, lanes) {
+  if (obs.enter === 'left') return [0, 1, 2].filter((l) => l <= obs.lane);
+  if (obs.enter === 'right') return [0, 1, 2].filter((l) => l >= obs.lane);
+  return lanes;
+}
 
 const VALID_BIOMES = new Set(['city', 'residential']);
 const VALID_LANES = new Set([0, 1, 2]);
@@ -92,8 +107,15 @@ function validateSegment(seg) {
       return;
     }
 
-    const zStart = obs.z - rule.length / 2;
-    const zEnd = obs.z + rule.length / 2;
+    if (obs.enter !== undefined) {
+      if (obs.enter !== 'left' && obs.enter !== 'right') errors.push(`obstacles[${idx}]: enter phải là left|right`);
+      if (rule.avoid !== 'lane') errors.push(`obstacles[${idx}]: chỉ xe cộ mới lao ra từ ngã tư`);
+    }
+    if (rule.avoid === 'none') return;
+
+    const zLen = obs.enter ? VEHICLE_WIDTH[obs.type] ?? rule.length : rule.length;
+    const zStart = obs.z - zLen / 2;
+    const zEnd = obs.z + zLen / 2;
 
     if (zStart < SAFE_MARGIN || zEnd > SEGMENT_LENGTH - SAFE_MARGIN) {
       errors.push(
@@ -101,7 +123,7 @@ function validateSegment(seg) {
       );
     }
 
-    spans.push({ obs, rule, zStart, zEnd, lanes });
+    spans.push({ obs, rule, zStart, zEnd, lanes: blockedLanes(obs, lanes) });
   });
 
   seg.money.forEach((m, idx) => {
@@ -152,7 +174,8 @@ function validateSegment(seg) {
   rows.forEach((row, rowIdx) => {
     const hardBlocked = [false, false, false];
     for (const entry of row.entries) {
-      if (entry.rule.avoid === 'lane') {
+      // Xe tải coi như chặn làn ở mặt đất (cẩn thận hơn mức cần) để luôn còn 1 làn trống
+      if (entry.rule.avoid === 'lane' || entry.rule.avoid === 'ramp') {
         for (const ln of entry.lanes) hardBlocked[ln] = true;
       }
     }

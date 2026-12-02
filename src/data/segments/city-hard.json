@@ -1,0 +1,25 @@
+{
+  "id": "city-hard",
+  "biome": "city",
+  "difficulty": 3,
+  "length": 120,
+  "obstacles": [
+    { "type": "bus", "lane": 0, "z": 20 },
+    { "type": "taxi", "lane": 2, "z": 20 },
+    { "type": "barrels", "lane": 1, "z": 45, "lanes": [0, 1] },
+    { "type": "hangingSign", "lane": 2, "z": 45 },
+    { "type": "taxi", "lane": 1, "z": 68 },
+    { "type": "motorbike", "lane": 0, "z": 68 },
+    { "type": "boomGate", "lane": 1, "z": 92, "lanes": [0, 1, 2] }
+  ],
+  "money": [
+    { "lane": 1, "z": 16, "kind": "trail", "count": 5 },
+    { "lane": 0, "z": 45, "kind": "bundle" },
+    { "lane": 2, "z": 66, "kind": "trail", "count": 4 },
+    { "lane": 1, "z": 92, "kind": "stack" }
+  ],
+  "buffSlots": [
+    { "lane": 1, "z": 56 },
+    { "lane": 2, "z": 80 }
+  ]
+}

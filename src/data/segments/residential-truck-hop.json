@@ -1,0 +1,25 @@
+{
+  "id": "residential-truck-hop",
+  "biome": "residential",
+  "difficulty": 3,
+  "length": 120,
+  "obstacles": [
+    { "type": "rampTruck", "lane": 2, "z": 24 },
+    { "type": "containerTruck", "lane": 2, "z": 38 },
+    { "type": "containerTruck", "lane": 1, "z": 50 },
+    { "type": "streetVendor", "lane": 0, "z": 38 },
+    { "type": "clothesline", "lane": 1, "z": 78, "lanes": [0, 1, 2] },
+    { "type": "brokenPole", "lane": 1, "z": 100, "lanes": [0, 1] },
+    { "type": "motorbike", "lane": 2, "z": 100 }
+  ],
+  "money": [
+    { "lane": 2, "z": 23, "kind": "trail", "count": 4 },
+    { "lane": 2, "z": 38, "kind": "bundle" },
+    { "lane": 1, "z": 50, "kind": "stack" },
+    { "lane": 0, "z": 100, "kind": "stack" }
+  ],
+  "buffSlots": [
+    { "lane": 1, "z": 52 },
+    { "lane": 2, "z": 88 }
+  ]
+}

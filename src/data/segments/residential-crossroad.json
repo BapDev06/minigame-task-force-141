@@ -1,0 +1,23 @@
+{
+  "id": "residential-crossroad",
+  "biome": "residential",
+  "difficulty": 2,
+  "length": 120,
+  "obstacles": [
+    { "type": "fallenPole", "lane": 1, "z": 22, "lanes": [0, 1] },
+    { "type": "motorbike", "lane": 2, "z": 22 },
+    { "type": "crossroad", "lane": 1, "z": 58 },
+    { "type": "cargoTricycle", "lane": 1, "z": 58, "enter": "left" },
+    { "type": "rampTruck", "lane": 1, "z": 92 },
+    { "type": "streetVendor", "lane": 0, "z": 92 }
+  ],
+  "money": [
+    { "lane": 0, "z": 22, "kind": "bundle" },
+    { "lane": 2, "z": 54, "kind": "trail", "count": 5 },
+    { "lane": 1, "z": 90, "kind": "trail", "count": 4 }
+  ],
+  "buffSlots": [
+    { "lane": 2, "z": 42 },
+    { "lane": 1, "z": 93 }
+  ]
+}
