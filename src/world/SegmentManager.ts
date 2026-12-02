@@ -138,7 +138,6 @@ export class SegmentManager {
     this.buildTransitionGate();
     this.loadAndValidateCatalog();
     this.picker = picker ?? this.defaultPicker;
-    this.ensureAheadSegments(0);
   }
 
   get activeObstacles(): readonly Obstacle[] {

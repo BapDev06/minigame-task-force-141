@@ -95,6 +95,33 @@ export class BuffSystem {
     scene.add(this.group);
   }
 
+  /** Gọi sau khi AnimationLibrary tải xong GLB để thay khối màu bằng model CSGT / CSCĐ / máy hút bụi thật */
+  attachModels(): void {
+    const lib = AnimationLibrary.getInstance();
+    for (const esc of this.csgtEscorts) {
+      if (!esc.char && lib.getModel('fox_csgt')) {
+        esc.root.clear();
+        esc.char = CharacterFactory.create('csgt', true);
+        esc.root.add(esc.char.root);
+      }
+    }
+    if (!this.cscdEscort.char && lib.getModel('fox_cscd')) {
+      this.cscdEscort.root.clear();
+      this.cscdEscort.char = CharacterFactory.create('cscd', true);
+      this.cscdEscort.root.add(this.cscdEscort.char.root);
+      this.cscdEscort.root.add(this.riotShield);
+    }
+    const vacGltf = lib.getModel('item_vacuum');
+    if (vacGltf) {
+      const ring = this.vacuumRig.getObjectByName('vacuumRing');
+      this.vacuumRig.clear();
+      const v = vacGltf.scene.clone(true);
+      v.scale.multiplyScalar(1.1);
+      this.vacuumRig.add(v);
+      if (ring) this.vacuumRig.add(ring);
+    }
+  }
+
   private makeEscort(role: 'csgt' | 'cscd', side: -1 | 1): Escort {
     const root = new THREE.Group();
     let char: CharacterInstance | null = null;

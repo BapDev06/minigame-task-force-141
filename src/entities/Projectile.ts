@@ -88,8 +88,8 @@ export class ProjectileManager {
   private readonly bombGeo: THREE.SphereGeometry;
   private readonly blastGeo: THREE.SphereGeometry;
   private readonly rocketBodyGeo: THREE.CylinderGeometry;
-  private readonly rocketTipGeo: THREE.ConeGeometry;
-  private readonly flameGeo: THREE.ConeGeometry;
+  private readonly rocketTipGeo: THREE.BoxGeometry;
+  private readonly flameGeo: THREE.CylinderGeometry;
   private readonly trailGeo: THREE.PlaneGeometry;
   private readonly nailsGeo: THREE.BoxGeometry;
   private readonly spikeGeo: THREE.ConeGeometry;
@@ -126,13 +126,13 @@ export class ProjectileManager {
     this.bombRingGeo.rotateX(-Math.PI / 2);
     this.bombGeo = g(new THREE.SphereGeometry(0.26, 12, 10));
     this.blastGeo = g(new THREE.SphereGeometry(1.2, 14, 10));
-    this.rocketBodyGeo = g(new THREE.CylinderGeometry(0.13, 0.13, 0.75, 10));
+    // Dao phóng lợn: cán tuýp sắt dài + lưỡi dao bầu nhọn sáng bóng + băng vải đỏ + vệt cảnh báo
+    this.rocketBodyGeo = g(new THREE.CylinderGeometry(0.045, 0.045, 1.45, 8));
     this.rocketBodyGeo.rotateX(Math.PI / 2);
-    this.rocketTipGeo = g(new THREE.ConeGeometry(0.13, 0.32, 10));
-    this.rocketTipGeo.rotateX(Math.PI / 2);
-    this.flameGeo = g(new THREE.ConeGeometry(0.16, 0.6, 8));
-    this.flameGeo.rotateX(-Math.PI / 2);
-    this.trailGeo = g(new THREE.PlaneGeometry(0.22, 3.2));
+    this.rocketTipGeo = g(new THREE.BoxGeometry(0.035, 0.24, 0.62));
+    this.flameGeo = g(new THREE.CylinderGeometry(0.07, 0.07, 0.22, 8));
+    this.flameGeo.rotateX(Math.PI / 2);
+    this.trailGeo = g(new THREE.PlaneGeometry(0.28, 3.6));
     this.trailGeo.rotateX(-Math.PI / 2);
     this.nailsGeo = g(new THREE.BoxGeometry(1, 0.08, PHASE_2.NAILS_LENGTH));
     this.spikeGeo = g(new THREE.ConeGeometry(0.06, PHASE_2.NAILS_HEIGHT, 4));
@@ -142,10 +142,10 @@ export class ProjectileManager {
     this.warnRedMat = m(new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.9, side: THREE.DoubleSide, toneMapped: false }));
     this.bombMat = m(new THREE.MeshLambertMaterial({ color: 0x111318 }));
     this.blastMat = m(new THREE.MeshBasicMaterial({ color: 0xffa23a, transparent: true, opacity: 0.85, toneMapped: false }));
-    this.rocketMat = m(new THREE.MeshLambertMaterial({ color: 0x556b2f }));
-    this.tipMat = m(new THREE.MeshLambertMaterial({ color: 0xe23b2e }));
-    this.flameMat = m(new THREE.MeshBasicMaterial({ color: 0xffc85a, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-    this.trailMat = m(new THREE.MeshBasicMaterial({ color: 0xff7a2f, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    this.rocketMat = m(new THREE.MeshLambertMaterial({ color: 0x64748b }));
+    this.tipMat = m(new THREE.MeshLambertMaterial({ color: 0xf1f5f9, emissive: 0x94a3b8, emissiveIntensity: 0.45 }));
+    this.flameMat = m(new THREE.MeshBasicMaterial({ color: 0xe23b2e, toneMapped: false }));
+    this.trailMat = m(new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
     this.nailsMat = m(new THREE.MeshLambertMaterial({ color: 0x4b5563 }));
     this.spikeMat = m(new THREE.MeshLambertMaterial({ color: 0xe5e7eb, emissive: 0x7f1d1d, emissiveIntensity: 0.4 }));
     this.crateMat = m(new THREE.MeshLambertMaterial({ color: 0xd97706 }));
@@ -281,17 +281,19 @@ export class ProjectileManager {
       item.warnMesh = ring;
       item.blast = blast;
     } else if (type === 'rocket') {
-      const body = new THREE.Mesh(this.rocketBodyGeo, this.rocketMat);
-      const tip = new THREE.Mesh(this.rocketTipGeo, this.tipMat);
-      tip.position.z = 0.5;
-      const flame = new THREE.Mesh(this.flameGeo, this.flameMat);
-      flame.position.z = -0.65;
+      // Dao phóng lợn bay hướng mũi (+Z) về phía người chơi từ đúng vị trí xe cướp
+      const pipe = new THREE.Mesh(this.rocketBodyGeo, this.rocketMat);
+      pipe.position.z = -0.35;
+      const blade = new THREE.Mesh(this.rocketTipGeo, this.tipMat);
+      blade.position.set(0, 0.04, 0.62);
+      const wrap = new THREE.Mesh(this.flameGeo, this.flameMat);
+      wrap.position.z = 0.25;
       const trail = new THREE.Mesh(this.trailGeo, this.trailMat);
-      trail.position.set(0, -0.02, -2.2);
-      const rocket = new THREE.Group();
-      rocket.add(body, tip, flame, trail);
-      mesh.add(rocket);
-      item.effectMesh = rocket;
+      trail.position.set(0, -0.02, -2.3);
+      const spear = new THREE.Group();
+      spear.add(pipe, blade, wrap, trail);
+      mesh.add(spear);
+      item.effectMesh = spear;
       item.y = PHASE_2.ROCKET_Y;
       item.state = 'active';
     } else if (type === 'nails') {
@@ -420,9 +422,7 @@ export class ProjectileManager {
     item.x = THREE.MathUtils.lerp(item.fromX, item.toX, steer);
     item.mesh.position.set(item.x, item.y + Math.sin(this.animTime * 18) * 0.03, item.worldZ);
     if (item.effectMesh) {
-      item.effectMesh.rotation.z += dt * 8;
-      const flame = item.effectMesh.children[2];
-      if (flame) flame.scale.setScalar(0.8 + Math.random() * 0.5);
+      item.effectMesh.rotation.z += dt * 7;
     }
 
     this.hitbox.min.set(item.x - PHASE_2.ROCKET_HALF_WIDTH, item.y - PHASE_2.ROCKET_HALF_HEIGHT, item.worldZ - PHASE_2.ROCKET_HALF_LENGTH);

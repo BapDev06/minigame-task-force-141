@@ -426,6 +426,18 @@ export function buildObstacleMesh(type: ObstacleType, laneSpan: number): { group
       hat.position.set(totalW * 0.3, 0.68, 0.05);
       hat.rotation.z = 0.4;
       g.add(hat);
+      // Cô bán hàng rong (fox_banhangrong.glb) đứng né sát mép gánh
+      const vendor = CharacterFactory.create('vendor', false);
+      if (vendor.controller) {
+        vendor.controller.play('stand_idle');
+        vendor.controller.mixer.update(Math.random() * 0.5);
+        vendor.controller.dispose();
+      }
+      vendor.root.scale.setScalar(0.82);
+      vendor.root.position.set(0, 0, -0.58);
+      vendor.root.rotation.y = Math.PI;
+      vendor.root.userData.shared = true;
+      late.push(vendor.root);
       break;
     }
     case 'hangingSign':

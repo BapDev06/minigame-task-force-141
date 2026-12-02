@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CAMERA, ROAD } from '../config';
+import { AnimationLibrary } from '../characters/AnimationLibrary';
 import { CharacterFactory, type CharacterInstance } from '../characters/CharacterFactory';
 import type { Player } from '../entities/Player';
 import type { Thief } from '../entities/Thief';
@@ -71,8 +72,11 @@ export class CutsceneSystem {
   // Đạo cụ cutscene in-engine (tạo lazy sau khi model đã load)
   private propsInit = false;
   private pedestrian: CharacterInstance | null = null;
+  private bystander: CharacterInstance | null = null;
   private purseMesh: THREE.Mesh | null = null;
   private backupPolice: CharacterInstance | null = null;
+  private mpcBooth: THREE.Group | null = null;
+  private mpcSeller: CharacterInstance | null = null;
   private crashRider: CharacterInstance | null = null;
   private origin = new THREE.Vector3();
 
@@ -142,6 +146,10 @@ export class CutsceneSystem {
     this.pedestrian.root.visible = false;
     scene.add(this.pedestrian.root);
 
+    this.bystander = CharacterFactory.create('shopkeeper', false);
+    this.bystander.root.visible = false;
+    scene.add(this.bystander.root);
+
     this.purseMesh = new THREE.Mesh(
       new THREE.BoxGeometry(0.32, 0.24, 0.14),
       new THREE.MeshLambertMaterial({ color: 0xe23b2e }),
@@ -153,6 +161,17 @@ export class CutsceneSystem {
     this.backupPolice.root.visible = false;
     scene.add(this.backupPolice.root);
 
+    const boothGltf = AnimationLibrary.getInstance().getModel('mpc_booth');
+    const booth = new THREE.Group();
+    if (boothGltf) booth.add(boothGltf.scene.clone(true));
+    this.mpcSeller = CharacterFactory.create('mpc', false);
+    this.mpcSeller.root.position.set(0, 0, -0.45);
+    this.mpcSeller.root.rotation.y = Math.PI;
+    booth.add(this.mpcSeller.root);
+    booth.visible = false;
+    scene.add(booth);
+    this.mpcBooth = booth;
+
     this.crashRider = CharacterFactory.create('cshs', false);
     this.crashRider.root.visible = false;
     scene.add(this.crashRider.root);
@@ -160,8 +179,10 @@ export class CutsceneSystem {
 
   private hideProps(): void {
     if (this.pedestrian) this.pedestrian.root.visible = false;
+    if (this.bystander) this.bystander.root.visible = false;
     if (this.purseMesh) this.purseMesh.visible = false;
     if (this.backupPolice) this.backupPolice.root.visible = false;
+    if (this.mpcBooth) this.mpcBooth.visible = false;
     if (this.crashRider) this.crashRider.root.visible = false;
   }
 
@@ -224,7 +245,9 @@ export class CutsceneSystem {
 
     // Cập nhật animation đạo cụ đang hiển thị
     if (this.pedestrian?.root.visible) this.pedestrian.controller?.update(dt, 0, 0);
+    if (this.bystander?.root.visible) this.bystander.controller?.update(dt, 0, 0);
     if (this.backupPolice?.root.visible) this.backupPolice.controller?.update(dt, 0, 0);
+    if (this.mpcBooth?.visible) this.mpcSeller?.controller?.update(dt, 0, 0);
     if (this.crashRider?.root.visible) this.crashRider.controller?.update(dt, 0, 0);
 
     const base = this.getAnchor(shot.anchor, this.tmpA);
@@ -333,6 +356,12 @@ export class CutsceneSystem {
                 ped.root.rotation.y = Math.PI * 0.45;
                 ped.controller?.play('walk', { loop: true });
               }
+              if (this.bystander) {
+                this.bystander.root.visible = true;
+                this.bystander.root.position.set(-3.8, 0.18, oz - 13.0);
+                this.bystander.root.rotation.y = Math.PI * 0.35;
+                this.bystander.controller?.play('call', { loop: true });
+              }
               if (purse) {
                 purse.visible = true;
                 purse.position.set(-2.4, 1.0, oz - 11.5);
@@ -400,6 +429,7 @@ export class CutsceneSystem {
             ease: 'inOut',
             onEnter: () => {
               if (ped) ped.root.visible = false;
+              if (this.bystander) this.bystander.root.visible = false;
               if (purse) purse.visible = false;
               c.sfx?.('siren');
               // Cho chiến sĩ chạy từ lề phải ra xe máy (nửa đầu shot), nửa sau ngồi trên xe sẵn sàng phóng
@@ -477,7 +507,7 @@ export class CutsceneSystem {
             duration: 1.9,
             title: 'GIAI ĐOẠN 2 — ÁP SÁT',
             speaker: 'Tên cướp',
-            subtitle: 'Liều mạng ghê! Thử né bom, súng phóng lựu với đinh của tao xem!',
+            subtitle: 'Liều mạng ghê! Thử né bom, phóng lợn với đinh của tao xem!',
             anchor: 'thief',
             fromPos: [-2.6, 1.6, 4.2],
             toPos: [2.2, 1.8, 3.4],
@@ -585,6 +615,12 @@ export class CutsceneSystem {
                 );
                 backup.root.rotation.y = Math.PI * 0.78;
                 backup.controller?.play('direct_traffic', { loop: true });
+              }
+              if (this.mpcBooth) {
+                this.mpcBooth.visible = true;
+                this.mpcBooth.position.set(3.2, 0, thief.worldZ - 3.6);
+                this.mpcBooth.rotation.y = -Math.PI / 2;
+                this.mpcSeller?.controller?.play('cheer', { loop: true });
               }
               c.sfx?.('siren');
             },

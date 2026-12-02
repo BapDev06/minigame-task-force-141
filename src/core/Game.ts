@@ -419,7 +419,9 @@ export class Game {
       .then(() => {
         this.player.attachCharacter();
         this.thief.attachCharacter();
+        this.buffs.attachModels();
         this.cutscenes.initProps(this.scene);
+        this.segments.reset();
         this.screens.hideLoading();
         this.showMenu();
       });
