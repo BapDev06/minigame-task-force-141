@@ -157,3 +157,10 @@
 - `src/world/SegmentManager.ts`: tái sử dụng 3 mảng đệm nội bộ thay vì cấp phát mảng mới mỗi frame.
 - `src/ui/Hud.ts` & `src/style.css`: cache chuỗi cũ để chỉ cập nhật DOM khi giá trị thực sự thay đổi; đổi thanh tiến trình từ `width` sang `transform: scaleX()` tránh layout reflow 60Hz.
 - `src/core/Game.ts`: cap `pixelRatio = 1.5` trên thiết bị cảm ứng (mobile) để giảm ~44% tải GPU mà vẫn sắc nét; thêm `Calls` và `Tris` vào `?debug=1`.
+
+---
+
+## CI/CD GitHub Pages (nhánh `gh-page`)
+- Cập nhật `vite.config.ts`: `base` dùng `'/'` khi `dev` và `'/minigame-task-force-141/'` khi `build` (khớp repo `BapDev06/minigame-task-force-141`).
+- Tạo `.github/workflows/deploy.yml`: tự động chạy trên `push` vào `main` và `workflow_dispatch` (Node 20, cache npm, `npm ci`, `validate:segments`, `lint`, `build`, deploy `./dist` lên nhánh `gh-page` qua `peaceiris/actions-gh-pages@v4`).
+- Lưu ý cho Phase 8a: khi load model 3D từ `public/models/*.glb`, luôn ghép với `import.meta.env.BASE_URL` (VD: `` `${import.meta.env.BASE_URL}models/fox_congan.glb` ``) để không bị 404 trên subpath GitHub Pages.
