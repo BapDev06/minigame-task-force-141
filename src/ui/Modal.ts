@@ -11,6 +11,8 @@ export class Modal {
   private readonly bodyEl: HTMLDivElement;
   private onClose: (() => void) | null = null;
   private dismissible = true;
+  /** Hẹn giờ ẩn sau hiệu ứng đóng — phải huỷ khi mở hộp mới ngay sau đó (vd chọn chế độ → hướng dẫn) */
+  private hideTimer = 0;
 
   private readonly onKey = (e: KeyboardEvent): void => {
     if (e.code === 'Escape' && this.isOpen && this.dismissible) {
@@ -42,6 +44,7 @@ export class Modal {
   }
 
   open(title: string, body: HTMLElement, opts: { onClose?: () => void; dismissible?: boolean; wide?: boolean } = {}): void {
+    window.clearTimeout(this.hideTimer);
     this.titleEl.textContent = title;
     this.bodyEl.replaceChildren(body);
     this.onClose = opts.onClose ?? null;
@@ -59,7 +62,8 @@ export class Modal {
     this.backdrop.classList.add('closing');
     const cb = this.onClose;
     this.onClose = null;
-    window.setTimeout(() => this.backdrop.classList.add('hidden'), 160);
+    window.clearTimeout(this.hideTimer);
+    this.hideTimer = window.setTimeout(() => this.backdrop.classList.add('hidden'), 160);
     cb?.();
   }
 
