@@ -148,47 +148,142 @@ export class BuffSystem {
     return { char, root, side, state: 'off', t: 0, offsetZ: ESCORT_BEHIND_Z, x: 0 };
   }
 
-  /** Khiên chống bạo động trong suốt có chữ CẢNH SÁT, đặt trước mũi xe CSCĐ */
+  /**
+   * Khiên chống bạo động: tấm polycarbonate trong suốt cong, viền cao su đen + viền sáng xanh nhạt,
+   * chữ CẢNH SÁT / CƠ ĐỘNG + huy hiệu sao vàng (đọc xuôi từ máy quay phía sau), tay cầm phía trong.
+   * children[0] là cả tấm khiên (được nhún nhẹ khi chạy).
+   */
   private buildRiotShield(): THREE.Group {
     const g = new THREE.Group();
+    const body = new THREE.Group();
+    g.add(body);
+    const R = 1.6; // bán kính cong
+    const H = 1.45; // chiều cao
+    const HALF = 0.34; // nửa góc cong (rad) → rộng ~1,07 m
+    const keep = <T extends THREE.BufferGeometry>(geo: T): T => {
+      this.disposables.geos.push(geo);
+      return geo;
+    };
+    const keepM = <T extends THREE.Material>(m: T): T => {
+      this.disposables.mats.push(m);
+      return m;
+    };
+    // Tâm trụ đặt sau tấm khiên để mặt lồi hướng ra trước (-Z)
+    const curve = new THREE.Group();
+    curve.position.set(0, 1.15, -1.25 + R);
+    body.add(curve);
+
+    // 1. Tấm trong suốt có ánh phản chiếu
+    const panelGeo = keep(new THREE.CylinderGeometry(R, R, H, 24, 1, true, Math.PI - HALF, HALF * 2));
+    const panelMat = keepM(
+      new THREE.MeshPhongMaterial({
+        color: 0xcfe8ff,
+        specular: 0xffffff,
+        shininess: 140,
+        transparent: true,
+        opacity: 0.26,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      }),
+    );
+    curve.add(new THREE.Mesh(panelGeo, panelMat));
+
+    // 2. Chữ + huy hiệu (texture lật ngang để đọc xuôi từ phía sau)
     const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 384;
+    c.width = 320;
+    c.height = 440;
     const ctx = c.getContext('2d');
     if (ctx) {
-      ctx.fillStyle = 'rgba(150,200,255,0.35)';
-      ctx.fillRect(0, 0, 256, 384);
-      ctx.strokeStyle = 'rgba(230,245,255,0.95)';
-      ctx.lineWidth = 14;
-      ctx.strokeRect(8, 8, 240, 368);
-      ctx.fillStyle = 'rgba(255,255,255,0.95)';
-      ctx.font = 'bold 52px "Anton SC", Impact, sans-serif';
+      // vệt phản chiếu chéo
+      const glare = ctx.createLinearGradient(0, 0, 320, 440);
+      glare.addColorStop(0.0, 'rgba(255,255,255,0)');
+      glare.addColorStop(0.28, 'rgba(255,255,255,0.16)');
+      glare.addColorStop(0.34, 'rgba(255,255,255,0)');
+      glare.addColorStop(0.62, 'rgba(255,255,255,0)');
+      glare.addColorStop(0.66, 'rgba(255,255,255,0.1)');
+      glare.addColorStop(0.7, 'rgba(255,255,255,0)');
+      ctx.fillStyle = glare;
+      ctx.fillRect(0, 0, 320, 440);
+      // huy hiệu: vòng đỏ + sao vàng
+      ctx.beginPath();
+      ctx.arc(160, 78, 40, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(200,24,30,0.95)';
+      ctx.fill();
+      ctx.lineWidth = 6;
+      ctx.strokeStyle = 'rgba(255,205,0,0.95)';
+      ctx.stroke();
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        const r = i % 2 === 0 ? 26 : 10.5;
+        ctx.lineTo(160 + Math.cos(a) * r, 78 + Math.sin(a) * r);
+      }
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(255,205,0,1)';
+      ctx.fill();
+      // chữ
       ctx.textAlign = 'center';
-      ctx.fillText('CẢNH SÁT', 128, 120);
-      ctx.fillStyle = 'rgba(245,217,10,0.95)';
-      ctx.fillRect(28, 150, 200, 14);
+      ctx.lineJoin = 'round';
+      ctx.font = 'bold 66px "Anton SC", Impact, sans-serif';
+      ctx.lineWidth = 9;
+      ctx.strokeStyle = 'rgba(10,20,40,0.85)';
+      ctx.strokeText('CẢNH SÁT', 160, 196);
+      ctx.fillStyle = 'rgba(255,255,255,0.98)';
+      ctx.fillText('CẢNH SÁT', 160, 196);
+      ctx.fillStyle = 'rgba(255,205,0,0.95)';
+      ctx.fillRect(40, 214, 240, 10);
+      ctx.font = 'bold 40px "Anton SC", Impact, sans-serif';
+      ctx.lineWidth = 7;
+      ctx.strokeText('CƠ ĐỘNG', 160, 270);
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      ctx.fillText('CƠ ĐỘNG', 160, 270);
+      // 2 sọc phản quang dưới chân khiên
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.fillRect(30, 380, 260, 8);
+      ctx.fillRect(30, 398, 260, 8);
     }
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const geo = new THREE.PlaneGeometry(1.05, 1.5);
-    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false, toneMapped: false });
-    const face = new THREE.Mesh(geo, mat);
-    // Quay mặt khiên về phía trước (-Z), hơi ngả
-    face.rotation.y = Math.PI;
-    face.rotation.x = -0.12;
-    face.position.set(0, 1.15, -1.25);
-    g.add(face);
-    // Viền phát sáng xanh
-    const rimGeo = new THREE.TorusGeometry(0.62, 0.025, 6, 24);
-    const rimMat = new THREE.MeshBasicMaterial({ color: 0x29e3f0, toneMapped: false });
-    const rim = new THREE.Mesh(rimGeo, rimMat);
-    rim.scale.set(0.9, 1.25, 1);
-    rim.position.copy(face.position);
-    rim.rotation.x = -0.12;
-    g.add(rim);
-    this.disposables.geos.push(geo, rimGeo);
-    this.disposables.mats.push(mat, rimMat);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.repeat.x = -1;
+    tex.offset.x = 1;
     this.disposables.texs.push(tex);
+    const decalGeo = keep(new THREE.CylinderGeometry(R - 0.004, R - 0.004, H, 24, 1, true, Math.PI - HALF, HALF * 2));
+    const decalMat = keepM(
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, depthWrite: false, toneMapped: false }),
+    );
+    curve.add(new THREE.Mesh(decalGeo, decalMat));
+
+    // 3. Viền cao su đen bo theo mép cong + viền sáng mảnh
+    const pts: THREE.Vector3[] = [];
+    const onArc = (t: number, y: number): THREE.Vector3 => {
+      const th = Math.PI - HALF + t * HALF * 2;
+      return new THREE.Vector3(R * Math.sin(th), y, R * Math.cos(th));
+    };
+    const N = 10;
+    const top = H / 2;
+    for (let i = 0; i <= N; i++) pts.push(onArc(i / N, top));
+    for (let i = 1; i < 4; i++) pts.push(onArc(1, top - (H * i) / 4));
+    for (let i = N; i >= 0; i--) pts.push(onArc(i / N, -top));
+    for (let i = 3; i >= 1; i--) pts.push(onArc(0, top - (H * i) / 4));
+    const edge = new THREE.CatmullRomCurve3(pts, true, 'catmullrom', 0.1);
+    const rimGeo = keep(new THREE.TubeGeometry(edge, 96, 0.03, 6, true));
+    const rimMat = keepM(new THREE.MeshLambertMaterial({ color: 0x1f2937 }));
+    curve.add(new THREE.Mesh(rimGeo, rimMat));
+    const glowGeo = keep(new THREE.TubeGeometry(edge, 96, 0.012, 4, true));
+    const glowMat = keepM(
+      new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+    );
+    const glow = new THREE.Mesh(glowGeo, glowMat);
+    glow.scale.setScalar(0.992);
+    curve.add(glow);
+
+    // 4. Tay cầm phía trong
+    const handleGeo = keep(new THREE.BoxGeometry(0.08, 0.32, 0.06));
+    const handle = new THREE.Mesh(handleGeo, rimMat);
+    handle.position.set(0.12, 0, -R + 0.08);
+    curve.add(handle);
+
     return g;
   }
 
@@ -436,7 +531,7 @@ export class BuffSystem {
     const wantBack = this.cscdEscort.state === 'arrive' || this.cscdEscort.state === 'ride' ? BUFF.CSCD_PLAYER_BACK_Z : 0;
     this.playerBack += (wantBack - this.playerBack) * (1 - Math.exp(-6 * dt));
     if (this.cscdEscort.state !== 'off') {
-      this.riotShield.children[0].position.y = 1.15 + Math.sin(this.animTime * 6) * 0.03;
+      this.riotShield.children[0].position.y = Math.sin(this.animTime * 6) * 0.03;
     }
 
     if (this.vacuumRig.visible) {
