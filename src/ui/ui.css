@@ -1007,3 +1007,24 @@
   letter-spacing: 0.08em;
   text-shadow: 0 4px 0 var(--red-d);
 }
+
+.rs-treasury.hidden {
+  display: none;
+}
+.auto-badge {
+  position: fixed;
+  z-index: 950;
+  left: 56px;
+  top: max(68px, calc(env(safe-area-inset-top) + 60px));
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #4f46e5;
+  color: #fff;
+  font: 13px 'Anton SC', Impact, sans-serif;
+  letter-spacing: 0.08em;
+  pointer-events: none;
+  animation: dot-pulse 1.4s ease-in-out infinite;
+}
+.auto-badge.hidden {
+  display: none;
+}

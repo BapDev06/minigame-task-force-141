@@ -48,6 +48,13 @@ export interface ProjectileCollisionOptions {
   tryAbsorbCrash?: (source: ProjectileType) => boolean;
 }
 
+/** Mối nguy từ đồ ném (cho chế độ Tự chơi): 'lane' = phải đổi làn, 'jump' = nhảy qua */
+export interface ProjectileThreat {
+  lanes: LaneIndex[];
+  z: number;
+  kind: 'lane' | 'jump';
+}
+
 export interface ProjectileContext {
   /** Đang ở pha ném đồ và không bị CSGT dọn đường */
   canThrow: boolean;
@@ -157,6 +164,18 @@ export class ProjectileManager {
     this.spikeMat = m(new THREE.MeshLambertMaterial({ color: 0xe5e7eb, emissive: 0x7f1d1d, emissiveIntensity: 0.4 }));
     this.crateMat = m(new THREE.MeshLambertMaterial({ color: 0xd97706 }));
     this.bottleMat = m(new THREE.MeshLambertMaterial({ color: 0x15803d, emissive: 0x14532d, emissiveIntensity: 0.3 }));
+  }
+
+  /** Các mối nguy đang hoạt động */
+  threats(): ProjectileThreat[] {
+    const out: ProjectileThreat[] = [];
+    for (const it of this.items) {
+      if (it.state === 'done' || (it.state === 'lob' && it.type !== 'bomb')) continue;
+      const kind = it.type === 'nails' || it.type === 'crate' ? 'jump' : 'lane';
+      out.push({ lanes: it.lanes, z: it.worldZ, kind });
+    }
+    for (const p of this.pending) out.push({ lanes: p.lanes, z: -1e9, kind: 'lane' });
+    return out.filter((t) => t.z > -1e8);
   }
 
   get activeCount(): number {

@@ -163,7 +163,7 @@ export class Screens {
     this.lastSummary = summary;
     this.lastOpts = opts;
     void this.result.show(summary, opts);
-    if (Storage.getProfile().name) {
+    if (Storage.getProfile().name && !opts.autoPlay) {
       LeaderboardApi.submitBest()
         .then((rank) => {
           if (rank !== null) this.result.setRank(`Hạng #${rank} toàn quốc`);

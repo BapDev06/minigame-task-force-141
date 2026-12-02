@@ -12,6 +12,8 @@ export interface SaveSettings {
   bloom: boolean;
   /** Độ sâu trường ảnh (xa mờ) */
   dof: boolean;
+  /** Mẹo: game tự chơi (không tính điểm) */
+  autoPlay: boolean;
 }
 
 /** Hồ sơ cán bộ cho bảng xếp hạng: tên có thể trùng, id sinh theo timestamp */
@@ -72,7 +74,7 @@ function defaultSave(): SaveData {
     clubPromptShown: false,
     playCount: 0,
     // Điện thoại (cảm ứng): mặc định tắt bóng đổ để giữ 60fps; máy tính bật sẵn
-    settings: { muted: false, vibrate: true, quality: 'medium', shadows: !isTouchDevice(), bloom: true, dof: false },
+    settings: { muted: false, vibrate: true, quality: 'medium', shadows: !isTouchDevice(), bloom: true, dof: false, autoPlay: false },
     profile: { playerId: '', name: '' },
     bestOverall: { score: 0, mode: '' },
     stats: {},
@@ -135,6 +137,7 @@ function sanitize(raw: Partial<SaveData>): SaveData {
       shadows: typeof st.shadows === 'boolean' ? st.shadows : d.settings.shadows,
       bloom: typeof st.bloom === 'boolean' ? st.bloom : d.settings.bloom,
       dof: typeof st.dof === 'boolean' ? st.dof : d.settings.dof,
+      autoPlay: st.autoPlay === true,
     },
     profile: {
       playerId: typeof raw.profile?.playerId === 'string' ? raw.profile.playerId : '',

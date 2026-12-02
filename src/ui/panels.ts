@@ -68,6 +68,7 @@ export function settingsPanel(onChange: (s: Readonly<SaveSettings>) => void): HT
     row('Bóng đổ', low ? '—' : s.shadows ? 'BẬT' : 'TẮT', () => Storage.updateSettings({ shadows: !s.shadows }), low);
     row('Toả sáng', low ? '—' : s.bloom ? 'BẬT' : 'TẮT', () => Storage.updateSettings({ bloom: !s.bloom }), low);
     row('Độ sâu trường ảnh', low ? '—' : s.dof ? 'BẬT' : 'TẮT', () => Storage.updateSettings({ dof: !s.dof }), low);
+    row('Mẹo: Tự chơi (không tính điểm)', s.autoPlay ? 'BẬT' : 'TẮT', () => Storage.updateSettings({ autoPlay: !s.autoPlay }));
   };
   render();
   return wrap;

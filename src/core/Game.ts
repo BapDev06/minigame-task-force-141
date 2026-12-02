@@ -31,6 +31,7 @@ import { MenuScene } from '../systems/MenuScene';
 import { GraphicsSystem, castShadows } from '../systems/GraphicsSystem';
 import { updateOutlines } from '../systems/HighlightOutline';
 import { HazardWarning } from '../systems/HazardWarning';
+import { AutoPilot } from '../systems/AutoPilot';
 import { ThiefSabotage } from '../systems/ThiefSabotage';
 import { CasualMode } from '../modes/CasualMode';
 import { EndlessMode } from '../modes/EndlessMode';
@@ -98,6 +99,10 @@ export class Game {
   private runCounters = { truckSurfs: 0, buffs: 0, csgt: 0, revives: 0 };
   /** Hệ số thời gian sau khi chơi tiếp (0,1 → 1) */
   private resumeScale = 1;
+  /** Ván hiện tại do bot tự chơi (không tính điểm) */
+  private autoRun = false;
+  private readonly autopilot = new AutoPilot();
+  private readonly autoBadge: HTMLDivElement;
   private readonly screens: Screens;
 
   // Đèn pha gắn theo xe
@@ -410,6 +415,10 @@ export class Game {
     // 8. UI: Screens, HUD, CutsceneSystem (không còn toast giữa màn)
     this.hud = new Hud(this.container);
     this.reviveOffer = new ReviveOffer(this.container);
+    this.autoBadge = document.createElement('div');
+    this.autoBadge.className = 'auto-badge hidden';
+    this.autoBadge.textContent = 'TỰ CHƠI';
+    this.container.appendChild(this.autoBadge);
     this.cutscenes = new CutsceneSystem(this.container);
     UiSound.click = () => {
       this.audio.unlock();
@@ -683,6 +692,8 @@ export class Game {
     this.reviveUsed = false;
     this.runCounters = { truckSurfs: 0, buffs: 0, csgt: 0, revives: 0 };
     this.resumeScale = 1;
+    this.autoRun = Storage.getSettings().autoPlay;
+    this.autopilot.reset();
     this.reviveOffer.hide();
     this.sabotage.reset();
     this.hazards.clear();
@@ -894,7 +905,7 @@ export class Game {
    */
   private offerReviveOrFinish(): void {
     const url = clubUrl() || (this.isDebug ? 'https://example.com' : '');
-    const kind = !url || this.reviveUsed ? null : Storage.hasClubPerk() ? 'perk' : !Storage.hasShownClubPrompt() ? 'club-invite' : null;
+    const kind = !url || this.reviveUsed || this.autoRun ? null : Storage.hasClubPerk() ? 'perk' : !Storage.hasShownClubPrompt() ? 'club-invite' : null;
     if (!kind) {
       this.audio.stopMusic(0.6);
       this.finishRun('crash', 0);
@@ -939,14 +950,17 @@ export class Game {
   private finishRun(reason: 'win' | 'crash' | 'escape', phase3RemainingSec: number): void {
     const summary = this.score.finalizeRun(reason, phase3RemainingSec);
     const walletBefore = Storage.getWallet();
-    const walletAfter = Storage.addWallet(summary.moneyEarned);
-    const isNewRecord =
-      this.mode === 'endless'
+    const auto = this.autoRun;
+    // Tự chơi: không cộng ví, không kỷ lục, không nhiệm vụ, không xếp hạng
+    const walletAfter = auto ? walletBefore : Storage.addWallet(summary.moneyEarned);
+    const isNewRecord = auto
+      ? false
+      : this.mode === 'endless'
         ? Storage.submitEndlessDistance(summary.distance)
         : Storage.submitCasualScore(summary.finalScore);
     // Điểm cao nhất mọi chế độ (cờ mode) cho bảng xếp hạng
-    Storage.submitOverall(summary.finalScore, this.mode);
-    MissionSystem.recordRun({
+    if (!auto) Storage.submitOverall(summary.finalScore, this.mode);
+    if (!auto) MissionSystem.recordRun({
       runs: 1,
       distance: summary.distance,
       money: summary.moneyEarned,
@@ -969,6 +983,7 @@ export class Game {
       isNewRecord,
       walletBefore,
       walletAfter,
+      autoPlay: auto,
     });
     this.updateDebugOverlay();
   }
@@ -995,6 +1010,7 @@ export class Game {
 
   private update(dt: number): void {
     this.screens.pause.setButtonVisible(this.state.is('Playing'));
+    this.autoBadge.classList.toggle('hidden', !(this.autoRun && this.state.is('Playing')));
     if (this.state.is('Paused')) return;
     // Sau khi chơi tiếp: thời gian tăng dần từ 0,1 về 1
     if (this.resumeScale < 1 && this.state.is('Playing')) {
@@ -1067,6 +1083,21 @@ export class Game {
         return ok;
       });
       this.input.update(dt);
+      // Mẹo Tự chơi: bot lái thay người chơi
+      if (this.autoRun) {
+        const act = this.autopilot.decide(
+          dt,
+          this.player,
+          this.segments.activeObstacles,
+          this.projectiles.threats(),
+          this.segments.activePickups,
+          this.speed,
+          (x, z) => this.segments.groundHeightAt(x, z),
+        );
+        if (act) this.player.handleAction(act);
+      }
+    } else if (this.autoRun && this.autopilot.mash(dt)) {
+      this.triggerPhase3Tap();
     }
 
     // Còi hụ CSGT lặp lại suốt lúc Dọn đường

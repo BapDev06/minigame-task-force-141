@@ -700,6 +700,18 @@ export const MENU_SCENE = {
   BLEND_SEC: 1.8,
 } as const;
 
+/** Chế độ Tự chơi (bot) — không tính điểm */
+export const AUTOPILOT = {
+  /** Nhìn trước bao nhiêu giây đường chạy */
+  LOOK_SEC: 1.3,
+  /** Bắt đầu đổi làn khi vật chặn còn cách ~ giây */
+  LANE_REACT_SEC: 0.75,
+  JUMP_LEAD_SEC: 0.3,
+  SLIDE_LEAD_SEC: 0.26,
+  ACTION_COOLDOWN: 0.13,
+  MASH_INTERVAL: 0.15,
+} as const;
+
 /** Hiệu ứng hạt */
 export const FX = {
   MAX_HOT: 500,

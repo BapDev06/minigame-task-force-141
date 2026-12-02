@@ -9,6 +9,8 @@ export interface ResultOptions {
   isNewRecord: boolean;
   walletBefore: number;
   walletAfter: number;
+  /** Ván do bot tự chơi: không tính điểm */
+  autoPlay?: boolean;
 }
 
 export interface ResultActions {
@@ -94,6 +96,7 @@ export class ResultScreen {
     this.root.classList.add(s.won || o.mode === 'endless' ? 'win' : 'lose');
     this.titleEl.textContent =
       o.mode === 'endless' ? 'KẾT THÚC ENDLESS' : s.won ? 'BẮT GỌN!' : s.reason === 'escape' ? 'CƯỚP TẨU THOÁT' : 'NGÃ XE';
+    this.treasuryEl.classList.toggle('hidden', o.autoPlay === true);
     this.starsEl.innerHTML = s.won
       ? Array.from({ length: 3 }, (_, i) => `<span class="${i < s.stars ? 'on' : ''}" style="animation-delay:${0.3 + i * 0.2}s">★</span>`).join('')
       : '';
@@ -121,6 +124,11 @@ export class ResultScreen {
     }
     await wait(250);
     if (!alive()) return;
+    if (o.autoPlay) {
+      this.rankEl.textContent = 'TỰ CHƠI — KHÔNG TÍNH ĐIỂM';
+      this.actionsEl.classList.add('show');
+      return;
+    }
     // Nộp kho bạc: đóng dấu rồi ví chạy số
     this.stampEl.classList.add('slam');
     UiSound.stamp();
