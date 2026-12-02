@@ -670,6 +670,23 @@ export const WEATHER = {
   LIGHTNING_MAX: 14,
 } as const;
 
+/**
+ * Bảng xếp hạng (mockapi.io). `:endpoint` được thay bằng ENDPOINT.
+ * Cần tạo resource tên ENDPOINT trên mockapi với các trường: playerId, name, score (number), mode, updatedAt (number).
+ */
+export const LEADERBOARD = {
+  BASE_URL: 'https://6b102056c997849d0c516db2.mockapi.io/:endpoint',
+  ENDPOINT: 'leaderboard',
+  TOP_LIMIT: 30,
+  TIMEOUT_MS: 8000,
+} as const;
+
+/** Nhịp tạm dừng: chơi tiếp thì thời gian chạy chậm 0,1 rồi tăng dần về 1 */
+export const PAUSE = {
+  RESUME_FROM: 0.1,
+  RESUME_RAMP_SEC: 1.4,
+} as const;
+
 /** Hiệu ứng hạt */
 export const FX = {
   MAX_HOT: 500,

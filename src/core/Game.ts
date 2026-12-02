@@ -3,6 +3,7 @@ import {
   CAMERA,
   CLUB,
   COLLISION,
+  PAUSE,
   FX,
   SFX_TIMING,
   PHASE_1,
@@ -38,6 +39,8 @@ import { ScoreSystem } from '../systems/ScoreSystem';
 import type { GameMode } from '../systems/UpgradeSystem';
 import { Hud } from '../ui/Hud';
 import { Screens } from '../ui/Screens';
+import { UiSound } from '../ui/kit';
+import { MissionSystem } from '../systems/MissionSystem';
 import { ReviveOffer, clubUrl } from '../ui/ReviveOffer';
 import { Road } from '../world/Road';
 import { SegmentManager } from '../world/SegmentManager';
@@ -89,6 +92,10 @@ export class Game {
   private readonly reviveOffer: ReviveOffer;
   /** Đã dùng lượt hồi sinh của ván này chưa */
   private reviveUsed = false;
+  /** Chỉ số của ván (nhiệm vụ / thành tựu) */
+  private runCounters = { truckSurfs: 0, buffs: 0, csgt: 0, revives: 0 };
+  /** Hệ số thời gian sau khi chơi tiếp (0,1 → 1) */
+  private resumeScale = 1;
   private readonly screens: Screens;
 
   // Đèn pha gắn theo xe
@@ -180,6 +187,19 @@ export class Game {
       e.preventDefault();
       this.triggerPhase3Tap();
       return;
+    }
+
+    if (!e.repeat && (e.code === 'Escape' || e.code === 'KeyP')) {
+      if (this.state.is('Playing')) {
+        e.preventDefault();
+        this.pauseGame();
+        return;
+      }
+      if (this.state.is('Paused') && !this.screens.modal.isOpen) {
+        e.preventDefault();
+        this.resumeGame();
+        return;
+      }
     }
 
     if (this.isDebug && !e.repeat) {
@@ -387,12 +407,25 @@ export class Game {
     this.hud = new Hud(this.container);
     this.reviveOffer = new ReviveOffer(this.container);
     this.cutscenes = new CutsceneSystem(this.container);
+    UiSound.click = () => {
+      this.audio.unlock();
+      this.audio.playUiClick();
+    };
+    UiSound.tick = () => this.audio.playTick();
+    UiSound.stamp = () => this.audio.playStamp();
+    UiSound.coin = () => this.audio.playMoney();
     this.screens = new Screens(this.container, {
-      onStartCasual: () => this.startRun('casual'),
-      onStartEndless: () => this.startRun('endless'),
+      onStart: (mode) => this.startRun(mode),
       onRetry: () => this.startRun(this.mode),
       onBackToMenu: () => this.showMenu(),
       onSettingsChanged: (settings) => this.applySettings(settings),
+      onPause: () => this.pauseGame(),
+      onResume: () => this.resumeGame(),
+      onQuitFromPause: () => {
+        this.screens.pause.close();
+        this.loop.resume();
+        this.showMenu();
+      },
     });
 
     if (this.isDebug) {
@@ -405,7 +438,10 @@ export class Game {
       this.events.on('player:crash', () => this.handleCrash()),
       this.events.on('score:nearMiss', () => this.score.addNearMiss()),
       this.events.on('score:dodgeProjectile', () => this.score.addDodgeProjectile()),
-      this.events.on('score:truckSurf', () => this.score.addTruckSurf()),
+      this.events.on('score:truckSurf', () => {
+        this.score.addTruckSurf();
+        this.runCounters.truckSurfs += 1;
+      }),
       this.events.on('money:collect', ({ amount, z }) => {
         this.score.addMoney(amount);
         this.audio.playMoney();
@@ -448,11 +484,48 @@ export class Game {
 
     window.addEventListener('resize', this.onResize);
     window.addEventListener('keydown', this.onGlobalKeyDown);
+    window.addEventListener('popstate', this.onPopState);
     this.renderer.domElement.addEventListener('pointerdown', this.onPhase3PointerDown);
     this.renderer.domElement.addEventListener('webglcontextlost', this.onContextLost);
     this.renderer.domElement.addEventListener('webglcontextrestored', this.onContextRestored);
     this.syncCameraAndHeadlight(this.player.renderX, this.player.renderY, this.player.renderZ);
   }
+
+  /** Tạm dừng giữa ván (nút ❚❚, Esc / P, nút Back điện thoại) */
+  private pauseGame(): void {
+    if (!this.state.is('Playing')) return;
+    this.state.transition('Paused');
+    this.phase.pauseClock();
+    this.input.setEnabled(false);
+    this.audio.pauseMusic();
+    this.audio.updateEngine(0, false, 0.016, false);
+    this.screens.pause.setButtonVisible(false);
+    this.screens.pause.open();
+  }
+
+  /** Chơi tiếp: thời gian chạy chậm 0,1 rồi tăng dần về 1 để kịp định thần */
+  private resumeGame(): void {
+    if (!this.state.is('Paused')) return;
+    this.screens.pause.close();
+    if (this.screens.modal.isOpen) this.screens.modal.close();
+    this.resumeScale = PAUSE.RESUME_FROM;
+    this.input.clearBuffer();
+    this.input.setEnabled(!(this.mode === 'casual' && this.phase.currentPhase === 3));
+    this.phase.resumeClock();
+    this.audio.resumeMusic();
+    this.state.transition('Playing');
+  }
+
+  private readonly onPopState = (): void => {
+    // Nút Back của điện thoại / trình duyệt khi đang chơi → tạm dừng thay vì thoát trang
+    if (this.state.is('Playing')) {
+      this.pauseGame();
+      history.pushState({ cd141: 'play' }, '');
+    } else if (this.state.is('Paused')) {
+      this.resumeGame();
+      history.pushState({ cd141: 'play' }, '');
+    }
+  };
 
   private applySettings(settings: Readonly<SaveSettings>): void {
     this.audio.setMuted(settings.muted);
@@ -533,6 +606,7 @@ export class Game {
 
   private startRun(mode: GameMode): void {
     this.audio.unlock();
+    if (history.state?.cd141 !== 'play') history.pushState({ cd141: 'play' }, '');
     this.mode = mode;
     this.screens.showTutorialIfNeeded(() => {
       this.resetWorldState(mode);
@@ -582,6 +656,8 @@ export class Game {
     this.camera.updateProjectionMatrix();
     this.blinkClock = 0;
     this.reviveUsed = false;
+    this.runCounters = { truckSurfs: 0, buffs: 0, csgt: 0, revives: 0 };
+    this.resumeScale = 1;
     this.reviveOffer.hide();
     this.sabotage.reset();
     this.hazards.clear();
@@ -687,6 +763,8 @@ export class Game {
   }
 
   private handleBuffCollect(type: BuffType): void {
+    this.runCounters.buffs += 1;
+    if (type === 'csgt') this.runCounters.csgt += 1;
     if (type === 'csgt') {
       this.audio.playBuffCsgt();
       this.projectiles.clearAll();
@@ -812,6 +890,7 @@ export class Game {
   /** Hồi sinh tại chỗ: dọn vật cản phía trước, bất tử ngắn, chạy tiếp */
   private revive(): void {
     this.reviveUsed = true;
+    this.runCounters.revives += 1;
     this.player.restoreVisual();
     this.thief.scripted = false;
     this.projectiles.clearAll();
@@ -831,17 +910,35 @@ export class Game {
 
   private finishRun(reason: 'win' | 'crash' | 'escape', phase3RemainingSec: number): void {
     const summary = this.score.finalizeRun(reason, phase3RemainingSec);
-    const newWallet = Storage.addWallet(summary.moneyEarned);
+    const walletBefore = Storage.getWallet();
+    const walletAfter = Storage.addWallet(summary.moneyEarned);
     const isNewRecord =
       this.mode === 'endless'
         ? Storage.submitEndlessDistance(summary.distance)
         : Storage.submitCasualScore(summary.finalScore);
+    // Điểm cao nhất mọi chế độ (cờ mode) cho bảng xếp hạng
+    Storage.submitOverall(summary.finalScore, this.mode);
+    MissionSystem.recordRun({
+      runs: 1,
+      distance: summary.distance,
+      money: summary.moneyEarned,
+      dodges: summary.dodgeCount,
+      truckSurfs: this.runCounters.truckSurfs,
+      buffs: this.runCounters.buffs,
+      csgt: this.runCounters.csgt,
+      wins: summary.won ? 1 : 0,
+      threeStars: summary.stars === 3 ? 1 : 0,
+      loop: this.mode === 'endless' ? this.phase.loop : 0,
+      revives: this.runCounters.revives,
+    });
 
     this.state.transition(reason === 'win' ? 'Win' : 'GameOver');
-    this.screens.showResult(summary, newWallet, {
+    this.screens.showResult(summary, {
       mode: this.mode,
       loopReached: this.phase.loop,
       isNewRecord,
+      walletBefore,
+      walletAfter,
     });
     this.updateDebugOverlay();
   }
@@ -867,6 +964,13 @@ export class Game {
   }
 
   private update(dt: number): void {
+    this.screens.pause.setButtonVisible(this.state.is('Playing'));
+    if (this.state.is('Paused')) return;
+    // Sau khi chơi tiếp: thời gian tăng dần từ 0,1 về 1
+    if (this.resumeScale < 1 && this.state.is('Playing')) {
+      this.resumeScale = Math.min(1, this.resumeScale + dt / PAUSE.RESUME_RAMP_SEC);
+      dt *= this.resumeScale * this.resumeScale * (3 - 2 * this.resumeScale) * 0.9 + 0.1;
+    }
     if (this.state.is('Cutscene')) {
       // Trong cutscene CSGT_INTRO, cho đường & 2 xe CSGT chạy nhẹ để thấy xe phóng lên hộ tống
       if (this.cutscenes.currentId === 'CSGT_INTRO') {
@@ -1143,6 +1247,7 @@ export class Game {
     this.loop.stop();
     window.removeEventListener('resize', this.onResize);
     window.removeEventListener('keydown', this.onGlobalKeyDown);
+    window.removeEventListener('popstate', this.onPopState);
     this.renderer.domElement.removeEventListener('pointerdown', this.onPhase3PointerDown);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.onContextLost);
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.onContextRestored);

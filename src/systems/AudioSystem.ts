@@ -510,6 +510,25 @@ export class AudioSystem {
     this.playTone(48, 'sine', 1.6, 0.35, 30);
   }
 
+  /** Âm thanh giao diện */
+  playUiClick(): void {
+    if (this.playFile('ui_click', 0.6)) return;
+    this.playTone(620, 'triangle', 0.06, 0.12, 880);
+  }
+
+  /** "Tích" nảy số ở màn kết quả */
+  playTick(): void {
+    if (this.playFile('tick', 0.4)) return;
+    this.playTone(1500 + Math.random() * 200, 'square', 0.025, 0.035, 1300);
+  }
+
+  /** Đóng dấu "cộp" */
+  playStamp(): void {
+    if (this.playFile('stamp')) return;
+    this.playTone(110, 'sine', 0.22, 0.4, 50);
+    this.playNoise(0.12, 0.3, 'lowpass', 1500, 300);
+  }
+
   playThrow(): void {
     if (this.playFile('throw')) return;
     // Vung tay (gió) + tiếng vật nặng bay vút
