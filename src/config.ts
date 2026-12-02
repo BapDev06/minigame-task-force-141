@@ -4,8 +4,8 @@
  */
 
 export const LOOP = {
-  /** Bước cập nhật vật lý/logic cố định: 60Hz */
-  FIXED_STEP: 1 / 60,
+  /** Bước cập nhật vật lý/logic cố định: 120Hz */
+  FIXED_STEP: 1 / 120,
   /** Giới hạn delta mỗi frame (giây) để tránh nhảy vị trí khi chuyển tab */
   MAX_FRAME_DELTA: 0.1,
   /** Số bước update tối đa trong 1 frame để tránh vòng xoáy lag */
@@ -783,7 +783,7 @@ export const DROP = {
   /** Không thả đồ chồng lên vật cản segment trong bán kính này (m) */
   CLEAR_RADIUS: 10,
   /** Thời gian cột điện đổ xuống (giây) */
-  POLE_FALL_SEC: 0.6,
+  POLE_FALL_SEC: 0.85,
   /** Dấu chấm than nháy ở chỗ sắp đổ trước khi vật xuất hiện (giây) */
   WARN_LEAD_SEC: 0.9,
 } as const;

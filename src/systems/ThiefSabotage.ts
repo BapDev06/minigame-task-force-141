@@ -62,7 +62,6 @@ export class ThiefSabotage {
       if (this.pending.delay > 0) return null;
       const ev = this.pending;
       this.pending = null;
-      segments.spawnDynamicObstacle(ev.type, ev.lanes, ev.z, true, ev.side);
       return { ...ev, phase: 'drop' };
     }
     if (!canAct) return null;
@@ -88,6 +87,8 @@ export class ThiefSabotage {
       hazard: avoid === 'jump' ? 'jump' : avoid === 'slide' ? 'duck' : 'lane',
     };
     this.pending = { ...ev, delay: DROP.WARN_LEAD_SEC };
+    // Công trình hiện ngay ở lề, chao đảo trong lúc cảnh báo rồi mới đổ xuống (thấy rõ quá trình đổ)
+    segments.spawnDynamicObstacle(ev.type, ev.lanes, ev.z, true, ev.side, DROP.WARN_LEAD_SEC);
     return ev;
   }
 

@@ -22,6 +22,7 @@ export interface ObstacleAnimRefs {
   wheels: THREE.Object3D[]; // bánh xe quay khi xe chạy (xe máy người dân)
   hazard: THREE.Mesh[]; // đèn khẩn cấp: chỉ bật khi xe đỗ
   characters: CharacterInstance[]; // nhân vật có hoạt ảnh (người đi bộ sang đường)
+  train: THREE.Object3D[]; // tàu metro chạy trên cầu vượt
 }
 
 const cache: {
@@ -292,7 +293,7 @@ function addShadow(g: THREE.Group, w: number, l: number): void {
 export function buildObstacleMesh(type: ObstacleType, laneSpan: number): { group: THREE.Group; anim: ObstacleAnimRefs } {
   const def = defOf(type);
   const g = new THREE.Group();
-  const anim: ObstacleAnimRefs = { sway: [], blink: [], wheels: [], hazard: [], characters: [] };
+  const anim: ObstacleAnimRefs = { sway: [], blink: [], wheels: [], hazard: [], characters: [], train: [] };
   const late: THREE.Object3D[] = [];
   const totalW = laneSpan > 1 ? (laneSpan - 1) * ROAD.LANE_WIDTH + def.width : def.width;
   const mainMat = new THREE.MeshLambertMaterial({ color: def.color });
@@ -1071,8 +1072,48 @@ function buildOverpassPillar(g: THREE.Group, w: number, h: number, anim: Obstacl
 }
 
 /** Mặt cầu vượt bắc ngang trên cao: dầm, lan can, đèn cầu, biển tên cầu */
+/** Tàu metro 3 toa (dài theo trục X) chạy trên cầu vượt cao */
+function buildMetroTrain(deckTopY: number): THREE.Group {
+  const t = new THREE.Group();
+  const body = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 });
+  const stripe = new THREE.MeshLambertMaterial({ color: 0x1d4ed8 });
+  const red = new THREE.MeshLambertMaterial({ color: 0xdc2626 });
+  const roof = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
+  const under = new THREE.MeshLambertMaterial({ color: 0x334155 });
+  const win = new THREE.MeshBasicMaterial({ color: 0xffe7a8, toneMapped: false });
+  const head = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+  const tail = new THREE.MeshBasicMaterial({ color: 0xff3b3b, toneMapped: false });
+  const CAR = 11.5;
+  const GAP = 0.6;
+  const H = 3.0;
+  const W = 2.7;
+  const y0 = deckTopY + 0.35;
+  for (let i = 0; i < 3; i++) {
+    const cx = (i - 1) * (CAR + GAP);
+    t.add(box(CAR, H, W, body, cx, y0 + H / 2, 0));
+    t.add(box(CAR, 0.5, W - 0.3, under, cx, y0 + 0.1, 0));
+    t.add(box(CAR - 0.6, 0.25, W - 0.5, roof, cx, y0 + H + 0.12, 0));
+    for (const s of [-1, 1]) {
+      // sọc xanh + sọc đỏ mảnh, dải cửa sổ sáng ấm
+      t.add(box(CAR - 0.2, 0.28, 0.04, stripe, cx, y0 + 0.75, s * (W / 2 + 0.01)));
+      t.add(box(CAR - 0.2, 0.08, 0.04, red, cx, y0 + 0.55, s * (W / 2 + 0.01)));
+      t.add(box(CAR - 1.2, 0.85, 0.04, win, cx, y0 + 1.9, s * (W / 2 + 0.02)));
+      for (const dx of [-CAR / 4, CAR / 4]) t.add(box(1.0, 2.2, 0.05, stripe, cx + dx, y0 + 1.4, s * (W / 2 + 0.03)));
+    }
+  }
+  // Đầu & đuôi tàu: kính lái + đèn
+  for (const s of [-1, 1]) {
+    const ex = s * (1.5 * CAR + GAP);
+    t.add(box(0.06, 1.0, W - 0.5, new THREE.MeshLambertMaterial({ color: 0x0f172a }), ex + s * 0.01, y0 + 2.0, 0));
+    for (const dz of [-0.85, 0.85]) t.add(box(0.06, 0.18, 0.35, s > 0 ? head : tail, ex + s * 0.02, y0 + 0.9, dz));
+  }
+  t.visible = false;
+  return t;
+}
+
 function buildOverpassDeck(g: THREE.Group, anim: ObstacleAnimRefs): void {
-  const span = ROAD.WIDTH + 30;
+  // Cầu cạn metro: kéo dài qua khoảng trống giữa 2 dãy nhà
+  const span = ROAD.WIDTH + 60;
   const y = OVERPASS.DECK_Y;
   const concrete = new THREE.MeshLambertMaterial({ color: 0xa3a8b4 });
   const dark = new THREE.MeshLambertMaterial({ color: 0x6b7280 });
@@ -1107,6 +1148,12 @@ function buildOverpassDeck(g: THREE.Group, anim: ObstacleAnimRefs): void {
   const signMesh = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.8), new THREE.MeshBasicMaterial({ map: sign, toneMapped: false }));
   signMesh.position.set(0, y + 0.45, 3.02);
   g.add(signMesh);
+  // Đường ray metro trên mặt cầu + tàu chạy ngang
+  const rail = new THREE.MeshLambertMaterial({ color: 0x475569 });
+  for (const dz of [-0.72, 0.72]) g.add(box(span, 0.12, 0.12, rail, 0, y + 0.96, dz));
+  const train = buildMetroTrain(y + 0.9);
+  g.add(train);
+  anim.train.push(train);
   // Đèn cầu dọc lan can
   for (let x = -span / 2 + 3; x < span / 2; x += 6) {
     const l = box(0.25, 0.12, 0.25, new THREE.MeshBasicMaterial({ color: 0xffe3a0, toneMapped: false }), x, y + 2.2, 2.9);

@@ -15,6 +15,8 @@ export interface ObstacleActivateOptions {
   traffic?: number;
   /** Phía gốc khi đổ: -1 = lề trái (mặc định), 1 = lề phải */
   fallSide?: -1 | 1;
+  /** Đứng rung lắc bao lâu (giây) trước khi bắt đầu đổ — khớp thời gian cảnh báo */
+  holdSec?: number;
 }
 
 /**
@@ -60,6 +62,10 @@ export class Obstacle {
   // Cột điện đổ
   private fallT = 1;
   private fallSide: -1 | 1 = -1;
+  /** Thời gian còn đứng rung lắc trước khi đổ */
+  private holdT = 0;
+  /** Chiều chạy của tàu metro trên cầu vượt */
+  private trainDir: -1 | 1 = 1;
   /** Vừa đổ chạm đất (để Game phát tia lửa + bụi) */
   fallJustLanded = false;
 
@@ -123,6 +129,8 @@ export class Obstacle {
     this.enter = opts.enter ?? null;
     this.fallT = opts.falling ? 0 : 1;
     this.fallSide = opts.fallSide ?? -1;
+    this.holdT = opts.falling ? (opts.holdSec ?? 0) : 0;
+    this.trainDir = Math.floor(Math.abs(worldZ)) % 2 === 0 ? 1 : -1;
     // Đổ từ lề phải: lật gương hình (gốc cột / khung biển nằm bên phải)
     this.body.scale.x = -this.fallSide;
     this.designZ = worldZ;
@@ -256,10 +264,21 @@ export class Obstacle {
       this.updateCross(dt, playerZ, speed);
     }
 
-    if (this.fallT < 1) {
+    if (this.holdT > 0) {
+      // Bị cướp tông: đứng chao đảo ở lề đường, càng lúc càng nghiêng
+      this.holdT = Math.max(0, this.holdT - dt);
+      this.applyFall(Math.sin(this.animTime * 26) * 0.05 + 0.12 * Math.min(1, this.animTime / 0.9));
+    } else if (this.fallT < 1) {
       this.fallT = Math.min(1, this.fallT + dt / DROP.POLE_FALL_SEC);
       this.applyFall();
       if (this.fallT >= 1) this.fallJustLanded = true;
+    }
+
+    // Tàu metro chạy ngang trên cầu vượt, qua đúng lúc người chơi chui dưới cầu
+    for (const t of this.anim.train) {
+      const d = playerZ - this.worldZ;
+      t.visible = Math.abs(d) < 110;
+      t.position.x = -this.trainDir * d * 0.9;
     }
 
     // Đèn nháy / vải phơi lắc / bánh xe
@@ -330,7 +349,7 @@ export class Obstacle {
   }
 
   /** Cột điện đổ: xoay quanh gốc cột ở lề trái, từ thẳng đứng đổ xuống nằm ngang */
-  private applyFall(): void {
+  private applyFall(tilt = 0): void {
     if (this.fallT >= 1) {
       this.body.rotation.z = 0;
       this.body.position.set(0, 0, 0);
@@ -338,7 +357,8 @@ export class Obstacle {
     }
     const e = this.fallT * this.fallT; // rơi nhanh dần như vật đổ thật
     // Bắt đầu dựng đứng (+90°, ngọn cột chĩa lên trời) rồi đổ xuống nằm ngang
-    const angle = -this.fallSide * (1 - e) * (Math.PI / 2);
+    // tilt: nghiêng thêm về phía lòng đường (lúc đang chao đảo)
+    const angle = -this.fallSide * ((1 - e) * (Math.PI / 2) - tilt);
     const pivot = new THREE.Vector3(this.fallSide * (this.spanWidth / 2 + 0.9), this.spec.yBottom + this.spec.height / 2, 0);
     this.body.rotation.z = angle;
     // Giữ gốc cột cố định: p = pivot - R·pivot

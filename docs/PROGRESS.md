@@ -335,3 +335,15 @@ Hai bên cùng làm Phase 7. Nền giữ bản của nhánh này (đã có đủ
 
 **Giả định**: segment mới sinh bằng script theo luật (đã qua cả 2 bộ kiểm tra); độ khó cảm nhận cần chỉnh tay sau khi chơi thử.
 **Cần test máy thật**: độ dày map ở Phase 2 / Endless tốc độ cao, bot Tự chơi, cảm giác CSCĐ lan sóng, chuyển nhạc khi có file thật.
+
+### Đợt 5: phản hồi chơi thử (2026-12-03)
+- Bỏ vòng xanh dưới chân (vòng hút Máy hút bụi). Cảnh mở đầu: nạn nhân đi sát mép vỉa hè, không đè ông chú điếu cày.
+- Chạm nhẹ góc cạnh lúc đổi làn (chồng ngang < 45% bề ngang xe) → bật về làn cũ, choáng 0,5s, tụt tốc rồi hồi (`COLLISION.GRAZE_*`), không thua.
+- Buff mới "Nhân đôi tiền" (15s, x2 tiền nhặt, cọc tiền trên đường tách đôi bật nảy; nâng cấp Endless; debug phím B).
+- Khiên CSCĐ làm lại: tấm polycarbonate cong, viền cao su + viền sáng, chữ CẢNH SÁT / CƠ ĐỘNG + huy hiệu, đọc xuôi từ máy quay.
+- Nút tạm dừng nằm ở ô đầu hàng trên HUD (không đè điểm). Camera ngã xe không lọt vào nhà; camera màn kết quả xa hơn.
+- Cột đổ / công trình do cướp phá: hiện ngay lúc cảnh báo, chao đảo rồi đổ trong 0,85s.
+- Cầu vượt thành cầu cạn metro: tàu 3 toa chạy ngang, qua đúng lúc người chơi chui dưới cầu.
+- Cảnh "cậu Vàng" dùng `public/models/mrgold.glb`; sửa hộp hướng dẫn biến mất ngay trên mobile.
+
+**Cần test máy thật**: cảm giác choáng khi cạ, khiên mới, tàu metro, bố cục nút tạm dừng trên các cỡ màn hình.
