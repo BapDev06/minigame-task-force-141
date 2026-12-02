@@ -242,15 +242,16 @@ export class Obstacle {
     }
   }
 
-  /** Cột điện đổ: xoay quanh gốc cột ở lề trái từ thẳng đứng xuống nằm ngang */
+  /** Cột điện đổ: xoay quanh gốc cột ở lề trái, từ thẳng đứng đổ xuống nằm ngang */
   private applyFall(): void {
     if (this.fallT >= 1) {
       this.body.rotation.z = 0;
       this.body.position.set(0, 0, 0);
       return;
     }
-    const e = this.fallT * this.fallT; // rơi nhanh dần
-    const angle = (1 - e) * (-Math.PI / 2);
+    const e = this.fallT * this.fallT; // rơi nhanh dần như vật đổ thật
+    // Bắt đầu dựng đứng (+90°, ngọn cột chĩa lên trời) rồi đổ xuống nằm ngang
+    const angle = (1 - e) * (Math.PI / 2);
     const pivot = new THREE.Vector3(-this.spanWidth / 2 - 0.9, this.spec.yBottom + this.spec.height / 2, 0);
     this.body.rotation.z = angle;
     // Giữ gốc cột cố định: p = pivot - R·pivot

@@ -36,8 +36,18 @@ interface Shot {
   toFov?: number;
   orbit?: { radius: number; height: number; a0: number; a1: number };
   ease?: Ease;
+  /** Slow-motion: tốc độ thời gian đầu → cuối shot (1 = bình thường) */
+  slowmo?: readonly [number, number];
   onEnter?: () => void;
   onUpdate?: (t: number, dt: number) => void;
+}
+
+/**
+ * Góc quay Y để nhân vật cáo (gốc nhìn về -Z) hướng mặt theo chiều di chuyển (dx, dz).
+ * Tránh lỗi NPC "đi lùi".
+ */
+function headingFor(dx: number, dz: number): number {
+  return Math.atan2(-dx, -dz);
 }
 
 const EASE: Record<Ease, (t: number) => number> = {
@@ -137,6 +147,14 @@ export class CutsceneSystem {
     return this.activeId;
   }
 
+  /** Hệ số thời gian hiện tại (slow-motion), Game nhân vào dt của thế giới trong cutscene */
+  get timeScale(): number {
+    const shot = this.shots[this.shotIndex];
+    if (!this.activeId || !shot?.slowmo) return 1;
+    const t = Math.min(1, this.shotTime / Math.max(0.01, shot.duration));
+    return THREE.MathUtils.lerp(shot.slowmo[0], shot.slowmo[1], t * t);
+  }
+
   /** Gọi sau khi AnimationLibrary tải xong model GLB */
   initProps(scene: THREE.Scene): void {
     if (this.propsInit) return;
@@ -225,6 +243,8 @@ export class CutsceneSystem {
   update(dt: number, camera: THREE.PerspectiveCamera): void {
     if (!this.activeId || !this.ctx || this.shots.length === 0) return;
 
+    // Slow-motion: thời gian của shot trôi chậm theo timeScale
+    dt *= this.timeScale;
     this.shotTime += dt;
     let shot = this.shots[this.shotIndex];
     while (shot && this.shotTime >= shot.duration) {
@@ -249,6 +269,8 @@ export class CutsceneSystem {
     if (this.backupPolice?.root.visible) this.backupPolice.controller?.update(dt, 0, 0);
     if (this.mpcBooth?.visible) this.mpcSeller?.controller?.update(dt, 0, 0);
     if (this.crashRider?.root.visible) this.crashRider.controller?.update(dt, 0, 0);
+    // Nhân vật chính & cướp vẫn cử động trong cutscene (không bị đứng hình ở tư thế cũ)
+    this.ctx.player.animateOnly(dt, 0);
 
     const base = this.getAnchor(shot.anchor, this.tmpA);
     const lookBase = this.getAnchor(shot.lookAnchor ?? shot.anchor, this.tmpB);
@@ -353,13 +375,13 @@ export class CutsceneSystem {
               if (ped) {
                 ped.root.visible = true;
                 ped.root.position.set(-2.9, 0, oz - 11.5);
-                ped.root.rotation.y = Math.PI * 0.45;
+                ped.root.rotation.y = headingFor(1, 0); // đi từ lề trái sang phải
                 ped.controller?.play('walk', { loop: true });
               }
               if (this.bystander) {
                 this.bystander.root.visible = true;
                 this.bystander.root.position.set(-3.8, 0.18, oz - 13.0);
-                this.bystander.root.rotation.y = Math.PI * 0.35;
+                this.bystander.root.rotation.y = headingFor(1, 0.3); // nhìn ra phía đường
                 this.bystander.controller?.play('call', { loop: true });
               }
               if (purse) {
@@ -437,7 +459,7 @@ export class CutsceneSystem {
               if (runner) {
                 runner.root.visible = true;
                 runner.root.position.set(3.4, 0, playerBikeZ + 0.6);
-                runner.root.rotation.y = -Math.PI / 2;
+                runner.root.rotation.y = headingFor(-1, -0.2); // chạy từ lề phải vào xe
                 runner.controller?.play('run', { loop: true });
               }
             },
@@ -641,6 +663,7 @@ export class CutsceneSystem {
         return [
           {
             duration: 1.2,
+            slowmo: [0.22, 1],
             title: 'NGÃ XE!',
             subtitle: 'Cú va chạm hất văng người khỏi xe giữa phố đêm!',
             anchor: 'player',

@@ -232,8 +232,9 @@ export class BuffSystem {
     return this._hasShield;
   }
 
+  /** Máy hút bụi hút tiền — tạm ngưng trong lúc CSGT Dọn đường (bất tử không kèm hút tiền) */
   get isVacuumActive(): boolean {
-    return this.vacuumRemaining > 0;
+    return this.vacuumRemaining > 0 && this.csgtRemaining <= 0;
   }
 
   get speedMultiplier(): number {
@@ -267,12 +268,14 @@ export class BuffSystem {
   pickBuffForSlot(slotEtaSec: number): BuffType | null {
     const candidates: Array<{ type: BuffType; overdue: number }> = [];
     const csgtCap = this.mode === 'endless' ? Infinity : BUFF.CSGT_MAX_PER_PHASE;
-    if (this.csgtScheduledCount < csgtCap) {
+    // Không xếp CSGT (bất tử) sát ngay sau Máy hút bụi và ngược lại, để 2 buff không chồng nhau
+    const vacuumBusyUntil = this.lastVacuumSlotSec + BUFF.VACUUM_BASE_DURATION;
+    if (this.csgtScheduledCount < csgtCap && slotEtaSec > vacuumBusyUntil) {
       const dueAt = this.csgtScheduledCount === 0 ? BUFF.PITY.CSGT_FIRST_SEC : this.lastCsgtSlotSec + BUFF.PITY.CSGT_INTERVAL_SEC;
       if (slotEtaSec >= dueAt) candidates.push({ type: 'csgt', overdue: slotEtaSec - dueAt + 6 });
     }
     const vacuumDueAt = this.vacuumScheduledCount === 0 ? BUFF.PITY.VACUUM_FIRST_SEC : this.lastVacuumSlotSec + BUFF.PITY.VACUUM_INTERVAL_SEC;
-    if (slotEtaSec >= vacuumDueAt) candidates.push({ type: 'vacuum', overdue: slotEtaSec - vacuumDueAt + 3 });
+    if (slotEtaSec >= vacuumDueAt && slotEtaSec > this.lastCsgtSlotSec + 12) candidates.push({ type: 'vacuum', overdue: slotEtaSec - vacuumDueAt + 3 });
     const cscdDueAt = this.cscdScheduledCount === 0 ? BUFF.PITY.CSCD_FIRST_SEC : this.lastCscdSlotSec + BUFF.PITY.CSCD_INTERVAL_SEC;
     if (slotEtaSec >= cscdDueAt) candidates.push({ type: 'cscd', overdue: slotEtaSec - cscdDueAt });
     if (candidates.length === 0) return null;
@@ -389,9 +392,11 @@ export class BuffSystem {
       }
     }
 
+    // Máy hút bụi: tạm dừng đếm & ẩn trong lúc CSGT Dọn đường, hết CSGT thì chạy tiếp
     if (this.vacuumRemaining > 0) {
-      this.vacuumRemaining = Math.max(0, this.vacuumRemaining - dt);
-      if (this.vacuumRemaining === 0) this.vacuumRig.visible = false;
+      const paused = this.csgtRemaining > 0;
+      if (!paused) this.vacuumRemaining = Math.max(0, this.vacuumRemaining - dt);
+      this.vacuumRig.visible = this.vacuumRemaining > 0 && !paused;
     }
 
     // Xe CSGT 2 bên

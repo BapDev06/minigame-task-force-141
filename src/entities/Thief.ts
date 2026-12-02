@@ -251,7 +251,7 @@ export class Thief {
       ch.foxGroup.position.set(0, 0.27, 0.1);
       ch.foxGroup.rotation.set(0, Math.PI, 0);
       ch.foxGroup.scale.setScalar(1);
-      ch.controller?.play('ride_idle');
+      ch.controller?.hardReset('ride_idle');
     }
     this.group.position.set(this.x, 0, this.z);
   }

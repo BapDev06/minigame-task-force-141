@@ -412,8 +412,15 @@ export class Player {
       ch.foxGroup.position.set(0, 0.27, 0.1);
       ch.foxGroup.rotation.set(0, Math.PI, 0);
       ch.foxGroup.scale.setScalar(1);
-      ch.controller?.play('ride_idle');
+      ch.controller?.hardReset('ride_idle');
     }
+  }
+
+  /** Cập nhật hoạt ảnh khi đang chiếu cutscene (không đổi vị trí logic) */
+  animateOnly(dt: number, speed: number): void {
+    if (!this.character) return;
+    this.character.controller?.update(dt, speed, 0);
+    CharacterFactory.spinWheels(this.character, speed, dt);
   }
 
   get speed(): number {
