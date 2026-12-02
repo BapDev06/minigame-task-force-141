@@ -432,7 +432,8 @@ export class CutsceneSystem {
               if (this.bystander) this.bystander.root.visible = false;
               if (purse) purse.visible = false;
               c.sfx?.('siren');
-              // Cho chiến sĩ chạy từ lề phải ra xe máy (nửa đầu shot), nửa sau ngồi trên xe sẵn sàng phóng
+              // Ẩn cáo trên xe trong lúc chiến sĩ chạy từ lề phải ra leo lên xe (tránh nhân bản 2 người)
+              if (player.character) player.character.foxGroup.visible = false;
               if (runner) {
                 runner.root.visible = true;
                 runner.root.position.set(3.4, 0, playerBikeZ + 0.6);
@@ -451,6 +452,7 @@ export class CutsceneSystem {
                   );
                 } else {
                   runner.root.visible = false;
+                  if (player.character) player.character.foxGroup.visible = true;
                 }
               }
               if (t > 0.58 && t < 0.62) {
@@ -652,6 +654,8 @@ export class CutsceneSystem {
             onEnter: () => {
               c.sfx?.('crash');
               c.shake?.(0.45);
+              // Ẩn cáo ngồi trên xe để chỉ thấy đúng 1 chiến sĩ văng khỏi xe
+              if (player.character) player.character.foxGroup.visible = false;
               if (rider) {
                 rider.root.visible = true;
                 rider.root.position.set(startX, 0.9, startZ);
@@ -660,7 +664,7 @@ export class CutsceneSystem {
               }
             },
             onUpdate: (t) => {
-              // Xe máy nghiêng ngã sang một bên
+              // Xe máy nghiêng ngã sang một bên (restoreVisual đặt lại group.rotation = 0 sau cutscene)
               player.group.rotation.z = THREE.MathUtils.lerp(0, 1.35, t);
               player.group.rotation.y = THREE.MathUtils.lerp(0, 0.45, t);
               // Chiến sĩ văng parabol về phía trước rồi trượt đất

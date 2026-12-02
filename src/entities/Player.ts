@@ -396,6 +396,7 @@ export class Player {
 
   /** Đặt lại tư thế hình ảnh sau cutscene (ngã xe / xuống xe) */
   restoreVisual(): void {
+    this.group.rotation.set(0, 0, 0);
     this.visualRoot.rotation.set(0, 0, 0);
     this.visualRoot.position.set(0, 0, 0);
     this.visualRoot.scale.set(1, 1, 1);
@@ -407,6 +408,7 @@ export class Player {
       ch.bikeGroup.position.set(0, 0, 0);
       ch.bikeGroup.rotation.set(0, 0, 0);
       if (ch.foxGroup.parent !== ch.bikeGroup) ch.bikeGroup.add(ch.foxGroup);
+      ch.foxGroup.visible = true;
       ch.foxGroup.position.set(0, 0.27, 0.1);
       ch.foxGroup.rotation.set(0, Math.PI, 0);
       ch.foxGroup.scale.setScalar(1);
