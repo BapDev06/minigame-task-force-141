@@ -289,3 +289,36 @@ Hai bên cùng làm Phase 7. Nền giữ bản của nhánh này (đã có đủ
 - Biển cảnh báo nháy 3 lần: ngoài lúc cướp ném / phá công trình / xe ngã tư lao ra, giờ hiện thêm khi tới gần thùng phuy (vật viền đỏ trong segment) ~1,7s trước.
 - Phóng lợn lao nhanh (tương đối 34 m/s, trước là 10 m/s); bù lại cướp ngắm 0,9s, có biển cảnh báo nháy trên làn bị nhắm trước khi phóng.
 
+### Đợt 3: UI mới, cinematic, thời tiết, nhiệm vụ, xếp hạng + feedback tester (2026-12-03)
+
+**Sửa theo feedback**
+- Cutscene không còn bị bỏ qua khi đang vuốt / bấm húc lúc chuyển phase: chỉ bỏ qua bằng nút "Bỏ qua ›" riêng (khoá 1,2s đầu) hoặc Esc / Enter (không dùng Space).
+- Phụ đề cutscene gọn kiểu điện ảnh (letterbox mỏng, thẻ tiêu đề giữa màn, chữ gõ dần), mỗi shot tự kéo dài cho đủ thời gian đọc (`CUTSCENE`).
+- Bom rơi lên nóc xe tải thì nổ trên nóc; đang chạy trên nóc thì bom dưới đường không trúng. Đang lướt nóc / điểm rơi khuất sau thùng xe → cướp chỉ phóng lợn.
+- Vật cản do cướp phá: dấu chấm than nháy 3 lần đúng chỗ ~0,9s trước khi vật đổ.
+- Phóng lợn tương đối 42 m/s (ngắm 0,9s có biển cảnh báo). Âm thanh quăng đồ rõ hơn, còi hụ CSGT lặp trong lúc Dọn đường, rồ ga + còi phanh khi 2 xe CSGT phóng tới, còi phanh ngã tư to hơn.
+- Phase 1 rút còn 90s (nghỉ mệt giây 35 & 70, đổi khu vực giây 45).
+- Đồ họa Thấp nhẹ hơn: tắt đèn đỏ động đuôi xe cướp, bớt người vỉa hè (4), bớt hạt.
+
+**Cảnh & đồ họa**
+- Cảnh tối hơn (exposure 1,0, ánh sáng nền giảm, nhà bớt tự phát sáng); đèn xe / đèn rào có quầng sáng nhẹ (`GlowSprite`). Cây có tán nhiều chùm + cành.
+- Thời tiết ngẫu nhiên mỗi ván (`WeatherSystem`): quang đãng / mưa (đường ướt bóng loáng) / giông có sét / sương mù; tiếng mưa & sấm (thay được bằng `sfx/rain`, `sfx/thunder`).
+
+**UI mới** (`src/ui/`)
+- Menu gọn: thanh trên (tên cán bộ, ví, cài đặt), logo, nút CHƠI to + hàng nút tròn (Xếp hạng, Nhiệm vụ có chấm đỏ, Nâng cấp, Credit). CHƠI → hộp chọn THƯỜNG / ENDLESS.
+- Hộp thoại dùng chung bật nảy (`Modal`), âm thanh UI (pop, tích nảy số, đóng dấu — thay được bằng `sfx/ui_click`, `tick`, `stamp`).
+- Màn kết quả: tiêu đề + sao, ĐIỂM số to chạy dần kèm tiếng nảy số, 3 ô thống kê, hoạt cảnh "KHO BẠC NHÀ NƯỚC — ĐÃ NỘP" (đóng dấu rồi ví chạy số), hạng toàn quốc, nút Chơi lại / Menu / Xếp hạng / Chia sẻ. Phía trên là cảnh 3D: bắt được thì CSHS vui mừng cạnh tên cướp nằm gục, không thì CSHS đứng thở dài.
+- Tạm dừng: nút ❚❚, Esc / P, nút Back điện thoại (history). Chơi tiếp thì thời gian tăng dần 0,1 → 1 (`PAUSE`).
+- Nhiệm vụ hằng ngày (3 nhiệm vụ / ngày, đổi lúc 0h) + 11 thành tựu, bấm Nhận để cộng tiền (`src/data/missions.ts`).
+- Bảng xếp hạng mockapi (`LEADERBOARD` trong config): đặt tên cán bộ (được trùng, id sinh theo timestamp), mỗi cán bộ 1 bản ghi điểm cao nhất trộn Thường + Endless kèm cờ chế độ.
+- Credit chỉnh trong `src/data/credits.ts`. README âm thanh tự sinh trong `src/assets/audio/**` (`npm run audio:manifest`, tự chạy trước `dev` / `build`).
+
+**Cinematic**
+- Menu: phố xuất phát có đồn công an phường (cờ đỏ sao vàng), ông chú hút điếu cày vàng bên bàn trà đá, hội uống trà đá, sinh viên giải code ở gian MPC; máy quay luân phiên các góc (luôn thấy con đường).
+- Cảnh mở đầu nối tiếp đúng góc máy menu: giữ góc, 1 xe máy vụt ngang → 1 trong 5 tình huống bị cướp ngẫu nhiên (ví, balo sinh viên, điếu cày vàng, "cậu Vàng" — chó Shiba, điện thoại) có slow-motion lúc giật → cướp cười bỏ chạy → CSHS từ đồn chạy ra leo lên xe → lấy đà rẽ chữ S ra đường chính.
+- Cảnh kết (Thường, bắt được): húc hông → 2 xe drift tóe lửa (slow-mo) → lao vào, chớp trắng → cướp nằm gục, chi viện ập tới → voucher MPC rơi lả tả (cận cảnh) → CSHS tới gian MPC mua bánh tráng → "NHIỆM VỤ HOÀN THÀNH".
+
+**Giả định / cần làm thêm**
+- Bảng xếp hạng cần tạo resource `leaderboard` trên mockapi (trường: playerId, name, score, mode, updatedAt). Chưa có resource thì bảng hiện trống, gửi điểm báo "chưa sẵn sàng" — game vẫn chạy.
+- Model chó, balo, điếu cày, đồn công an, voucher dựng bằng code (chưa có GLB).
+- Cần test máy thật: FPS khi mưa + bóng đổ, cảm giác tạm dừng / chơi tiếp, bố cục menu & màn kết quả trên các cỡ màn hình.

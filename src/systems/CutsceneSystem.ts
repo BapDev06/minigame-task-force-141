@@ -178,7 +178,11 @@ export class CutsceneSystem {
 
   private readonly onSkipKey = (e: KeyboardEvent): void => {
     if (e.repeat || (e.code !== 'Escape' && e.code !== 'Enter')) return;
-    if (this.trySkip()) e.preventDefault();
+    if (this.trySkip()) {
+      // Phím đã dùng để bỏ qua → không cho lan sang Game (tránh vừa bỏ qua vừa tạm dừng)
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
   };
 
   private trySkip(): boolean {
@@ -674,7 +678,7 @@ export class CutsceneSystem {
                 rider.root.visible = true;
                 rider.root.position.set(startX, 0.9, startZ);
                 rider.root.rotation.set(0, 0, 0);
-                rider.controller?.play('fall', { loop: false });
+                rider.controller?.play('FacePlant', { loop: false });
               }
             },
             onUpdate: (t) => {
