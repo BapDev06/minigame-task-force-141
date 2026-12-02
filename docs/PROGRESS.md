@@ -322,3 +322,16 @@ Hai bên cùng làm Phase 7. Nền giữ bản của nhánh này (đã có đủ
 - Bảng xếp hạng cần tạo resource `leaderboard` trên mockapi (trường: playerId, name, score, mode, updatedAt). Chưa có resource thì bảng hiện trống, gửi điểm báo "chưa sẵn sàng" — game vẫn chạy.
 - Model chó, balo, điếu cày, đồn công an, voucher dựng bằng code (chưa có GLB).
 - Cần test máy thật: FPS khi mưa + bóng đổ, cảm giác tạm dừng / chơi tiếp, bố cục menu & màn kết quả trên các cỡ màn hình.
+
+### Đợt 4: camera, CSCĐ lan sóng, cướp biết né, tự chơi, nhạc theo ngữ cảnh, map dày hơn (2026-12-03)
+- Camera ngẩng lên 3° (`CAMERA.PITCH_UP_DEG`).
+- CSCĐ hộ tống chạy ở vị trí đầu, xe mình lùi sau (`BUFF.CSCD_PLAYER_BACK_Z`) và lặp lại động tác trễ `BUFF.CSCD_FOLLOW_LAG` giây (nhảy / chui / đổi làn kiểu lan sóng).
+- Xe cướp lái như người thật: nhìn trước chọn làn thoáng, nhảy vật thấp, cúi vật treo, leo dốc & chạy trên nóc xe tải.
+- Cài đặt → mẹo "Tự chơi" (`AutoPilot`): bot tự lái, ván không tính điểm, tiền, nhiệm vụ, xếp hạng (màn kết quả ghi "TỰ CHƠI — KHÔNG TÍNH ĐIỂM").
+- Nhạc theo ngữ cảnh, chuyển bài có fade: `menu`, `intro` (cảnh mở đầu), `phase1` / `phase2` / `phase3` (thiếu file thì dùng `bg`), `crash_slowmo` (té xe), `win`, `lose`. Chỉ cần thả file vào `src/assets/audio/music/` đúng tên khoá. Thiếu win/lose thì dùng tiếng tổng hợp; thiếu menu/intro thì im lặng.
+- Map dày hơn: 64 segment (thêm 33). Các đoạn băng thùng xe có 2 làn xe tải song song so le (không còn chỉ 1 hàng), làn còn lại rải vật nhảy/chui; khoảng cách hàng 17–25 m tuỳ độ khó.
+- Segment giãn theo tốc độ (`SEGMENT.STRETCH_*`): trên 24 m/s khoảng trống giữa các hàng nhân theo tốc độ / 24 (tối đa x1,6), bố cục trong mỗi hàng (kể cả chuỗi xe tải) giữ nguyên → thời gian phản xạ không đổi khi chạy nhanh.
+- Sửa 4 segment cũ vi phạm luật (chặn kín 3 làn / 2 hàng quá sát), trước đó game sẽ báo lỗi khi nạp.
+
+**Giả định**: segment mới sinh bằng script theo luật (đã qua cả 2 bộ kiểm tra); độ khó cảm nhận cần chỉnh tay sau khi chơi thử.
+**Cần test máy thật**: độ dày map ở Phase 2 / Endless tốc độ cao, bot Tự chơi, cảm giác CSCĐ lan sóng, chuyển nhạc khi có file thật.

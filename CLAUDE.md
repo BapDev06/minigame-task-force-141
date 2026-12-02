@@ -12,9 +12,9 @@ Bạn là senior game developer, chuyên web game với Vite + TypeScript + Thre
   - **Endless**: vòng lặp Truy đuổi 60s + Áp sát 30s, tốc độ 18 m/s +2 mỗi vòng, trần 44 m/s; nhịp ném gốc 2,8s nhanh hơn 10%/vòng, tối thiểu 1,2s; chạy đến khi vấp.
 - Buff: CSGT "Dọn đường" (5s, tốc x1,5, bất tử, đẩy mọi vật cản và đồ ném sang lề, +1s bất tử chuyển tiếp); CSCĐ "Hộ tống" (xe CSCĐ chạy đúng vị trí xe chính cầm khiên chắn, xe chính lùi ra sau, đỡ 1 lần, sau khi vỡ bất tử 1,5s; khiên có hạn 20s ở cả 2 chế độ, Endless +1s/cấp); Máy hút bụi (30s, hút tiền 3 làn bán kính 15 m; tạm dừng khi đang CSGT). HUD buff là icon SVG + viền tròn thu dần.
 - Lần đầu tiên nhặt CSGT trên máy: cutscene camera ngắn (2 CSGT phóng lên hộ tống; đồng hồ dừng, ngừng sinh vật cản, không hiện đếm giờ), lưu cờ localStorage, chỉ hiện 1 lần. Nhặt buff không hiện toast giữa màn hình (chỉ thẻ buff ở góc HUD).
-- Nhạc nền chỉ bắt đầu khi vào chơi (sau cảnh mở đầu).
+- Nhạc theo ngữ cảnh (`src/assets/audio/music/<khoá>`): menu, intro (cảnh mở đầu), phase1/phase2/phase3 (thiếu thì dùng bg), crash_slowmo, win, lose; chuyển bài có fade. Nhạc chơi chỉ bắt đầu sau cảnh mở đầu.
 - Tiền: 10.000đ (vệt thường), 100.000đ (cụm), 500.000đ (hiếm). Ví chung lưu localStorage. Nâng cấp mỗi buff 10 cấp, +1s/cấp, giá = 500000 × 1.5^(cấp−1). Nâng cấp CHỈ áp dụng trong Endless.
-- Map ghép từ segment JSON thiết kế sẵn: dài 120 m, 10 m đầu/cuối trống cả 3 làn, nhãn biome (city | residential) và độ khó 1–3. 16 segment (MVP) → 32. Dây phơi đồ chỉ có ở residential. Casual P1: 0–45s city, 45–90s residential; P2 xen kẽ mỗi 2 segment, giảm 50% xe cộ; P3 là đoạn đường đê riêng. Endless đổi biome mỗi 4 segment, không lặp segment trong 3 lần gần nhất.
+- Map ghép từ segment JSON thiết kế sẵn: dài 120 m, 10 m đầu/cuối trống cả 3 làn, nhãn biome (city | residential) và độ khó 1–3. 16 segment (MVP) → 64 (dài 120/240 m, nhiều đoạn băng thùng xe 2 làn song song); khi chạy trên 24 m/s segment giãn theo tốc độ (tối đa x1,6, giữ bố cục từng hàng). Dây phơi đồ chỉ có ở residential. Casual P1: 0–45s city, 45–90s residential; P2 xen kẽ mỗi 2 segment, giảm 50% xe cộ; P3 là đoạn đường đê riêng. Endless đổi biome mỗi 4 segment, không lặp segment trong 3 lần gần nhất.
 - Vật cản: xe máy, taxi, xe buýt (dài), xe ba gác (đổi làn); ổ gà, rào thấp, gánh hàng rong, thùng phuy đổ (nhảy); biển quảng cáo treo thấp, barie, dây phơi đồ (chui); xe tải có dốc / chuỗi xe tải (chạy lên dốc rồi lướt trên nóc thùng, tông hông là thua); ngã tư (xe từ đường ngang lao ra chặn 1–2 làn). Cướp thả đồ khi truy đuổi: cột điện đổ (nằm đất = nhảy, gác ngang = chui).
 - Bối cảnh: nhà phố có graffiti chữ ngẫu nhiên, cột đèn đường, ngã tư; cảnh đêm nhưng sáng rõ (ưu tiên nhìn rõ vật cản).
 - Nhân vật: MỌI vai (CSHS, cướp, CSGT, CSCĐ, dân, chủ tiệm) là model cáo GLB đã rig trong `public/models/` (cấu hình `src/data/roles.json`), xe máy GLB riêng từng vai.
@@ -37,6 +37,7 @@ Bạn là senior game developer, chuyên web game với Vite + TypeScript + Thre
   - `src/data/segments/*.json`, `src/assets/`
 - Mỗi file một trách nhiệm, dễ đọc cho người mới; comment ngắn bằng tiếng Việt ở chỗ khó.
 - Thế giới đứng yên, người chơi chạy theo trục -Z; object pooling cho vật cản/tiền; dọn object đã qua camera; dispose geometry/material khi bỏ.
+- Camera ngẩng 3°. CSCĐ hộ tống chạy trước, xe mình theo sau làm động tác trễ 1 nhịp (kiểu lan sóng). Xe cướp tự né (đổi làn, nhảy, cúi, leo xe tải). Cài đặt có mẹo "Tự chơi" (bot lái, không tính điểm/tiền/nhiệm vụ/xếp hạng).
 - Debug khi URL có `?debug=1`: hiện hitbox, FPS, phase; phím 1/2/3 nhảy phase, G bật/tắt bất tử.
 - Mobile first: màn dọc, devicePixelRatio tối đa 2, mục tiêu 60fps trên điện thoại tầm trung.
 - Key localStorage có tiền tố `cd141.`.
