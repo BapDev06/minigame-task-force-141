@@ -29,10 +29,41 @@ export function getBuffDuration(buff: BuffType, mode: GameMode, upgradeLevel = 0
   return baseBuffDuration(buff) + level;
 }
 
+/** Dữ liệu 1 thẻ nâng cấp cho UI (không chứa chữ hiển thị) */
+export interface UpgradeCardInfo {
+  buff: BuffType;
+  level: number;
+  maxLevel: number;
+  currentDurationSec: number;
+  /** null khi đã tối đa */
+  nextDurationSec: number | null;
+  nextCost: number | null;
+  canAfford: boolean;
+}
+
+const BUFF_ORDER: readonly BuffType[] = ['csgt', 'cscd', 'vacuum'];
+
 /**
  * Cửa hàng nâng cấp 3 buff (0–10 cấp), trừ tiền ví và lưu cấp vào save.
  */
 export const UpgradeSystem = {
+  /** Trạng thái 3 thẻ nâng cấp (thời lượng tính theo Endless, nơi nâng cấp có hiệu lực) */
+  getCards(): UpgradeCardInfo[] {
+    return BUFF_ORDER.map((buff) => {
+      const level = this.level(buff);
+      const maxed = level >= UPGRADE.MAX_LEVEL;
+      return {
+        buff,
+        level,
+        maxLevel: UPGRADE.MAX_LEVEL,
+        currentDurationSec: getBuffDuration(buff, 'endless', level),
+        nextDurationSec: maxed ? null : getBuffDuration(buff, 'endless', level + 1),
+        nextCost: this.nextCost(buff),
+        canAfford: this.canAfford(buff),
+      };
+    });
+  },
+
   level(buff: BuffType): number {
     return Storage.getUpgradeLevel(buff);
   },

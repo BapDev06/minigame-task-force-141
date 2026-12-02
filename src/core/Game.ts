@@ -23,6 +23,9 @@ import { AudioSystem } from '../systems/AudioSystem';
 import { BuffSystem } from '../systems/BuffSystem';
 import { CollisionSystem } from '../systems/CollisionSystem';
 import { CutsceneSystem, type CutsceneContext } from '../systems/CutsceneSystem';
+import { CasualMode } from '../modes/CasualMode';
+import { EndlessMode } from '../modes/EndlessMode';
+import type { ModeStrategy } from '../modes/ModeStrategy';
 import { PhaseSystem, type CasualPhase } from '../systems/PhaseSystem';
 import { ScoreSystem } from '../systems/ScoreSystem';
 import type { GameMode } from '../systems/UpgradeSystem';
@@ -54,6 +57,10 @@ export class Game {
   private readonly thief: Thief;
   private readonly input: InputManager;
   private readonly phase: PhaseSystem;
+  // Chế độ chơi dạng strategy: tự chọn segment & cấp nâng cấp
+  private readonly casualMode: CasualMode;
+  private readonly endlessMode: EndlessMode;
+  private modeStrategy: ModeStrategy;
   private readonly score: ScoreSystem;
   private readonly buffs: BuffSystem;
   private readonly projectiles: ProjectileManager;
@@ -173,6 +180,18 @@ export class Game {
         this.debugJumpToPhase(3);
         return;
       }
+      if (e.code === 'KeyM') {
+        // +5.000.000đ vào ví để test cửa hàng nâng cấp
+        Storage.addWallet(5_000_000);
+        this.updateDebugOverlay();
+        return;
+      }
+      if (e.code === 'KeyN' && this.state.is('Playing') && this.mode === 'endless') {
+        // Nhảy thẳng lên vòng 13 (40 m/s) để kiểm tra trần tốc độ
+        this.phase.debugSetLoop(13);
+        this.updateDebugOverlay();
+        return;
+      }
       if (this.state.is('Playing')) {
         if (e.code === 'KeyT') {
           this.phase.debugSkipTime(15);
@@ -284,6 +303,9 @@ export class Game {
 
     // 7. Các hệ thống gameplay
     this.phase = new PhaseSystem(this.events);
+    this.casualMode = new CasualMode(this.phase, () => this.player.z);
+    this.endlessMode = new EndlessMode(this.phase);
+    this.modeStrategy = this.casualMode;
     this.score = new ScoreSystem();
     this.buffs = new BuffSystem(this.scene, this.events);
     this.projectiles = new ProjectileManager(this.scene, this.events);
@@ -291,7 +313,7 @@ export class Game {
       this.scene,
       this.rng,
       this.isDebug,
-      this.phase.createSegmentPicker(() => this.player.z),
+      (ctx) => this.modeStrategy.segmentPicker(ctx),
       {
         pickBuffForSlot: (slotEtaSec) => {
           if (this.mode === 'casual' && this.phase.currentPhase === 3) return null;
@@ -490,7 +512,8 @@ export class Game {
     this.blinkClock = 0;
     this.dropTimer = DROP.START_SEC;
 
-    this.phase.reset(mode);
+    this.modeStrategy = mode === 'casual' ? this.casualMode : this.endlessMode;
+    this.modeStrategy.reset();
     this.score.reset();
     this.buffs.setMode(mode);
     this.buffs.reset();
@@ -513,6 +536,7 @@ export class Game {
     this.projectiles.reset();
     this.buffs.reset();
     this.mode = 'casual';
+    this.modeStrategy = this.casualMode;
     this.phase.setMode('casual');
     this.phase.startPhase(targetPhase);
     this.phase.resumeClock();
@@ -957,7 +981,7 @@ export class Game {
       `FPS: ${this.loop.fps} | Calls: ${calls} | Tris: ${triangles} | ${this.mode.toUpperCase()} L${this.phase.loop} P${this.phase.currentPhase}${this.godMode ? ' [GOD]' : ''}\n` +
       `PhaseTime: ${this.phase.elapsed.toFixed(1)}/${this.phase.duration}s | Speed: ${this.speed.toFixed(1)} m/s | Gap: ${this.phase.gap.toFixed(1)}m\n` +
       `Y: ${this.player.y.toFixed(2)}m | Proj: ${this.projectiles.activeCount} | Mem: ${geometries}g/${textures}t\n` +
-      `[1/2/3]Phase [G]God [T]+15s [C/X/V]Buff`;
+      `[1/2/3]Phase [G]God [T]+15s [C/X/V]Buff [M]+5tr [N]Vòng13`;
   }
 
   dispose(): void {

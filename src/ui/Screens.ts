@@ -1,4 +1,4 @@
-import { UPGRADE, type BuffType } from '../config';
+import type { BuffType } from '../config';
 import { Storage, type SaveSettings } from '../save/Storage';
 import { formatVnd, type RunSummary } from '../systems/ScoreSystem';
 import { UpgradeSystem, type GameMode } from '../systems/UpgradeSystem';
@@ -40,7 +40,7 @@ const BUFF_META: readonly BuffMeta[] = [
   {
     id: 'vacuum',
     name: 'Máy Hút Bụi',
-    desc: 'Hút toàn bộ tiền trong bán kính 15m (+2s/cấp trong Endless)',
+    desc: 'Hút toàn bộ tiền trong bán kính 15m (+1s/cấp trong Endless)',
     color: '#29e3f0',
   },
 ];
@@ -197,13 +197,17 @@ export class Screens {
     this.upgradeListEl = document.createElement('div');
     this.upgradeListEl.className = 'upgrade-list';
 
+    const upgradeNote = document.createElement('p');
+    upgradeNote.className = 'upgrade-note';
+    upgradeNote.textContent = 'Chỉ áp dụng trong Endless — Casual luôn dùng mức gốc.';
+
     const upgBackBtn = document.createElement('button');
     upgBackBtn.type = 'button';
     upgBackBtn.className = 'gameover-btn secondary-btn';
     upgBackBtn.textContent = 'Quay lại Menu';
     upgBackBtn.addEventListener('click', () => this.showMenu());
 
-    upgCard.append(upgTitle, this.upgradeWalletEl, this.upgradeListEl, upgBackBtn);
+    upgCard.append(upgTitle, this.upgradeWalletEl, upgradeNote, this.upgradeListEl, upgBackBtn);
     this.upgradeOverlay.appendChild(upgCard);
 
     // 4. Màn hình Cài đặt
@@ -397,11 +401,9 @@ export class Screens {
     this.upgradeWalletEl.textContent = `Ví hiện có: ${formatVnd(Storage.getWallet())}`;
     this.upgradeListEl.innerHTML = '';
 
-    for (const meta of BUFF_META) {
-      const level = UpgradeSystem.level(meta.id);
-      const dur = UpgradeSystem.durationFor(meta.id, 'endless');
-      const cost = UpgradeSystem.nextCost(meta.id);
-      const canBuy = UpgradeSystem.canAfford(meta.id);
+    for (const card of UpgradeSystem.getCards()) {
+      const meta = BUFF_META.find((m) => m.id === card.buff);
+      if (!meta) continue;
 
       const item = document.createElement('div');
       item.className = 'upgrade-item';
@@ -411,25 +413,38 @@ export class Screens {
       info.className = 'upgrade-info';
       const head = document.createElement('div');
       head.className = 'upgrade-name';
-      head.textContent = `${meta.name} · Cấp ${level}/${UPGRADE.MAX_LEVEL}`;
+      head.textContent = `${meta.name} · Cấp ${card.level}/${card.maxLevel}`;
+
+      // 10 vạch cấp
+      const pips = document.createElement('div');
+      pips.className = 'upgrade-pips';
+      for (let i = 0; i < card.maxLevel; i++) {
+        const pip = document.createElement('span');
+        pip.className = i < card.level ? 'upgrade-pip on' : 'upgrade-pip';
+        if (i < card.level) pip.style.background = meta.color;
+        pips.appendChild(pip);
+      }
+
       const sub = document.createElement('div');
       sub.className = 'upgrade-desc';
-      sub.textContent = `${meta.desc} (Hiện tại: ${dur}s)`;
-      info.append(head, sub);
+      const durText =
+        card.nextDurationSec === null
+          ? `${card.currentDurationSec}s (tối đa)`
+          : `${card.currentDurationSec}s → ${card.nextDurationSec}s`;
+      sub.textContent = `${meta.desc} · ${durText}`;
+      info.append(head, pips, sub);
 
       const buyBtn = document.createElement('button');
       buyBtn.type = 'button';
       buyBtn.className = 'upgrade-buy-btn';
-      if (cost === null) {
+      if (card.nextCost === null) {
         buyBtn.textContent = 'TỐI ĐA';
         buyBtn.disabled = true;
       } else {
-        buyBtn.textContent = formatVnd(cost);
-        buyBtn.disabled = !canBuy;
+        buyBtn.textContent = formatVnd(card.nextCost);
+        buyBtn.disabled = !card.canAfford;
         buyBtn.addEventListener('click', () => {
-          if (UpgradeSystem.buy(meta.id)) {
-            this.renderUpgrades();
-          }
+          if (UpgradeSystem.buy(card.buff)) this.renderUpgrades();
         });
       }
 

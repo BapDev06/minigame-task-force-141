@@ -167,6 +167,27 @@
 
 ---
 
+## Phase 7 — Chế độ Endless + cửa hàng nâng cấp
+
+### Việc đã làm
+- Tách hai chế độ chơi riêng biệt dùng chung `PhaseSystem`:
+  - `src/modes/CasualMode.ts`: trọn bộ Casual 190s, luôn dùng buff cấp 0.
+  - `src/modes/EndlessMode.ts`: vòng lặp vô tận Truy đuổi 60s → Áp sát 30s (không có Phase 3), tốc độ `16 m/s + 2 m/s mỗi vòng` trần `40 m/s` (từ vòng 13), nhịp ném đồ nhanh hơn 10%/vòng tối thiểu `1,5s`, đổi biome mỗi 4 segment, không lặp 3 segment gần nhất, tỉ lệ độ khó 3 tăng dần theo vòng, khiên CSCĐ có hạn `20s + cấp`, lưu kỷ lục quãng đường `bestDistance`.
+- Nâng cấp `src/save/Storage.ts`: gộp toàn bộ save vào 1 object JSON có `version` (`cd141.save`: `version`, `wallet`, `upgrades`, `bestScoreCasual`, `bestDistance`, `playCount`, `csgtIntroSeen`, `settings`), tự động migrate từ các key `cd141.*` cũ, bọc `try/catch` toàn diện để xóa `localStorage` giữa chừng không bao giờ crash.
+- Tạo `src/systems/UpgradeSystem.ts`: mỗi buff 0–10 cấp, giá lên cấp `n` = `500.000đ × 1,5^(n-1)` làm tròn đến `1.000đ` (cấp 1 = `500.000đ`, cấp 5 = `2.531.000đ`, cấp 10 = `19.222.000đ`); thời lượng = gốc + cấp, chỉ áp dụng trong Endless (`getBuffDuration()` luôn giữ cấp 0 trong Casual).
+- Nâng cấp `src/ui/Screens.ts`, `src/ui/Hud.ts`, `src/systems/BuffSystem.ts`, `src/entities/Projectile.ts`, `src/core/Game.ts`, `src/style.css`:
+  - Menu chính có đủ **Casual**, **Endless**, **Nâng cấp**, ví tiền và kỷ lục 2 chế độ.
+  - Màn hình **Nâng cấp** có 3 thẻ buff, 10 vạch cấp, thời lượng hiện tại → sau khi nâng, giá, nút Mua (disable khi thiếu tiền/max), ghi rõ *"Chỉ áp dụng trong Endless"*.
+  - HUD Endless hiển thị `X m · Vòng Y` thay đồng hồ đếm ngược, thẻ Khiên CSCĐ hiển thị đếm lùi thời hạn trong Endless.
+
+### Giả định đã chọn
+- Trong `?debug=1`, thêm phím `M` (+5.000.000đ vào ví để test cửa hàng nâng cấp) và `N` (nhảy thẳng lên Vòng 13 ở 40 m/s trong Endless).
+
+### Việc còn lại
+- Sang **Phase 8a**: nạp model cáo 3D (`public/models/*.glb`, dùng `import.meta.env.BASE_URL`) cho các vai nhân vật và hệ thống animation theo trạng thái.
+
+---
+
 ## Kế hoạch đợt tiếp theo (nhánh `feat/phase-7-9-polish`, 2026-12-02)
 
 Làm nối tiếp Phase 7 → 8a → 8 → 9 trong kiến trúc hiện tại của repo, tham khảo và port các module tự chứa từ prototype (`G:\code\task-force-141`), sau đó áp dụng gói phản hồi gameplay.
@@ -215,3 +236,14 @@ Làm nối tiếp Phase 7 → 8a → 8 → 9 trong kiến trúc hiện tại c�
 - `npm run validate:segments`: 13 segment, 0 lỗi.
 - `npm run lint`: 0 lỗi, 0 cảnh báo.
 - `npm run build` (`tsc -b && vite build`): pass sạch.
+
+---
+
+## Merge `origin/main` (Phase 7 của đồng đội) vào `feat/phase-7-9-polish` (2026-12-02)
+
+Hai bên cùng làm Phase 7. Nền giữ bản của nhánh này (đã có đủ 7 → 9 + model 3D, cutscene, âm thanh), áp lại kiến trúc tốt hơn từ phía đồng đội:
+- **Mode strategy** (`src/modes/`): `CasualMode` / `EndlessMode` là class cài `ModeStrategy` (`src/modes/ModeStrategy.ts`), tự giữ segment picker + cấp nâng cấp buff. `PhaseSystem` bỏ hẳn phần chọn segment, chỉ còn đồng hồ / tốc độ / gap. Công thức cân bằng tách thành `CasualBalance`, `EndlessBalance` (hàm thuần).
+- **`UpgradeSystem.getCards()`**: dữ liệu thẻ cho UI. Màn Nâng cấp hiện đủ 10 vạch cấp, thời lượng "hiện tại → sau khi nâng" và dòng "Chỉ áp dụng trong Endless" (đúng tiêu chí Phase 7).
+- **Phím debug** của đồng đội: `M` (+5.000.000đ vào ví), `N` (Endless: nhảy lên vòng 13, 40 m/s).
+- Bỏ `src/ui/Dialogue.ts` (hộp thoại EV-CSGT 10s đã được thay bằng cutscene camera) và sự kiện `endless:stageChange` không còn ai dùng.
+- Giữ `Storage` có version của nhánh này (cùng key `cd141.save`, có thêm `tutorialSeen`, `settings`), vẫn migrate từ các key `cd141.*` cũ.

@@ -854,3 +854,23 @@ body,
 .cutscene-title.hidden {
   display: none;
 }
+
+/* 10 vạch cấp trên thẻ nâng cấp */
+.upgrade-pips {
+  display: flex;
+  gap: 3px;
+  margin: 4px 0 2px;
+}
+.upgrade-pip {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.upgrade-note {
+  margin: 0 0 8px;
+  font-size: 0.8rem;
+  opacity: 0.75;
+  text-align: center;
+}

@@ -1,16 +1,14 @@
 import { ENDLESS, PHASE_1, PHASE_2, PHASE_3 } from '../config';
 import type { EventBus } from '../core/EventBus';
-import { CasualMode } from '../modes/CasualMode';
-import { EndlessMode } from '../modes/EndlessMode';
+import { CasualBalance } from '../modes/CasualMode';
+import { EndlessBalance } from '../modes/EndlessMode';
 import type { LaneIndex } from '../world/LaneSystem';
-import type { SegmentPicker } from '../world/SegmentManager';
-import type { SegmentData } from '../world/SegmentSchema';
 import type { GameMode } from './UpgradeSystem';
 
 export type CasualPhase = 1 | 2 | 3;
 
 /**
- * Điều phối nhịp chơi theo chế độ:
+ * Đồng hồ, tốc độ và khoảng cách theo chế độ (chọn segment do ModeStrategy trong src/modes/ đảm nhiệm):
  * - Casual 190s: P1 Truy đuổi 120s (14→26 m/s, gap 150→≥30m, nghỉ mệt 45s & 90s, city→cổng→residential)
  *   → P2 Áp sát 60s (28 m/s, gap 12–20m) → P3 Hạ gục 10s (đường đê, bấm liên tục 30 nấc).
  * - Endless: vòng = Truy đuổi 60s (phase 1) + Áp sát 30s (phase 2), lặp vô tận, không có phase 3.
@@ -27,17 +25,11 @@ export class PhaseSystem {
   private _ended = false;
   private _gap: number = PHASE_1.GAP_INITIAL;
 
-  // Phase 1 (Casual): nghỉ mệt ở giây 45 và 90 + cổng chào
+  // Phase 1 (Casual): nghỉ mệt ở giây 45 và 90
   private nextRestIndex = 0;
   private _isThiefResting = false;
   private restTimer = 0;
   private postRestBoostTimer = 0;
-  private gateSpawned = false;
-
-  // Đếm segment để xen kẽ biome
-  private phase2SpawnedSegments = 0;
-  private endlessSpawnedSegments = 0;
-
   // Phase 3: thanh húc 0..30 nấc
   private _mashCount = 0;
   private mashIdleTimer = 0;
@@ -71,7 +63,7 @@ export class PhaseSystem {
     if (this._mode === 'endless') {
       return this._phase === 1 ? ENDLESS.CHASE_SEC : ENDLESS.CLOSE_SEC;
     }
-    return CasualMode.durationOf(this._phase);
+    return CasualBalance.durationOf(this._phase);
   }
 
   get remaining(): number {
@@ -116,8 +108,8 @@ export class PhaseSystem {
 
   /** Nhịp ném đồ hiện tại (giây) */
   get throwInterval(): number {
-    if (this._mode === 'endless') return EndlessMode.throwIntervalForLoop(this._loop);
-    return CasualMode.throwInterval(this._elapsed);
+    if (this._mode === 'endless') return EndlessBalance.throwIntervalForLoop(this._loop);
+    return CasualBalance.throwInterval(this._elapsed);
   }
 
   /** Có đang trong cửa sổ ném 2 món liên tiếp không */
@@ -127,8 +119,8 @@ export class PhaseSystem {
 
   /** Tốc độ nền hiện tại theo chế độ & phase */
   get currentSpeed(): number {
-    if (this._mode === 'endless') return EndlessMode.speedForLoop(this._loop);
-    if (this._phase === 1) return CasualMode.phase1Speed(this._elapsed);
+    if (this._mode === 'endless') return EndlessBalance.speedForLoop(this._loop);
+    if (this._phase === 1) return CasualBalance.phase1Speed(this._elapsed);
     if (this._phase === 2) return PHASE_2.SPEED;
     return PHASE_3.SPEED;
   }
@@ -158,10 +150,8 @@ export class PhaseSystem {
     if (phase === 1) {
       this._gap = this._mode === 'endless' ? ENDLESS.CHASE_GAP_START : PHASE_1.GAP_INITIAL;
       this.nextRestIndex = 0;
-      this.gateSpawned = false;
     } else if (phase === 2) {
       this._gap = 16;
-      this.phase2SpawnedSegments = 0;
     } else {
       // Phase 3: sát đuôi cướp, xe nhích lên húc theo % thanh
       this._gap = 6;
@@ -190,85 +180,6 @@ export class PhaseSystem {
       this._ended = true;
       this.events.emit('phase3:win', { remainingSec: this.remaining });
     }
-  }
-
-  /**
-   * Hàm chọn segment cho SegmentManager theo chế độ & phase:
-   * - Casual P1: 0–60s city (1→2), cổng chào, 60–120s residential (2→3)
-   * - Casual P2 / Endless Áp sát: giảm 50% xe cộ
-   * - Casual P3: đường đê trống
-   * - Endless: đổi biome mỗi 4 segment, tỉ lệ độ khó 3 tăng theo vòng
-   */
-  createSegmentPicker(getPlayerZ: () => number): SegmentPicker {
-    return (ctx) => {
-      if (this._phase === 3) {
-        return { kind: 'emptyDyke' };
-      }
-
-      if (this._mode === 'endless') {
-        const biome = EndlessMode.biomeForSegment(this.endlessSpawnedSegments);
-        this.endlessSpawnedSegments += 1;
-        const early = this._loop === 1 && this.endlessSpawnedSegments <= 2;
-        const diffs = early ? [1] : ctx.rng.next() < EndlessMode.hardRatioForLoop(this._loop) ? [3] : [1, 2];
-        return {
-          kind: 'segment',
-          data: this.pickFromCatalog(ctx.allSegments, biome, diffs, ctx.recentIds, ctx.rng),
-          vehicleKeepRatio: this._phase === 2 ? PHASE_2.VEHICLE_KEEP_RATIO : 1,
-        };
-      }
-
-      if (this._phase === 2) {
-        const biome = Math.floor(this.phase2SpawnedSegments / 2) % 2 === 0 ? 'city' : 'residential';
-        this.phase2SpawnedSegments += 1;
-        return {
-          kind: 'segment',
-          data: this.pickFromCatalog(ctx.allSegments, biome, [1, 2, 3], ctx.recentIds, ctx.rng),
-          vehicleKeepRatio: PHASE_2.VEHICLE_KEEP_RATIO,
-        };
-      }
-
-      // Casual Phase 1
-      const distAhead = Math.max(0, getPlayerZ() - ctx.nextSpawnZ);
-      const earliestArrivalSec = this._elapsed + distAhead / PHASE_1.END_SPEED;
-
-      if (!this.gateSpawned && earliestArrivalSec >= PHASE_1.BIOME_SWITCH_TIME) {
-        this.gateSpawned = true;
-        return { kind: 'transitionGate', toBiome: 'residential' };
-      }
-
-      if (!this.gateSpawned) {
-        const allowedDiffs = earliestArrivalSec < 30 ? [1] : [1, 2];
-        return {
-          kind: 'segment',
-          data: this.pickFromCatalog(ctx.allSegments, 'city', allowedDiffs, ctx.recentIds, ctx.rng),
-        };
-      }
-
-      const allowedDiffs = earliestArrivalSec < 90 ? [2] : [2, 3];
-      return {
-        kind: 'segment',
-        data: this.pickFromCatalog(ctx.allSegments, 'residential', allowedDiffs, ctx.recentIds, ctx.rng),
-      };
-    };
-  }
-
-  private pickFromCatalog(
-    all: readonly SegmentData[],
-    biome: 'city' | 'residential',
-    allowedDiffs: number[],
-    recentIds: readonly string[],
-    rng: { pick: <T>(arr: readonly T[]) => T },
-  ): SegmentData {
-    let pool = all.filter((s) => s.biome === biome && allowedDiffs.includes(s.difficulty));
-    if (pool.length === 0) pool = all.filter((s) => s.biome === biome);
-    if (pool.length === 0) pool = [...all];
-
-    const notRecent = pool.filter((s) => !recentIds.includes(s.id));
-    if (notRecent.length > 0) return rng.pick(notRecent);
-
-    const lastId = recentIds[recentIds.length - 1];
-    const notLast = pool.filter((s) => s.id !== lastId);
-    return rng.pick(notLast.length > 0 ? notLast : pool);
   }
 
   update(dt: number, thiefLane: LaneIndex, extraGapCloseRate = 0): void {
@@ -365,6 +276,13 @@ export class PhaseSystem {
     }
   }
 
+  /** Chỉ dùng khi ?debug=1: nhảy tới vòng Endless bất kỳ */
+  debugSetLoop(loop: number): void {
+    if (this._mode !== 'endless') return;
+    this._loop = Math.max(1, Math.floor(loop));
+    this.startPhase(1);
+  }
+
   /** Chỉ dùng khi ?debug=1 để tua nhanh thời gian trong phase hiện tại */
   debugSkipTime(seconds: number): void {
     if (this._ended) return;
@@ -376,7 +294,6 @@ export class PhaseSystem {
     this._loop = 1;
     this._totalGameplayElapsed = 0;
     this._clockPaused = false;
-    this.endlessSpawnedSegments = 0;
     this.startPhase(1);
   }
 }
