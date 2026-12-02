@@ -37,10 +37,11 @@ body,
 
 .hud-topbar {
   display: grid;
-  grid-template-columns: 1fr auto;
+  /* Cột đầu chừa chỗ cho nút tạm dừng (nút fixed nằm đúng ô này, không đè điểm / đồng hồ) */
+  grid-template-columns: 38px 1fr auto;
   grid-template-areas:
-    'gap gap'
-    'clock stats';
+    'pause gap gap'
+    'clock clock stats';
   align-items: center;
   gap: 6px 8px;
   padding: max(10px, env(safe-area-inset-top)) 10px 0;

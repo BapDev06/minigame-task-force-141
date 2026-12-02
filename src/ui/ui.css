@@ -965,12 +965,13 @@
 .pause-btn {
   position: fixed;
   z-index: 950;
-  left: 10px;
-  top: max(64px, calc(env(safe-area-inset-top) + 56px));
+  /* Nằm trong ô 'pause' đầu hàng trên của HUD (cạnh thanh khoảng cách) */
+  left: max(10px, calc((100vw - 560px) / 2 + 10px));
+  top: max(10px, env(safe-area-inset-top));
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   border-radius: 12px;
   border: 2px solid rgba(255, 255, 255, 0.35);
   background: rgba(13, 19, 38, 0.6);

@@ -451,8 +451,10 @@ export class CutsceneSystem {
 
     if (shot.orbit) {
       const a = THREE.MathUtils.lerp(shot.orbit.a0, shot.orbit.a1, e);
+      // Quay về phía giữa đường (không vòng ra phía nhà)
+      const side = base.x > 0.3 ? -1 : 1;
       this.tmpPos.set(
-        base.x + Math.sin(a) * shot.orbit.radius,
+        base.x + side * Math.sin(a) * shot.orbit.radius,
         base.y * 0.5 + shot.orbit.height,
         base.z + Math.cos(a) * shot.orbit.radius,
       );
@@ -466,9 +468,7 @@ export class CutsceneSystem {
 
     // Tránh máy quay lọt vào tường nhà hai bên đường
     const maxX = ROAD.WIDTH / 2 + 1.1;
-    if (this.tmpPos.y < 3.4) {
-      this.tmpPos.x = THREE.MathUtils.clamp(this.tmpPos.x, -maxX, maxX);
-    }
+    this.tmpPos.x = THREE.MathUtils.clamp(this.tmpPos.x, -maxX, maxX);
     this.tmpPos.y = Math.max(0.4, this.tmpPos.y);
 
     this.tmpLook.set(
@@ -1311,9 +1311,12 @@ export class CutsceneSystem {
     }
     // Máy quay xoay chậm; nhìn thấp hơn nhân vật để nhân vật nằm nửa trên màn hình (thẻ kết quả ở dưới)
     const a = 0.6 + tb.t * 0.12;
-    const r = tb.kind === 'win' ? 6.5 : 4.2;
-    camera.position.set(tb.center.x + Math.sin(a) * r, tb.kind === 'win' ? 2.6 : 1.9, tb.center.z + Math.cos(a) * r);
-    camera.lookAt(tb.center.x, -0.9, tb.center.z);
+    const r = tb.kind === 'win' ? 8.2 : 5.8;
+    const side = tb.center.x > 0.3 ? -1 : 1;
+    const maxX = ROAD.WIDTH / 2 + 1.1;
+    const cx = THREE.MathUtils.clamp(tb.center.x + side * Math.sin(a) * r, -maxX, maxX);
+    camera.position.set(cx, tb.kind === 'win' ? 3.1 : 2.4, tb.center.z + Math.cos(a) * r);
+    camera.lookAt(tb.center.x, tb.kind === 'win' ? -0.6 : -0.4, tb.center.z);
     if (Math.abs(camera.fov - 50) > 0.1) {
       camera.fov = 50;
       camera.updateProjectionMatrix();
