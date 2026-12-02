@@ -1,0 +1,88 @@
+{
+  "id": "residential-night-traffic",
+  "biome": "residential",
+  "difficulty": 2,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "scaffoldDebris",
+      "lane": 0,
+      "z": 12.6,
+      "lanes": [
+        0,
+        1
+      ]
+    },
+    {
+      "type": "motorbike",
+      "lane": 2,
+      "z": 13.0
+    },
+    {
+      "type": "barrels",
+      "lane": 0,
+      "z": 34.6,
+      "lanes": [
+        0,
+        1
+      ]
+    },
+    {
+      "type": "taxi",
+      "lane": 2,
+      "z": 36.2
+    },
+    {
+      "type": "coach",
+      "lane": 0,
+      "z": 61.7
+    },
+    {
+      "type": "bus",
+      "lane": 2,
+      "z": 60.6
+    },
+    {
+      "type": "motorbike",
+      "lane": 2,
+      "z": 86.5
+    },
+    {
+      "type": "bus",
+      "lane": 0,
+      "z": 88.6,
+      "dir": "oncoming"
+    }
+  ],
+  "money": [
+    {
+      "lane": 0,
+      "z": 16.0,
+      "kind": "bundle"
+    },
+    {
+      "lane": 0,
+      "z": 40.2,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 1,
+      "z": 67.9,
+      "kind": "trail",
+      "count": 5
+    },
+    {
+      "lane": 1,
+      "z": 93.7,
+      "kind": "trail",
+      "count": 5
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 1,
+      "z": 60.0
+    }
+  ]
+}

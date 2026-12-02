@@ -70,6 +70,58 @@ export function zLengthOf(item: ObstaclePlacement): number {
 }
 
 /**
+ * Giãn 1 segment theo hệ số `factor` (≥ 1) khi chạy nhanh: mỗi "hàng" vật cản (các vật chồng nhau theo Z,
+ * chuỗi xe tải cùng làn khe ≤ 12m) giữ nguyên bố cục bên trong — chỉ KHOẢNG TRỐNG giữa các hàng nhân factor.
+ * Tiền/buff nằm giữa 2 hàng được nội suy tuyến tính. Chỉ giãn ra nên segment hợp lệ vẫn hợp lệ.
+ */
+export function stretchSegment(data: SegmentData, factor: number): SegmentData {
+  type Span = { s: number; e: number; lane: number; ramp: boolean };
+  const spans: Span[] = [];
+  for (const o of data.obstacles) {
+    if (!isObstacleType(o.type)) continue;
+    const spec = OBSTACLES[o.type];
+    const half = (o.type === 'overpass' ? OBSTACLES.overpassPillar.length : zLengthOf(o)) / 2;
+    spans.push({ s: o.z - half, e: o.z + half, lane: o.lane, ramp: spec.avoid === 'ramp' });
+  }
+  spans.sort((a, b) => a.s - b.s);
+  // Chuỗi xe tải cùng làn gộp trước, sau đó gộp mọi khối chồng nhau (dung sai 2m) thành hàng
+  const chains: Span[] = [];
+  for (const sp of spans) {
+    const prev = sp.ramp ? chains.find((c) => c.ramp && c.lane === sp.lane && sp.s <= c.e + 12) : undefined;
+    if (prev) prev.e = Math.max(prev.e, sp.e);
+    else chains.push({ ...sp });
+  }
+  chains.sort((a, b) => a.s - b.s);
+  const rows: { s: number; e: number }[] = [];
+  for (const c of chains) {
+    const last = rows[rows.length - 1];
+    if (last && c.s <= last.e + 2) last.e = Math.max(last.e, c.e);
+    else rows.push({ s: c.s, e: c.e });
+  }
+  // Ánh xạ z cũ → z mới: trong hàng giữ nguyên khoảng cách, giữa các hàng nội suy
+  const newLen = data.length * factor;
+  const map = (z: number): number => {
+    let prevEnd = 0;
+    let prevEndNew = 0;
+    for (const r of rows) {
+      const sNew = r.s * factor;
+      if (z < r.s) return prevEndNew + ((z - prevEnd) / Math.max(1e-6, r.s - prevEnd)) * (sNew - prevEndNew);
+      if (z <= r.e) return sNew + (z - r.s);
+      prevEnd = r.e;
+      prevEndNew = sNew + (r.e - r.s);
+    }
+    return prevEndNew + ((z - prevEnd) / Math.max(1e-6, data.length - prevEnd)) * (newLen - prevEndNew);
+  };
+  return {
+    ...data,
+    length: newLen,
+    obstacles: data.obstacles.map((o) => ({ ...o, z: map(o.z) })),
+    money: data.money.map((m) => ({ ...m, z: map(m.z) })),
+    buffSlots: data.buffSlots.map((b) => ({ ...b, z: map(b.z) })),
+  };
+}
+
+/**
  * Kiểm tra tính hợp lệ của 1 segment JSON theo đầy đủ quy tắc GDD & Phase 3.
  * Trả về danh sách lỗi (mảng rỗng = hợp lệ).
  */

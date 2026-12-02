@@ -1,0 +1,100 @@
+{
+  "id": "residential-school-gate",
+  "biome": "residential",
+  "difficulty": 2,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "hangingSign",
+      "lane": 1,
+      "z": 12.2,
+      "lanes": [
+        1,
+        2
+      ]
+    },
+    {
+      "type": "sedan",
+      "lane": 0,
+      "z": 14.1
+    },
+    {
+      "type": "barrels",
+      "lane": 1,
+      "z": 36.3,
+      "lanes": [
+        1,
+        2
+      ]
+    },
+    {
+      "type": "motorbike",
+      "lane": 0,
+      "z": 36.9
+    },
+    {
+      "type": "brokenPole",
+      "lane": 0,
+      "z": 57.0,
+      "lanes": [
+        0,
+        1
+      ]
+    },
+    {
+      "type": "bus",
+      "lane": 2,
+      "z": 59.8
+    },
+    {
+      "type": "sedan",
+      "lane": 0,
+      "z": 85.1
+    },
+    {
+      "type": "taxi",
+      "lane": 1,
+      "z": 85.0
+    }
+  ],
+  "money": [
+    {
+      "lane": 2,
+      "z": 18.2,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 39.9,
+      "kind": "bundle"
+    },
+    {
+      "lane": 1,
+      "z": 64.9,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 2,
+      "z": 89.2,
+      "kind": "trail",
+      "count": 5
+    },
+    {
+      "lane": 2,
+      "z": 111,
+      "kind": "stack"
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 1,
+      "z": 73.0
+    },
+    {
+      "lane": 2,
+      "z": 97.6
+    }
+  ]
+}

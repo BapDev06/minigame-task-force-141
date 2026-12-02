@@ -1,0 +1,224 @@
+{
+  "id": "residential-construction",
+  "biome": "residential",
+  "difficulty": 3,
+  "length": 240,
+  "obstacles": [
+    {
+      "type": "barrels",
+      "lane": 1,
+      "z": 12.4
+    },
+    {
+      "type": "brokenPole",
+      "lane": 2,
+      "z": 12.3
+    },
+    {
+      "type": "taxi",
+      "lane": 0,
+      "z": 14.0
+    },
+    {
+      "type": "motorbike",
+      "lane": 0,
+      "z": 35.8
+    },
+    {
+      "type": "barrels",
+      "lane": 1,
+      "z": 56.2
+    },
+    {
+      "type": "hangingSign",
+      "lane": 2,
+      "z": 56.0
+    },
+    {
+      "type": "sedan",
+      "lane": 0,
+      "z": 57.9
+    },
+    {
+      "type": "rampTruck",
+      "lane": 1,
+      "z": 84.5
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 98.9
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 111.9
+    },
+    {
+      "type": "rampTruck",
+      "lane": 2,
+      "z": 93.3
+    },
+    {
+      "type": "containerTruck",
+      "lane": 2,
+      "z": 107.9
+    },
+    {
+      "type": "containerTruck",
+      "lane": 2,
+      "z": 122.3
+    },
+    {
+      "type": "containerTruck",
+      "lane": 2,
+      "z": 135.3
+    },
+    {
+      "type": "lowBarrier",
+      "lane": 0,
+      "z": 86.0
+    },
+    {
+      "type": "lowBarrier",
+      "lane": 0,
+      "z": 100.5
+    },
+    {
+      "type": "pothole",
+      "lane": 0,
+      "z": 115.7
+    },
+    {
+      "type": "streetVendor",
+      "lane": 0,
+      "z": 133.0
+    },
+    {
+      "type": "fallenPole",
+      "lane": 0,
+      "z": 160.4,
+      "lanes": [
+        0,
+        1
+      ]
+    },
+    {
+      "type": "taxi",
+      "lane": 2,
+      "z": 162.1
+    },
+    {
+      "type": "lowBarrier",
+      "lane": 2,
+      "z": 183.8
+    },
+    {
+      "type": "brokenPole",
+      "lane": 0,
+      "z": 183.8
+    },
+    {
+      "type": "coach",
+      "lane": 1,
+      "z": 187.8
+    },
+    {
+      "type": "lowBarrier",
+      "lane": 1,
+      "z": 211.4
+    },
+    {
+      "type": "hangingSign",
+      "lane": 2,
+      "z": 211.3
+    },
+    {
+      "type": "sedan",
+      "lane": 0,
+      "z": 213.2
+    }
+  ],
+  "money": [
+    {
+      "lane": 1,
+      "z": 18.0,
+      "kind": "bundle"
+    },
+    {
+      "lane": 1,
+      "z": 38.8,
+      "kind": "trail",
+      "count": 5
+    },
+    {
+      "lane": 1,
+      "z": 62.0,
+      "kind": "bundle"
+    },
+    {
+      "lane": 1,
+      "z": 80.7,
+      "kind": "trail",
+      "count": 6
+    },
+    {
+      "lane": 1,
+      "z": 99.3,
+      "kind": "bundle"
+    },
+    {
+      "lane": 2,
+      "z": 89.5,
+      "kind": "trail",
+      "count": 6
+    },
+    {
+      "lane": 2,
+      "z": 108.1,
+      "kind": "bundle"
+    },
+    {
+      "lane": 0,
+      "z": 71.7,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 0,
+      "z": 166.1,
+      "kind": "trail",
+      "count": 5
+    },
+    {
+      "lane": 2,
+      "z": 194.0,
+      "kind": "trail",
+      "count": 5
+    },
+    {
+      "lane": 1,
+      "z": 217.3,
+      "kind": "trail",
+      "count": 3
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 1,
+      "z": 46.3
+    },
+    {
+      "lane": 1,
+      "z": 68.8
+    },
+    {
+      "lane": 0,
+      "z": 150.6
+    },
+    {
+      "lane": 0,
+      "z": 173.8
+    }
+  ]
+}

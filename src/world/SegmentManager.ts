@@ -8,6 +8,7 @@ import { Pickup, PickupAssets, type MoneyKind } from '../entities/Pickup';
 import { LaneSystem, type LaneIndex } from './LaneSystem';
 import {
   resolveObstacleLanes,
+  stretchSegment,
   validateSegmentData,
   type ObstaclePlacement,
   type SegmentData,
@@ -386,7 +387,7 @@ export class SegmentManager {
       return;
     }
 
-    const data = pick.data;
+    const data = this.stretched(pick.data);
     const vehicleKeepRatio = pick.vehicleKeepRatio ?? 1;
     const startZ = this.nextSpawnZ;
     const endZ = startZ - data.length;
@@ -483,6 +484,23 @@ export class SegmentManager {
     this.currentBiome = data.biome;
     this.recentIds.push(data.id);
     if (this.recentIds.length > SEGMENT.NO_REPEAT_HISTORY) this.recentIds.shift();
+  }
+
+  /** Bản segment đã giãn theo tốc độ hiện tại (cache theo id + hệ số) */
+  private readonly stretchCache = new Map<string, SegmentData>();
+
+  private stretched(data: SegmentData): SegmentData {
+    const speed = this.buffResolver?.getTiming().speed ?? SEGMENT.STRETCH_REF_SPEED;
+    const raw = Math.min(SEGMENT.STRETCH_MAX, Math.max(1, speed / SEGMENT.STRETCH_REF_SPEED));
+    const factor = Math.round(raw / SEGMENT.STRETCH_STEP) * SEGMENT.STRETCH_STEP;
+    if (factor <= 1.001) return data;
+    const key = `${data.id}@${factor.toFixed(2)}`;
+    let out = this.stretchCache.get(key);
+    if (!out) {
+      out = stretchSegment(data, factor);
+      this.stretchCache.set(key, out);
+    }
+    return out;
   }
 
   /**

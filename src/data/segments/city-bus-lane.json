@@ -1,0 +1,87 @@
+{
+  "id": "city-bus-lane",
+  "biome": "city",
+  "difficulty": 3,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "barrels",
+      "lane": 2,
+      "z": 12.4
+    },
+    {
+      "type": "fallenBillboard",
+      "lane": 1,
+      "z": 12.2
+    },
+    {
+      "type": "coach",
+      "lane": 0,
+      "z": 16.2
+    },
+    {
+      "type": "barrels",
+      "lane": 1,
+      "z": 38.9,
+      "lanes": [
+        1,
+        2
+      ]
+    },
+    {
+      "type": "sedan",
+      "lane": 0,
+      "z": 40.5
+    },
+    {
+      "type": "sedan",
+      "lane": 0,
+      "z": 63.7
+    },
+    {
+      "type": "coach",
+      "lane": 2,
+      "z": 65.8
+    },
+    {
+      "type": "motorbike",
+      "lane": 1,
+      "z": 89.3
+    }
+  ],
+  "money": [
+    {
+      "lane": 2,
+      "z": 22.4,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 44.6,
+      "kind": "trail",
+      "count": 5
+    },
+    {
+      "lane": 1,
+      "z": 72.0,
+      "kind": "bundle"
+    },
+    {
+      "lane": 0,
+      "z": 92.3,
+      "kind": "trail",
+      "count": 3
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 2,
+      "z": 29.4
+    },
+    {
+      "lane": 1,
+      "z": 52.1
+    }
+  ]
+}

@@ -827,6 +827,15 @@ export const SEGMENT = {
   VALIDATE_MAX_SPEED: 28,
   /** Không lặp lại segment trong N lần gần nhất (khi đủ số lượng segment) */
   NO_REPEAT_HISTORY: 3,
+  /**
+   * Giãn segment theo tốc độ: trên STRETCH_REF_SPEED m/s, khoảng cách giữa các hàng vật cản
+   * nhân theo tốc độ / STRETCH_REF_SPEED (tối đa STRETCH_MAX) → thời gian phản xạ giữ nguyên khi chạy nhanh.
+   * Chuỗi xe tải giữ nguyên khoảng nối (vẫn nhảy nối nóc thùng được).
+   */
+  STRETCH_REF_SPEED: 24,
+  STRETCH_MAX: 1.6,
+  /** Làm tròn hệ số giãn theo bước này để dùng lại bản đã giãn (cache) */
+  STRETCH_STEP: 0.05,
 } as const;
 
 export const COLLISION = {

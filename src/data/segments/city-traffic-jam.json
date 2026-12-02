@@ -1,0 +1,100 @@
+{
+  "id": "city-traffic-jam",
+  "biome": "city",
+  "difficulty": 3,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "brokenPole",
+      "lane": 0,
+      "z": 12.3,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "type": "boomGate",
+      "lane": 0,
+      "z": 30.5,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "type": "cargoTricycle",
+      "lane": 1,
+      "z": 49.5
+    },
+    {
+      "type": "barrels",
+      "lane": 0,
+      "z": 69.5,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "type": "sedan",
+      "lane": 2,
+      "z": 90.7
+    },
+    {
+      "type": "taxi",
+      "lane": 1,
+      "z": 90.6
+    }
+  ],
+  "money": [
+    {
+      "lane": 2,
+      "z": 14.6,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 2,
+      "z": 32.7,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 53.0,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 0,
+      "z": 71.9,
+      "kind": "trail",
+      "count": 5
+    },
+    {
+      "lane": 0,
+      "z": 94.8,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 0,
+      "z": 111,
+      "kind": "stack"
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 2,
+      "z": 21.5
+    },
+    {
+      "lane": 2,
+      "z": 39.3
+    }
+  ]
+}

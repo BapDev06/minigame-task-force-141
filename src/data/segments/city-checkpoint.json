@@ -1,0 +1,96 @@
+{
+  "id": "city-checkpoint",
+  "biome": "city",
+  "difficulty": 2,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "fallenBillboard",
+      "lane": 1,
+      "z": 12.2,
+      "lanes": [
+        1,
+        2
+      ]
+    },
+    {
+      "type": "cargoTricycle",
+      "lane": 0,
+      "z": 13.6
+    },
+    {
+      "type": "lowBarrier",
+      "lane": 2,
+      "z": 35.8
+    },
+    {
+      "type": "fallenBillboard",
+      "lane": 0,
+      "z": 35.8
+    },
+    {
+      "type": "taxi",
+      "lane": 1,
+      "z": 37.5
+    },
+    {
+      "type": "hangingSign",
+      "lane": 0,
+      "z": 59.8,
+      "lanes": [
+        0,
+        1
+      ]
+    },
+    {
+      "type": "taxi",
+      "lane": 2,
+      "z": 61.5
+    },
+    {
+      "type": "brokenPole",
+      "lane": 0,
+      "z": 85.7,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    }
+  ],
+  "money": [
+    {
+      "lane": 2,
+      "z": 17.1,
+      "kind": "bundle"
+    },
+    {
+      "lane": 2,
+      "z": 41.5,
+      "kind": "trail",
+      "count": 5
+    },
+    {
+      "lane": 1,
+      "z": 65.5,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 2,
+      "z": 87.9,
+      "kind": "trail",
+      "count": 4
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 2,
+      "z": 25.3
+    },
+    {
+      "lane": 2,
+      "z": 49.5
+    }
+  ]
+}

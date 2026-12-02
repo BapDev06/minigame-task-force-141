@@ -6,13 +6,13 @@
   "obstacles": [
     {
       "type": "pedestrian",
-      "lane": 2,
+      "lane": 1,
       "z": 24,
-      "enter": "right"
+      "enter": "left"
     },
     {
-      "type": "motorbike",
-      "lane": 0,
+      "type": "pothole",
+      "lane": 2,
       "z": 24
     },
     {
