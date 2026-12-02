@@ -1,52 +1,241 @@
 {
   "_note": "Danh sách khoá âm thanh. Thả file <khoá>.mp3|ogg|wav|m4a vào src/assets/audio/<nhóm>/ rồi build lại là game dùng file thật thay cho âm thanh tổng hợp. Chạy `npm run audio:manifest` để cập nhật README trong các thư mục audio + docs/AUDIO.md.",
   "music": {
-    "bg": { "desc": "Nhạc nền khi chạy (mặc định public/music/bg.mp3)", "hint": "Nhạc lặp (loop) liền mạch 60–180s, nhịp nhanh 120–150 BPM, không lời; âm lượng chuẩn ~ -14 LUFS" }
+    "bg": {
+      "desc": "Nhạc nền khi chạy (mặc định public/music/bg.mp3)",
+      "hint": "Nhạc lặp (loop) liền mạch 60–180s, nhịp nhanh 120–150 BPM, không lời; âm lượng chuẩn ~ -14 LUFS"
+    }
   },
   "sfx": {
-    "swipe": { "desc": "Đổi làn", "hint": "Tiếng vút gió ngắn 0,1–0,2s, nhẹ" },
-    "jump": { "desc": "Nhảy", "hint": "Tiếng bật lò xo / rồ ga ngắn 0,2–0,3s" },
-    "slide": { "desc": "Chui / drift", "hint": "Tiếng rít lốp + cà kim loại 0,3–0,5s" },
-    "money": { "desc": "Nhặt tiền (ting)", "hint": "Tiếng 'ting' trong trẻo 0,1–0,2s; game tự nâng cao độ khi nhặt liên tiếp" },
-    "buff_csgt": { "desc": "Nhặt buff CSGT", "hint": "Còi tuýt CSGT 2 nhịp, 0,4–0,6s" },
-    "buff": { "desc": "Nhặt buff khiên CSCĐ / máy hút bụi", "hint": "Tiếng power-up sáng 0,3–0,5s" },
-    "shield_break": { "desc": "Khiên CSCĐ vỡ", "hint": "Tiếng kính / nhựa vỡ 0,3–0,6s" },
-    "explosion": { "desc": "Bom nổ", "hint": "Tiếng nổ trầm có dư âm 0,6–1,2s" },
-    "rocket": { "desc": "Cướp phóng cây phóng lợn", "hint": "Tiếng vút xé gió mạnh 0,3–0,6s" },
-    "crash": { "desc": "Ngã xe / va chạm thua", "hint": "Tiếng xe đổ, kim loại cà đường 0,8–1,5s" },
-    "ram_tap": { "desc": "Bấm húc ở Phase 3", "hint": "Tiếng 'cộp' va đập ngắn 0,05–0,15s (phát rất dày)" },
-    "win": { "desc": "Bắt gọn (thắng)", "hint": "Nhạc chiến thắng ngắn 1–2s" },
-    "whoosh": { "desc": "Lướt gió (cutscene)", "hint": "Tiếng gió lướt qua camera 0,3–0,6s" },
-    "rev": { "desc": "Rồ ga xe máy", "hint": "Tiếng xe số rồ ga 0,6–1,2s" },
-    "impact": { "desc": "Va đập mạnh (húc ngã cướp)", "hint": "Tiếng va chạm trầm mạnh 0,3–0,6s" },
-    "siren": { "desc": "Còi hụ xe công an", "hint": "Còi hụ 2 tông 0,7–1,5s (có thể lặp)" },
-    "laugh": { "desc": "Tên cướp cười đắc ý", "hint": "Giọng nam cười khẩy 'há há' 0,5–1s" },
-    "land": { "desc": "Xe tiếp đất sau cú nhảy", "hint": "Tiếng 'bịch' giảm xóc 0,15–0,3s" },
-    "pole_crash": { "desc": "Cột điện / công trình đổ + điện xẹt", "hint": "Tiếng gãy đổ + chập điện xẹt xẹt 0,8–1,5s" },
-    "horn_brake": { "desc": "Xe ngã tư bóp còi phanh gấp", "hint": "Còi ô tô + phanh rít 0,6–1s" },
-    "throw": { "desc": "Cướp quăng đồ", "hint": "Tiếng vung tay + vật bay vút 0,2–0,4s" },
-    "ui_click": { "desc": "Bấm nút giao diện", "hint": "Tiếng 'pop' nhẹ 0,05–0,1s" },
-    "tick": { "desc": "Số chạy ở màn kết quả", "hint": "Tiếng 'tích' rất ngắn 0,03–0,06s (phát liên tục)" },
-    "stamp": { "desc": "Đóng dấu NỘP KHO BẠC", "hint": "Tiếng đóng dấu 'cộp' chắc 0,2–0,4s" },
-    "rain": { "desc": "Mưa (lặp)", "hint": "Tiếng mưa rơi lặp liền mạch 10–30s" },
-    "thunder": { "desc": "Sấm sét", "hint": "Tiếng sấm rền 1,5–3s" }
+    "swipe": {
+      "desc": "Đổi làn",
+      "hint": "Tiếng vút gió ngắn 0,1–0,2s, nhẹ"
+    },
+    "jump": {
+      "desc": "Nhảy",
+      "hint": "Tiếng bật lò xo / rồ ga ngắn 0,2–0,3s"
+    },
+    "slide": {
+      "desc": "Chui / drift",
+      "hint": "Tiếng rít lốp + cà kim loại 0,3–0,5s"
+    },
+    "money": {
+      "desc": "Nhặt tiền (ting)",
+      "hint": "Tiếng 'ting' trong trẻo 0,1–0,2s; game tự nâng cao độ khi nhặt liên tiếp"
+    },
+    "buff_csgt": {
+      "desc": "Nhặt buff CSGT",
+      "hint": "Còi tuýt CSGT 2 nhịp, 0,4–0,6s"
+    },
+    "buff": {
+      "desc": "Nhặt buff khiên CSCĐ / máy hút bụi",
+      "hint": "Tiếng power-up sáng 0,3–0,5s"
+    },
+    "shield_break": {
+      "desc": "Khiên CSCĐ vỡ",
+      "hint": "Tiếng kính / nhựa vỡ 0,3–0,6s"
+    },
+    "explosion": {
+      "desc": "Bom nổ",
+      "hint": "Tiếng nổ trầm có dư âm 0,6–1,2s"
+    },
+    "rocket": {
+      "desc": "Cướp phóng cây phóng lợn",
+      "hint": "Tiếng vút xé gió mạnh 0,3–0,6s"
+    },
+    "crash": {
+      "desc": "Ngã xe / va chạm thua",
+      "hint": "Tiếng xe đổ, kim loại cà đường 0,8–1,5s"
+    },
+    "ram_tap": {
+      "desc": "Bấm húc ở Phase 3",
+      "hint": "Tiếng 'cộp' va đập ngắn 0,05–0,15s (phát rất dày)"
+    },
+    "win": {
+      "desc": "Bắt gọn (thắng)",
+      "hint": "Nhạc chiến thắng ngắn 1–2s"
+    },
+    "whoosh": {
+      "desc": "Lướt gió (cutscene)",
+      "hint": "Tiếng gió lướt qua camera 0,3–0,6s"
+    },
+    "rev": {
+      "desc": "Rồ ga xe máy",
+      "hint": "Tiếng xe số rồ ga 0,6–1,2s"
+    },
+    "impact": {
+      "desc": "Va đập mạnh (húc ngã cướp)",
+      "hint": "Tiếng va chạm trầm mạnh 0,3–0,6s"
+    },
+    "siren": {
+      "desc": "Còi hụ xe công an",
+      "hint": "Còi hụ 2 tông 0,7–1,5s (có thể lặp)"
+    },
+    "laugh": {
+      "desc": "Tên cướp cười đắc ý",
+      "hint": "Giọng nam cười khẩy 'há há' 0,5–1s"
+    },
+    "land": {
+      "desc": "Xe tiếp đất sau cú nhảy",
+      "hint": "Tiếng 'bịch' giảm xóc 0,15–0,3s"
+    },
+    "pole_crash": {
+      "desc": "Cột điện / công trình đổ + điện xẹt",
+      "hint": "Tiếng gãy đổ + chập điện xẹt xẹt 0,8–1,5s"
+    },
+    "horn_brake": {
+      "desc": "Xe ngã tư bóp còi phanh gấp",
+      "hint": "Còi ô tô + phanh rít 0,6–1s"
+    },
+    "throw": {
+      "desc": "Cướp quăng đồ",
+      "hint": "Tiếng vung tay + vật bay vút 0,2–0,4s"
+    },
+    "ui_click": {
+      "desc": "Bấm nút giao diện",
+      "hint": "Tiếng 'pop' nhẹ 0,05–0,1s"
+    },
+    "tick": {
+      "desc": "Số chạy ở màn kết quả",
+      "hint": "Tiếng 'tích' rất ngắn 0,03–0,06s (phát liên tục)"
+    },
+    "stamp": {
+      "desc": "Đóng dấu NỘP KHO BẠC",
+      "hint": "Tiếng đóng dấu 'cộp' chắc 0,2–0,4s"
+    },
+    "rain": {
+      "desc": "Mưa (lặp)",
+      "hint": "Tiếng mưa rơi lặp liền mạch 10–30s"
+    },
+    "thunder": {
+      "desc": "Sấm sét",
+      "hint": "Tiếng sấm rền 1,5–3s"
+    }
   },
   "voice": {
-    "cs0_1": { "desc": "Người đi đường: 23h đêm — Một phụ nữ đi bộ qua phố, bất ngờ bị tên cướp áp sát giật túi!", "hint": "Giọng dẫn truyện trầm, hồi hộp" },
-    "cs0_2": { "desc": "Tên cướp: Cướp!! Bà con ơi cứu tôi!! — Tên cướp rồ ga mất hút vào phố đêm!", "hint": "Nạn nhân hốt hoảng kêu cứu" },
-    "cs0_3": { "desc": "CSHS Tổ 141: Công an từ bên lề chạy vội ra leo lên xe, rồ ga truy đuổi!", "hint": "Giọng nam dứt khoát, khẩn trương" },
-    "csgt_intro_1": { "desc": "CSGT Tổ 141: Để anh em CSGT mở đường cho! Cứ tăng ga bám sát nó!", "hint": "Giọng CSGT hào sảng, có tiếng còi nền càng tốt" },
-    "csgt_intro_2": { "desc": "CSHS Tổ 141: Nhận rõ! Toàn đội tăng tốc!", "hint": "Giọng nam dứt khoát" },
-    "cs2_1": { "desc": "Tên cướp: Liều mạng ghê! Thử né bom, phóng lợn với đinh của tao xem!", "hint": "Giọng cướp thách thức, cười khẩy" },
-    "cs2_2": { "desc": "Bám sát 60 giây — né toàn bộ đồ cướp ném!", "hint": "Giọng dẫn truyện" },
-    "cs3_1": { "desc": "Tên cướp: Chết tiệt — cốp trống rỗng, hết sạch đạn rồi!", "hint": "Giọng cướp hoảng hốt" },
-    "cs3_2": { "desc": "Hai xe lao lên đường đê vắng — BẤM LIÊN TỤC ĐỂ HÚC NGÃ CƯỚP!", "hint": "Giọng dẫn truyện gấp gáp" },
-    "cs4_1": { "desc": "CSHS húc văng xe tên cướp xuống ven đường đê!", "hint": "Giọng dẫn truyện cao trào" },
-    "cs4_2": { "desc": "Tổ Công Tác 141: Đoàn chi viện ập tới khống chế tên cướp! Nhiệm vụ hoàn thành!", "hint": "Giọng nam hào hứng" },
-    "cs5a_1": { "desc": "Cú va chạm hất văng người khỏi xe giữa phố đêm!", "hint": "Giọng dẫn truyện tiếc nuối" },
-    "cs5a_2": { "desc": "Tên cướp: Haha! Chậm quá mấy chú ơi!", "hint": "Giọng cướp chế giễu" },
-    "cs5b_1": { "desc": "Tên cướp: Haha chậm quá mấy chú ơi! Hẹn gặp lại nhé!", "hint": "Giọng cướp chế giễu, xa dần" },
-    "thief_rest": { "desc": "Tên cướp: Hộc... hộc... mệt quá!", "hint": "Thở dốc, mệt mỏi" },
-    "thief_rest_end": { "desc": "Tên cướp: Á! 141 tới sát rồi!", "hint": "Hốt hoảng" }
+    "cs0_intro": {
+      "desc": "23 giờ. Phố đêm vẫn tấp nập xe cộ...",
+      "hint": "Giọng dẫn truyện trầm, chậm"
+    },
+    "cs0_purse_1": {
+      "desc": "Cô Lan: Vừa rút tiền xong, cô Lan ôm chặt chiếc ví đỏ đi bộ về nhà...",
+      "hint": "Dẫn truyện nhẹ nhàng"
+    },
+    "cs0_purse_2": {
+      "desc": "Cô Lan: Cướp!! Nó giật mất ví tiền của tôi rồi!",
+      "hint": "Phụ nữ hốt hoảng kêu cứu"
+    },
+    "cs0_backpack_1": {
+      "desc": "Bạn sinh viên: Tan lớp đêm, cậu sinh viên đeo balo laptop vừa đi vừa nghĩ đồ án...",
+      "hint": "Dẫn truyện"
+    },
+    "cs0_backpack_2": {
+      "desc": "Bạn sinh viên: Á! Balo của em! Cả đồ án trong đó!",
+      "hint": "Nam trẻ hoảng hốt"
+    },
+    "cs0_pipe_1": {
+      "desc": "Ông Bảy: Ông Bảy rít một hơi điếu cày dát vàng, khoe khắp cả phố...",
+      "hint": "Dẫn truyện hài hước"
+    },
+    "cs0_pipe_2": {
+      "desc": "Ông Bảy: Trời ơi! Cái điếu cày vàng của tui!!",
+      "hint": "Giọng ông già miền Nam, tiếc của"
+    },
+    "cs0_dog_1": {
+      "desc": "Anh Tú: Anh Tú dắt \"cậu Vàng\" đi dạo một vòng sau bữa tối...",
+      "hint": "Dẫn truyện"
+    },
+    "cs0_dog_2": {
+      "desc": "Anh Tú: Cậu Vàng ơi!! Nó bắt mất chó của tôi rồi!",
+      "hint": "Nam hốt hoảng, có tiếng chó sủa càng tốt"
+    },
+    "cs0_phone_1": {
+      "desc": "Chị Hoa: Chị Hoa vừa đi vừa lướt chiếc điện thoại mới mua...",
+      "hint": "Dẫn truyện"
+    },
+    "cs0_phone_2": {
+      "desc": "Chị Hoa: Điện thoại của tôi! Cướp! Cướp!",
+      "hint": "Nữ hốt hoảng"
+    },
+    "cs0_thief": {
+      "desc": "Tên cướp: Haha! Ngon rồi, chạy thôi!",
+      "hint": "Giọng cướp đắc ý, có tiếng rồ ga"
+    },
+    "cs0_police": {
+      "desc": "CSHS Tổ 141: Có cướp! Tổ 141 xuất kích!",
+      "hint": "Giọng nam dứt khoát"
+    },
+    "cs0_chase": {
+      "desc": "Rồ ga lao ra đường lớn, bám theo tên cướp!",
+      "hint": "Dẫn truyện gấp gáp"
+    },
+    "cs4_1": {
+      "desc": "Bám sát đuôi — CSHS húc mạnh vào hông xe tên cướp!",
+      "hint": "Dẫn truyện cao trào"
+    },
+    "cs4_2": {
+      "desc": "Cả hai xe trượt ngang, tóe lửa trên mặt đường!",
+      "hint": "Dẫn truyện"
+    },
+    "cs4_3": {
+      "desc": "Lao thẳng vào!",
+      "hint": "Hô lớn"
+    },
+    "cs4_4": {
+      "desc": "Tổ Công Tác 141: Tên cướp nằm gục — chi viện ập tới khống chế, còng tay đưa về đồn!",
+      "hint": "Giọng nam hào hứng"
+    },
+    "cs4_5": {
+      "desc": "CSHS Tổ 141: Ơ... trong túi nó rơi ra tấm VOUCHER GIẢM 50% gian hàng MPC!",
+      "hint": "Ngạc nhiên, hài hước"
+    },
+    "cs4_6": {
+      "desc": "Cô bán bánh tráng: Voucher MPC hả? Giảm nửa giá, bánh tráng trộn nóng hổi đây anh công an ơi!",
+      "hint": "Giọng cô bán hàng vui vẻ"
+    },
+    "csgt_intro_1": {
+      "desc": "CSGT Tổ 141: Để anh em CSGT mở đường cho! Cứ tăng ga bám sát nó!",
+      "hint": "Giọng CSGT hào sảng, có tiếng còi nền càng tốt"
+    },
+    "csgt_intro_2": {
+      "desc": "CSHS Tổ 141: Nhận rõ! Toàn đội tăng tốc!",
+      "hint": "Giọng nam dứt khoát"
+    },
+    "cs2_1": {
+      "desc": "Tên cướp: Liều mạng ghê! Thử né bom, phóng lợn với đinh của tao xem!",
+      "hint": "Giọng cướp thách thức, cười khẩy"
+    },
+    "cs2_2": {
+      "desc": "Bám sát 60 giây — né toàn bộ đồ cướp ném!",
+      "hint": "Giọng dẫn truyện"
+    },
+    "cs3_1": {
+      "desc": "Tên cướp: Chết tiệt — cốp trống rỗng, hết sạch đạn rồi!",
+      "hint": "Giọng cướp hoảng hốt"
+    },
+    "cs3_2": {
+      "desc": "Hai xe lao lên đường đê vắng — BẤM LIÊN TỤC ĐỂ HÚC NGÃ CƯỚP!",
+      "hint": "Giọng dẫn truyện gấp gáp"
+    },
+    "cs5a_1": {
+      "desc": "Cú va chạm hất văng người khỏi xe giữa phố đêm!",
+      "hint": "Giọng dẫn truyện tiếc nuối"
+    },
+    "cs5a_2": {
+      "desc": "Tên cướp: Haha! Chậm quá mấy chú ơi!",
+      "hint": "Giọng cướp chế giễu"
+    },
+    "cs5b_1": {
+      "desc": "Tên cướp: Haha chậm quá mấy chú ơi! Hẹn gặp lại nhé!",
+      "hint": "Giọng cướp chế giễu, xa dần"
+    },
+    "thief_rest": {
+      "desc": "Tên cướp: Hộc... hộc... mệt quá!",
+      "hint": "Thở dốc, mệt mỏi"
+    },
+    "thief_rest_end": {
+      "desc": "Tên cướp: Á! 141 tới sát rồi!",
+      "hint": "Hốt hoảng"
+    }
   }
 }

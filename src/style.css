@@ -1052,3 +1052,22 @@ body,
 .cine-skip.hidden {
   display: none;
 }
+
+.cine-flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+.cine-flash.go {
+  animation: cine-flash 0.7s ease-out;
+}
+@keyframes cine-flash {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

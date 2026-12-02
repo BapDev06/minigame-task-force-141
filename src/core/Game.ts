@@ -27,6 +27,7 @@ import { CollisionSystem } from '../systems/CollisionSystem';
 import { CutsceneSystem, type CutsceneContext } from '../systems/CutsceneSystem';
 import { FxSystem } from '../systems/FxSystem';
 import { WeatherSystem } from '../systems/WeatherSystem';
+import { MenuScene } from '../systems/MenuScene';
 import { GraphicsSystem, castShadows } from '../systems/GraphicsSystem';
 import { updateOutlines } from '../systems/HighlightOutline';
 import { HazardWarning } from '../systems/HazardWarning';
@@ -84,6 +85,7 @@ export class Game {
   private readonly graphics: GraphicsSystem;
   private readonly hemiLight: THREE.HemisphereLight;
   private readonly crowd: RoadsideCrowd;
+  private readonly menuScene: MenuScene;
   private readonly hazards: HazardWarning;
   private readonly sabotage = new ThiefSabotage();
   private slideSparkTimer = 0;
@@ -336,6 +338,7 @@ export class Game {
     this.road = new Road();
     this.scene.add(this.road.group);
     this.crowd = new RoadsideCrowd(this.scene);
+    this.menuScene = new MenuScene(this.scene);
     this.weather = new WeatherSystem(this.scene, this.hemiLight, {
       setRain: (a) => this.audio.setRain(a),
       thunder: () => this.audio.playThunder(),
@@ -546,6 +549,8 @@ export class Game {
   private cutsceneCtx(): CutsceneContext {
     return {
       scene: this.scene,
+      camera: this.camera,
+      menu: this.menuScene,
       player: this.player,
       thief: this.thief,
       sfx: (name) => {
@@ -581,6 +586,8 @@ export class Game {
         this.thief.attachCharacter();
         this.buffs.attachModels();
         this.crowd.init();
+        this.menuScene.init();
+        this.menuScene.applyRoad(this.road);
         this.applyQualityProfile(Storage.getSettings());
         castShadows(this.player.group);
         castShadows(this.thief.group);
@@ -595,6 +602,11 @@ export class Game {
   private showMenu(): void {
     this.reviveOffer.hide();
     this.cutscenes.cancelAll();
+    if (this.state.current !== 'Boot' && this.state.current !== 'Menu') this.resetWorldState(this.mode);
+    this.parkPlayerForMenu();
+    this.camera.fov = 50;
+    this.camera.updateProjectionMatrix();
+    this.menuScene.start(this.camera);
     this.audio.stopMusic(0.4);
     this.audio.updateEngine(0, false, 0.016, false);
     this.input.setEnabled(false);
@@ -604,12 +616,24 @@ export class Game {
     this.updateDebugOverlay();
   }
 
+  /** Ở menu: xe CSHS đỗ sát lề trước đồn công an, người chưa lên xe */
+  private parkPlayerForMenu(): void {
+    this.player.visualOverride = true;
+    this.player.group.position.copy(this.menuScene.bikeSpot);
+    this.player.group.rotation.set(0, 0, 0);
+    if (this.player.character) this.player.character.foxGroup.visible = false;
+    this.menuScene.setActorsVisible(true);
+  }
+
   private startRun(mode: GameMode): void {
     this.audio.unlock();
     if (history.state?.cd141 !== 'play') history.pushState({ cd141: 'play' }, '');
     this.mode = mode;
+    const fromMenu = this.state.is('Menu');
     this.screens.showTutorialIfNeeded(() => {
-      this.resetWorldState(mode);
+      this.menuScene.stop();
+      this.resetWorldState(mode, fromMenu);
+      if (fromMenu && mode === 'casual') this.parkPlayerForMenu();
       this.screens.hideAll();
       this.hud.setVisible(false);
 
@@ -643,7 +667,7 @@ export class Game {
     });
   }
 
-  private resetWorldState(mode: GameMode): void {
+  private resetWorldState(mode: GameMode, keepWeather = false): void {
     this.cutscenes.cancelAll();
     this.audio.stopMusic(0.2);
     this.shakeTimer = 0;
@@ -675,8 +699,11 @@ export class Game {
     this.player.setBlinking(false, 0);
     this.thief.reset();
     this.road.reset();
+    this.menuScene.applyRoad(this.road);
     this.crowd.reset();
-    this.weather.randomize(this.rng, Storage.getSettings().quality === 'low');
+    if (!keepWeather) this.weather.randomize(this.rng, Storage.getSettings().quality === 'low');
+    this.player.visualOverride = false;
+    this.cutscenes.clearStolen();
     this.segments.setSuppressObstacles(false);
     this.segments.reset();
     this.hud.reset();
@@ -933,6 +960,8 @@ export class Game {
     });
 
     this.state.transition(reason === 'win' ? 'Win' : 'GameOver');
+    this.hud.setVisible(false);
+    this.cutscenes.startTableau(reason === 'win' ? 'win' : 'lose', this.cutsceneCtx());
     this.screens.showResult(summary, {
       mode: this.mode,
       loopReached: this.phase.loop,
@@ -998,10 +1027,20 @@ export class Game {
       this.shakeTimer = Math.max(0, this.shakeTimer - dt);
     }
 
+    if (this.state.is('Menu')) {
+      this.menuScene.update(dt, this.camera, this.fx);
+      this.fx.update(dt);
+    }
+    if (this.state.is('GameOver') || this.state.is('Win')) {
+      this.cutscenes.updateTableau(dt, this.camera);
+      this.fx.update(dt);
+    }
     if (!this.state.is('Playing')) {
       this.audio.updateEngine(0, false, dt, false);
       return;
     }
+    // Qua khỏi phố xuất phát thì ẩn cảnh đời thường cho nhẹ máy
+    if (this.player.z < -40) this.menuScene.setActorsVisible(false);
 
     this.blinkClock += dt;
     this.fx.update(dt);
@@ -1196,7 +1235,7 @@ export class Game {
     this.weather.update(this.loop.lastFrameDelta, this.camera);
     const renderAlpha = this.state.is('Playing') ? alpha : 1;
     this.player.syncVisual(renderAlpha);
-    if (!this.cutscenes.isPlaying) {
+    if (!this.cutscenes.controlsCamera && !this.menuScene.isActive) {
       this.syncCameraAndHeadlight(this.player.renderX, this.player.renderY, this.player.renderZ);
     }
     this.graphics.follow(this.player.renderX, this.player.renderZ, this.camera.position.distanceTo(this.player.group.position));

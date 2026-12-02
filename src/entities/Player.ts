@@ -28,6 +28,8 @@ export class Player {
   private readonly disposableMaterials: THREE.Material[] = [];
 
   character: CharacterInstance | null = null;
+  /** Cutscene điều khiển vị trí xe (bỏ qua đồng bộ theo vị trí logic) */
+  visualOverride = false;
   groundFn: GroundFn | null = null;
 
   private _x = LaneSystem.laneToX(PLAYER.START_LANE);
@@ -335,6 +337,8 @@ export class Player {
     this._renderX = THREE.MathUtils.lerp(this.prevX, this._x, alpha);
     this._renderY = THREE.MathUtils.lerp(this.prevY, this._y, alpha);
     this._renderZ = THREE.MathUtils.lerp(this.prevZ, this._z, alpha);
+    // Cutscene đang tự đặt vị trí / tư thế xe
+    if (this.visualOverride) return;
     this.group.position.set(this._renderX, this._renderY, this._renderZ);
 
     // Nghiêng khi đổi làn / lắc biên

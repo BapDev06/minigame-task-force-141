@@ -687,6 +687,17 @@ export const PAUSE = {
   RESUME_RAMP_SEC: 1.4,
 } as const;
 
+/** Phố xuất phát: đồn công an + cảnh đời thường ở menu */
+export const MENU_SCENE = {
+  /** Đồn công an ở lề phải, phía sau vạch xuất phát */
+  STATION_Z: 16,
+  /** Xe CSHS đỗ sát lề trước cửa đồn */
+  BIKE_X: 2.3,
+  /** Mỗi góc máy menu giữ bao lâu & thời gian chuyển góc */
+  SHOT_SEC: 7,
+  BLEND_SEC: 1.8,
+} as const;
+
 /** Hiệu ứng hạt */
 export const FX = {
   MAX_HOT: 500,
