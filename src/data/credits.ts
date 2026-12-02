@@ -4,7 +4,7 @@
  */
 export const CREDITS: ReadonlyArray<{ title: string; lines: readonly string[] }> = [
   { title: 'Chiến Dịch 141', lines: ['Mini game rượt đuổi xuyên phố đêm Việt Nam'] },
-  { title: 'Phát triển', lines: ['Thanh Trieu Nguyen', 'Ngo Nhat Tuan'] },
+  { title: 'Phát triển', lines: ['Nguyễn Thanh Triều', 'Ngô Nhật Tuấn', 'Dư Đặng Thanh Ngân', 'Anh Lao đe và chị Gehihi'] },
   { title: 'Nhân vật & mô hình 3D', lines: ['Đội ngũ Tổ 141'] },
   {
     title: 'Mã nguồn mở',

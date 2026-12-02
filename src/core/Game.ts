@@ -789,13 +789,25 @@ export class Game {
 
     if (endedPhase === 1) {
       this.score.applyPhase1GapBonus(finalGap);
+      // Dọn đường trống để 2 xe tiếp tục chạy song song mượt sang Phase 2
+      this.hud.setVisible(false);
+      this.hazards.clear();
+      this.segments.setSuppressObstacles(true);
+      this.segments.clearAndRefillAhead(this.player.z, 10);
       this.cutscenes.play('CS2', this.cutsceneCtx(), () => {
         this.camera.fov = CAMERA.FOV;
         this.camera.updateProjectionMatrix();
+        this.camOffsetY = CAMERA.PHASE2_OFFSET_Y;
+        this.camOffsetZ = CAMERA.PHASE2_OFFSET_Z;
+        this.camLookAheadZ = CAMERA.PHASE2_LOOK_AHEAD_Z;
+        this.cameraX = this.player.x * CAMERA.FOLLOW_X_FACTOR;
+        this.cameraRoll = 0;
+        this.segments.setSuppressObstacles(false);
         this.phase.startPhase(2);
         this.audio.startMusic('phase2');
         this.buffs.resetPityForPhase();
-        this.segments.clearAndRefillAhead(this.player.z);
+        this.segments.clearAndRefillAhead(this.player.z, 48);
+        this.hud.setVisible(true);
         this.phase.resumeClock();
         this.input.setEnabled(true);
         this.state.transition('Playing');
@@ -1035,14 +1047,16 @@ export class Game {
       dt *= this.resumeScale * this.resumeScale * (3 - 2 * this.resumeScale) * 0.9 + 0.1;
     }
     if (this.state.is('Cutscene')) {
-      // Trong cutscene CSGT_INTRO, cho đường & 2 xe CSGT chạy nhẹ để thấy xe phóng lên hộ tống
-      if (this.cutscenes.currentId === 'CSGT_INTRO') {
-        const cruise = Math.max(12, this.speed * 0.75);
+      // Trong CSGT_INTRO & CS2, tiếp tục chạy mượt trên đường trống thay vì đứng hình
+      if (this.cutscenes.currentId === 'CSGT_INTRO' || this.cutscenes.currentId === 'CS2') {
+        const isCs2 = this.cutscenes.currentId === 'CS2';
+        const cruise = isCs2 ? Math.max(24, this.speed) : Math.max(12, this.speed * 0.75);
         this.player.update(dt, cruise);
         this.road.update(this.player.z);
+        this.crowd.update(dt, this.player.z, this.road, this.rng);
         this.buffs.update(dt, this.player.x, this.player.y, this.player.z, cruise);
         this.segments.update(dt, {
-          csgtActive: true,
+          csgtActive: !isCs2 || this.buffs.isCsgtActive,
           vacuumActive: this.buffs.isVacuumActive,
           doubleActive: this.buffs.isDoubleActive,
           playerX: this.player.x,
@@ -1050,6 +1064,7 @@ export class Game {
           playerZ: this.player.z,
           speed: cruise,
         });
+        if (isCs2) this.audio.updateEngine(cruise, true, dt, true);
       }
       this.fx.update(dt * this.cutscenes.timeScale);
       if (this.cutscenes.isPlaying) {
@@ -1284,10 +1299,16 @@ export class Game {
 
   private render(alpha: number): void {
     this.weather.update(this.loop.lastFrameDelta, this.camera);
-    const renderAlpha = this.state.is('Playing') ? alpha : 1;
+    const isRollingCutscene =
+      this.state.is('Cutscene') &&
+      (this.cutscenes.currentId === 'CS2' || this.cutscenes.currentId === 'CSGT_INTRO');
+    const renderAlpha = this.state.is('Playing') || isRollingCutscene ? alpha : 1;
     this.player.syncVisual(renderAlpha);
     if (!this.cutscenes.controlsCamera && !this.menuScene.isActive) {
       this.syncCameraAndHeadlight(this.player.renderX, this.player.renderY, this.player.renderZ);
+    } else if (isRollingCutscene) {
+      this.headlight.position.set(this.player.renderX, this.player.renderY + 1.05, this.player.renderZ - PLAYER.LENGTH / 2);
+      this.headlightTarget.position.set(this.player.renderX, 0.1, this.player.renderZ - 18);
     }
     this.graphics.follow(this.player.renderX, this.player.renderZ, this.camera.position.distanceTo(this.player.group.position));
     this.graphics.render();

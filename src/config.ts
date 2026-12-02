@@ -616,7 +616,7 @@ export const CROWD = {
  * Để trống URL = tắt tính năng. Có thể đặt lúc build bằng biến môi trường VITE_CLUB_URL (ưu tiên hơn).
  */
 export const CLUB = {
-  URL: '',
+  URL: 'https://www.facebook.com/CLBLapTrinhTrenThietBiDiDong?action=like',
   NAME: 'CLB Chiến Dịch 141',
   /** Bất tử sau khi hồi sinh (giây) */
   REVIVE_INVINCIBLE_SEC: 2.5,

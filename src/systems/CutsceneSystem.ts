@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CAMERA, CUTSCENE, ROAD } from '../config';
+import { CAMERA, CUTSCENE, PHASE_2, ROAD } from '../config';
 import { AnimationLibrary } from '../characters/AnimationLibrary';
 import { CharacterFactory, type CharacterInstance, type FoxRole } from '../characters/CharacterFactory';
 import { animateDog, attachToHand, makeBackpack, makeBanhTrang, makeDog, makePhone, makePurse, makeVoucher, setDogClip } from '../entities/StoryProps';
@@ -574,35 +574,105 @@ export class CutsceneSystem {
       }
 
       case 'CS2': {
+        // Hai xe tiếp tục chạy mượt trên đường trống, áp sát song song nhìn nhau rồi cướp rồ ga sang Phase 2
+        const side = player.x > 0.3 ? -1 : 1;
+        const sideX = THREE.MathUtils.clamp(player.x + side * 1.9, -ROAD.LANE_WIDTH, ROAD.LANE_WIDTH);
+        const startThiefX = thief.worldX;
+        const startGap = Math.max(4, Math.min(28, player.z - thief.worldZ));
+        const endGap = PHASE_2.THIEF_VISUAL_MIN;
+
+        this.finalize = () => {
+          if (player.character) player.character.foxGroup.rotation.y = Math.PI;
+          thief.visualRoot.rotation.set(0, 0, 0);
+          thief.placeAt(THREE.MathUtils.clamp(thief.worldX, -ROAD.LANE_WIDTH, ROAD.LANE_WIDTH), player.z - endGap);
+        };
+
         return [
           {
-            duration: 1.9,
+            duration: 1.5,
             title: 'GIAI ĐOẠN 2 — ÁP SÁT',
+            speaker: 'CSHS Tổ 141',
+            subtitle: 'Bắt kịp rồi! Dừng xe lại ngay!',
+            anchor: 'player',
+            fromPos: [side * 3.3, 1.55, -5.0],
+            toPos: [side * 2.7, 1.45, -2.4],
+            fromLook: [side * 0.85, 1.05, -1.6],
+            toLook: [side * 0.9, 1.05, -0.9],
+            fromFov: 44,
+            toFov: 38,
+            ease: 'inOut',
+            onEnter: () => {
+              c.sfx?.('whoosh');
+              c.sfx?.('rev');
+              thief.character?.controller?.playOnce('ride_look_back', 'ride_idle');
+            },
+            onUpdate: (t, dt) => {
+              const e = EASE.out(t);
+              const tx = THREE.MathUtils.lerp(startThiefX, sideX, e);
+              const gap = THREE.MathUtils.lerp(startGap, 1.9, e);
+              thief.placeAt(tx, player.z - gap);
+              thief.animateOnly(dt, 26);
+              // Hai con cáo nghiêng đầu/thân nhìn nhau khi chạy song song
+              thief.visualRoot.rotation.y = -side * 0.22 * e;
+              if (player.character) {
+                player.character.foxGroup.rotation.y = Math.PI + side * 0.34 * e;
+              }
+            },
+          },
+          {
+            duration: 1.6,
             speaker: 'Tên cướp',
             subtitle: 'Liều mạng ghê! Thử né bom, phóng lợn với đinh của tao xem!',
             anchor: 'thief',
-            fromPos: [-2.6, 1.6, 4.2],
-            toPos: [2.2, 1.8, 3.4],
+            fromPos: [-side * 2.2, 1.5, 3.6],
+            toPos: [side * 2.1, 1.7, 4.3],
             fromLook: [0, 1.0, 0],
-            toLook: [0, 1.0, 0],
-            fromFov: 44,
+            toLook: [-side * 0.3, 1.0, 0.4],
+            fromFov: 42,
             toFov: 48,
+            ease: 'inOut',
             onEnter: () => {
               thief.playThrow();
               c.sfx?.('laugh');
+              c.sfx?.('rev');
+              c.fx?.smokePuff(thief.worldX, 0.25, thief.worldZ + 0.9, 10, 0xcbd5e1, 0.65, 1.2);
+            },
+            onUpdate: (t, dt) => {
+              const e = EASE.inOut(t);
+              const tx = THREE.MathUtils.lerp(sideX, 0, e * 0.6);
+              const gap = THREE.MathUtils.lerp(1.9, 11.5, e);
+              thief.placeAt(tx, player.z - gap);
+              thief.animateOnly(dt, 30);
+              thief.visualRoot.rotation.y = THREE.MathUtils.lerp(-side * 0.22, 0, e);
+              if (player.character) {
+                player.character.foxGroup.rotation.y = Math.PI + side * 0.34 * (1 - e * 0.5);
+              }
+              if (Math.random() < 0.35) {
+                c.fx?.smokePuff(thief.worldX, 0.25, thief.worldZ + 0.9, 2, 0xcbd5e1, 0.5, 1.0);
+              }
             },
           },
           {
             duration: 1.3,
             subtitle: 'Bám sát 60 giây — né toàn bộ đồ cướp ném!',
             anchor: 'player',
-            fromPos: [2.4, 2.8, 4.6],
+            fromPos: [side * 2.3, 2.6, 4.6],
             toPos: [0, CAMERA.PHASE2_OFFSET_Y, CAMERA.PHASE2_OFFSET_Z],
-            fromLook: [0, 1.0, -8],
+            fromLook: [0, 1.0, -9],
             toLook: [0, CAMERA.LOOK_AT_Y, CAMERA.PHASE2_LOOK_AHEAD_Z],
             fromFov: 50,
             toFov: CAMERA.FOV,
             ease: 'out',
+            onUpdate: (t, dt) => {
+              const e = EASE.out(t);
+              const tx = THREE.MathUtils.lerp(sideX * 0.4, 0, e);
+              const gap = THREE.MathUtils.lerp(11.5, endGap, e);
+              thief.placeAt(tx, player.z - gap);
+              thief.animateOnly(dt, 32);
+              if (player.character) {
+                player.character.foxGroup.rotation.y = Math.PI + side * 0.17 * (1 - e);
+              }
+            },
           },
         ];
       }
