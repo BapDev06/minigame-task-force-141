@@ -77,6 +77,9 @@ export class HazardWarning {
   private readonly timers = [0, 0, 0];
   private readonly kinds: HazardKind[] = ['lane', 'lane', 'lane'];
   private readonly materials: Record<HazardKind, THREE.SpriteMaterial>;
+  /** Biển neo cố định tại vị trí sắp có vật đổ (nháy 3 lần trước khi vật xuất hiện) */
+  private readonly markers: THREE.Sprite[] = [];
+  private readonly markerTimers = [0, 0, 0];
   private readonly textures: THREE.Texture[] = [];
 
   constructor(scene: THREE.Scene) {
@@ -93,6 +96,22 @@ export class HazardWarning {
       s.renderOrder = 10;
       scene.add(s);
       this.sprites.push(s);
+      const m = new THREE.Sprite(this.materials.lane);
+      m.scale.set(1.5, 1.87, 1);
+      m.visible = false;
+      m.renderOrder = 10;
+      scene.add(m);
+      this.markers.push(m);
+    }
+  }
+
+  /** Dấu cảnh báo nháy 3 lần ngay trên chỗ sắp có vật đổ / xuất hiện */
+  markAt(lanes: readonly LaneIndex[], z: number, kind: HazardKind): void {
+    for (const l of lanes) {
+      const m = this.markers[l];
+      m.material = this.materials[kind];
+      m.position.set(LaneSystem.laneToX(l), 2.6, z);
+      this.markerTimers[l] = HAZARD.BLINK_COUNT * HAZARD.BLINK_PERIOD;
     }
   }
 
@@ -108,10 +127,20 @@ export class HazardWarning {
     for (let i = 0; i < 3; i++) {
       this.timers[i] = 0;
       this.sprites[i].visible = false;
+      this.markerTimers[i] = 0;
+      this.markers[i].visible = false;
     }
   }
 
   update(dt: number, playerZ: number, playerY: number): void {
+    for (let i = 0; i < 3; i++) {
+      const m = this.markers[i];
+      if (this.markerTimers[i] > 0) {
+        this.markerTimers[i] = Math.max(0, this.markerTimers[i] - dt);
+        const el = HAZARD.BLINK_COUNT * HAZARD.BLINK_PERIOD - this.markerTimers[i];
+        m.visible = this.markerTimers[i] > 0 && el % HAZARD.BLINK_PERIOD < HAZARD.BLINK_PERIOD * 0.65;
+      } else m.visible = false;
+    }
     for (let i = 0; i < 3; i++) {
       const s = this.sprites[i];
       if (this.timers[i] <= 0) {
@@ -127,6 +156,7 @@ export class HazardWarning {
 
   dispose(): void {
     for (const s of this.sprites) s.removeFromParent();
+    for (const m of this.markers) m.removeFromParent();
     for (const m of Object.values(this.materials)) m.dispose();
     for (const t of this.textures) t.dispose();
   }

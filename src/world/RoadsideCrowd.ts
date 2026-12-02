@@ -25,6 +25,15 @@ export class RoadsideCrowd {
   readonly group = new THREE.Group();
   private readonly walkers: Walker[] = [];
   private inited = false;
+  /** Số người được dùng (đồ họa thấp dùng ít hơn) */
+  private activeCount: number = CROWD.COUNT;
+
+  setActiveCount(n: number): void {
+    this.activeCount = Math.max(0, Math.min(CROWD.COUNT, n));
+    this.walkers.forEach((w, i) => {
+      if (i >= this.activeCount) w.ch.root.visible = false;
+    });
+  }
 
   constructor(scene: THREE.Scene) {
     this.group.name = 'RoadsideCrowd';
@@ -66,7 +75,8 @@ export class RoadsideCrowd {
 
   update(dt: number, playerZ: number, road: Road, rng: Rng): void {
     if (!this.inited) return;
-    for (const w of this.walkers) {
+    for (let i = 0; i < this.activeCount && i < this.walkers.length; i++) {
+      const w = this.walkers[i];
       // Ra sau camera → đưa lên phía trước
       if (w.z > playerZ + CROWD.RECYCLE_BEHIND || w.z < playerZ - CROWD.SPAWN_MAX_AHEAD - 20) {
         this.place(w, playerZ - rng.range(CROWD.SPAWN_MIN_AHEAD, CROWD.SPAWN_MAX_AHEAD), road, rng);

@@ -558,6 +558,15 @@ export class SegmentManager {
     this.looseObstacles.push(obs);
   }
 
+  /** Có xe tải trên làn `lane` quanh z (± nửa thân xe + margin) không */
+  truckNear(lane: LaneIndex, z: number, margin: number): boolean {
+    for (const obs of this.activeObstacles) {
+      if (!obs.isTruck || obs.pushedAside || !obs.lanes.includes(lane)) continue;
+      if (Math.abs(obs.worldZ - z) < obs.spec.length / 2 + margin) return true;
+    }
+    return false;
+  }
+
   /** Độ cao mặt đỡ (dốc / nóc xe tải) tại (x, z) */
   groundHeightAt(x: number, z: number): number {
     let h = 0;

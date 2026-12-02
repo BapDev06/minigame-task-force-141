@@ -4,6 +4,7 @@ import {
   CLUB,
   COLLISION,
   FX,
+  SFX_TIMING,
   PHASE_1,
   PLAYER,
   RENDER,
@@ -80,6 +81,7 @@ export class Game {
   private readonly hazards: HazardWarning;
   private readonly sabotage = new ThiefSabotage();
   private slideSparkTimer = 0;
+  private csgtSirenTimer = 0;
   private readonly hud: Hud;
   private readonly reviveOffer: ReviveOffer;
   /** Đã dùng lượt hồi sinh của ván này chưa */
@@ -310,7 +312,6 @@ export class Game {
     this.road = new Road();
     this.scene.add(this.road.group);
     this.crowd = new RoadsideCrowd(this.scene);
-    this.fx.densityScale = Storage.getSettings().quality === 'low' ? 0.5 : 1;
 
     this.player = new Player(this.isDebug);
     this.player.onLand = (impact) => {
@@ -448,8 +449,16 @@ export class Game {
     this.audio.setMuted(settings.muted);
     this.renderer.setPixelRatio(this.getTargetPixelRatio());
     this.graphics.apply(settings);
-    this.fx.densityScale = settings.quality === 'low' ? 0.5 : 1;
+    this.applyQualityProfile(settings);
     this.onResize();
+  }
+
+  /** Mức đồ họa Thấp: bớt hạt, bớt người đi đường, tắt đèn động phụ cho đỡ giật */
+  private applyQualityProfile(settings: Readonly<SaveSettings>): void {
+    const low = settings.quality === 'low';
+    this.fx.densityScale = low ? 0.4 : 1;
+    this.crowd.setActiveCount(low ? 4 : 10);
+    this.thief.setDynamicLight(!low);
   }
 
   private cutsceneCtx(): CutsceneContext {
@@ -490,6 +499,7 @@ export class Game {
         this.thief.attachCharacter();
         this.buffs.attachModels();
         this.crowd.init();
+        this.applyQualityProfile(Storage.getSettings());
         castShadows(this.player.group);
         castShadows(this.thief.group);
         castShadows(this.buffs.group);
@@ -698,6 +708,9 @@ export class Game {
       }
 
       this.buffs.activateBuff('csgt');
+      this.csgtSirenTimer = 0;
+      this.audio.playRev();
+      setTimeout(() => this.audio.playHornBrake(), 450);
       return;
     }
 
@@ -828,8 +841,14 @@ export class Game {
     const canAct = this.phase.currentPhase === 1 && !this.phase.isThiefResting && !this.buffs.isCsgtActive;
     const ev = this.sabotage.update(dt, canAct, this.player.z, this.speed, this.rng, this.segments);
     if (!ev) return;
-    this.thief.playThrow();
-    this.hazards.show(ev.lanes, ev.hazard);
+    if (ev.phase === 'warn') {
+      // Cướp vung tay phá: chấm than nháy 3 lần đúng chỗ sắp đổ + biển cách né trên làn
+      this.thief.playThrow();
+      this.audio.playThrow();
+      this.hazards.markAt(ev.lanes, ev.z, ev.hazard);
+      this.hazards.show(ev.lanes, ev.hazard);
+      return;
+    }
     this.audio.playPoleCrash();
     // Mảnh vỡ công trình văng ra ở mép đường nơi cướp tông
     this.fx.debris(ev.impactX, 2.2, ev.z, 16, 0x9ca3af, 1.1);
@@ -894,6 +913,15 @@ export class Game {
         return ok;
       });
       this.input.update(dt);
+    }
+
+    // Còi hụ CSGT lặp lại suốt lúc Dọn đường
+    if (this.buffs.isCsgtActive) {
+      this.csgtSirenTimer -= dt;
+      if (this.csgtSirenTimer <= 0) {
+        this.csgtSirenTimer = SFX_TIMING.CSGT_SIREN_INTERVAL;
+        this.audio.playSiren();
+      }
     }
 
     // Chui = drift cà gác chân xuống đường: tóe lửa
@@ -975,6 +1003,8 @@ export class Game {
           if (type === 'rocket') this.audio.playRocket();
           else this.audio.playThrow();
         },
+        groundAt: (x, z) => this.segments.groundHeightAt(x, z),
+        truckNear: (lane, z) => this.segments.truckNear(lane, z, 16),
         onExplode: (x, z) => {
           this.fx.explosion(x, 0.2, z);
           this.audio.playExplosion();

@@ -20,6 +20,8 @@ const ACTIONS: readonly SabotageAction[] = [
 ];
 
 export interface SabotageEvent {
+  /** 'warn': dấu chấm than nháy tại chỗ, 'drop': vật đổ xuống thật */
+  phase: 'warn' | 'drop';
   type: ObstacleType;
   lanes: LaneIndex[];
   z: number;
@@ -37,9 +39,12 @@ export interface SabotageEvent {
  */
 export class ThiefSabotage {
   private timer: number = DROP.START_SEC;
+  /** Vụ phá đã báo trước, chờ đổ */
+  private pending: (SabotageEvent & { delay: number }) | null = null;
 
   reset(): void {
     this.timer = DROP.START_SEC;
+    this.pending = null;
   }
 
   /** Trả về sự kiện phá hoại nếu vừa xảy ra trong bước này */
@@ -51,21 +56,30 @@ export class ThiefSabotage {
     rng: Rng,
     segments: SegmentManager,
   ): SabotageEvent | null {
+    // Vụ đã báo trước: đếm lùi rồi đổ thật (kể cả khi pha vừa đổi, vì dấu cảnh báo đã hiện)
+    if (this.pending) {
+      this.pending.delay -= dt;
+      if (this.pending.delay > 0) return null;
+      const ev = this.pending;
+      this.pending = null;
+      segments.spawnDynamicObstacle(ev.type, ev.lanes, ev.z, true, ev.side);
+      return { ...ev, phase: 'drop' };
+    }
     if (!canAct) return null;
     this.timer -= dt;
     if (this.timer > 0) return null;
     this.timer = rng.range(DROP.INTERVAL_MIN, DROP.INTERVAL_MAX);
 
     // Rơi trước mặt ~1,5 giây để kịp thấy vật đổ và phản ứng
-    const z = playerZ - Math.max(28, speed * 1.5);
+    const z = playerZ - Math.max(40, speed * (1.5 + DROP.WARN_LEAD_SEC));
     if (!segments.isAreaClear(z, DROP.CLEAR_RADIUS)) return null;
 
     const action = this.pickWeighted(rng);
     const lanes = [...rng.pick(action.lanes)];
     const side: -1 | 1 = rng.next() < 0.5 ? -1 : 1;
-    segments.spawnDynamicObstacle(action.type, lanes, z, true, side);
     const avoid = OBSTACLES[action.type].avoid;
-    return {
+    const ev: SabotageEvent = {
+      phase: 'warn',
       type: action.type,
       lanes,
       z,
@@ -73,6 +87,8 @@ export class ThiefSabotage {
       impactX: side * (ROAD.WIDTH / 2 + 1.2),
       hazard: avoid === 'jump' ? 'jump' : avoid === 'slide' ? 'duck' : 'lane',
     };
+    this.pending = { ...ev, delay: DROP.WARN_LEAD_SEC };
+    return ev;
   }
 
   private pickWeighted(rng: Rng): SabotageAction {

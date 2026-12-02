@@ -42,7 +42,8 @@ export const SPEED = {
 
 export const PHASE_1 = {
   /** Tổng thời lượng Phase 1 (giây) */
-  DURATION: 120,
+  /** Rút còn 90s (bản gốc 120s) cho đỡ dài */
+  DURATION: 90,
   /** Tốc độ tăng theo bậc mỗi 15s: 14 -> 26 m/s */
   /** Cường hóa: nhanh hơn GDD gốc (14→26) */
   START_SPEED: 16,
@@ -55,13 +56,13 @@ export const PHASE_1 = {
   /** Tốc độ thu hẹp gap tự nhiên trong lúc truy đuổi bình thường (m/s) */
   GAP_NATURAL_CLOSE_RATE: 0.55,
   /** Mốc thời gian cướp dừng nghỉ mệt (giây) và thời gian nghỉ tối đa */
-  REST_TIMES: [45, 90] as readonly number[],
+  REST_TIMES: [35, 70] as readonly number[],
   REST_MAX_DURATION: 6,
   /** Sau khi nghỉ mệt, cướp rồ ga giãn nhẹ trong thời gian ngắn để không bị dính chặt 30m */
   POST_REST_BOOST_DURATION: 2.2,
   POST_REST_BOOST_RATE: 14,
   /** Mốc chuyển khu vực Thành thị -> Khu dân cư (giây) */
-  BIOME_SWITCH_TIME: 60,
+  BIOME_SWITCH_TIME: 45,
   /** Chiều dài segment cổng chào chuyển khu vực (mét) */
   TRANSITION_GATE_LENGTH: 40,
 } as const;
@@ -90,7 +91,7 @@ export const PHASE_2 = {
   BOMB_HIT_HALF_LENGTH: 2.4,
   /** Súng phóng lựu: đạn bay chậm từ đúng vị trí xe cướp về phía người chơi (tốc độ tương đối m/s) */
   /** Phóng lợn lao rất nhanh; bù lại cướp ngắm lâu hơn (biển cảnh báo nháy 3 lần trước) */
-  ROCKET_REL_SPEED: 34,
+  ROCKET_REL_SPEED: 42,
   ROCKET_WINDUP_SEC: 0.9,
   ROCKET_Y: 1.0,
   ROCKET_HALF_WIDTH: 0.45,
@@ -643,6 +644,12 @@ export const CUTSCENE = {
   SKIP_ARM_SEC: 1.2,
 } as const;
 
+/** Âm thanh nhịp gameplay */
+export const SFX_TIMING = {
+  /** Còi hụ CSGT lặp lại trong lúc Dọn đường */
+  CSGT_SIREN_INTERVAL: 1.4,
+} as const;
+
 /** Hiệu ứng hạt */
 export const FX = {
   MAX_HOT: 500,
@@ -709,6 +716,8 @@ export const DROP = {
   CLEAR_RADIUS: 10,
   /** Thời gian cột điện đổ xuống (giây) */
   POLE_FALL_SEC: 0.6,
+  /** Dấu chấm than nháy ở chỗ sắp đổ trước khi vật xuất hiện (giây) */
+  WARN_LEAD_SEC: 0.9,
 } as const;
 
 /** Chế độ Endless: vòng = Truy đuổi 60s + Áp sát 30s */

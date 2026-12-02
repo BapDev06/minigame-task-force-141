@@ -78,6 +78,11 @@ export class Thief {
   get isResting(): boolean {
     return this._isResting;
   }
+  /** Đồ họa thấp: tắt PointLight đuôi xe (mỗi đèn động làm nặng mọi vật liệu) */
+  setDynamicLight(on: boolean): void {
+    this.tailLightGlow.visible = on;
+  }
+
   get bagMesh(): THREE.Mesh {
     return this.bag;
   }

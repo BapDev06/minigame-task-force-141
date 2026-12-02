@@ -457,14 +457,21 @@ export class AudioSystem {
   /** Xe ngã tư lao ra: bóp còi + phanh rít */
   playHornBrake(): void {
     if (this.playFile('horn_brake')) return;
-    this.playTone(392, 'square', 0.35, 0.09, 380);
-    this.playTone(494, 'square', 0.35, 0.07, 480);
-    setTimeout(() => this.playNoise(0.6, 0.3, 'bandpass', 2600, 1800, 7), 120);
+    // Còi ô tô 2 nhịp + phanh rít dài
+    this.playTone(392, 'square', 0.28, 0.16, 380);
+    this.playTone(494, 'square', 0.28, 0.13, 480);
+    setTimeout(() => {
+      this.playTone(392, 'square', 0.35, 0.16, 380);
+      this.playTone(494, 'square', 0.35, 0.13, 480);
+    }, 300);
+    setTimeout(() => this.playNoise(0.9, 0.45, 'bandpass', 2600, 1500, 7), 150);
   }
 
   playThrow(): void {
     if (this.playFile('throw')) return;
-    this.playNoise(0.22, 0.2, 'bandpass', 900, 2400, 3);
+    // Vung tay (gió) + tiếng vật nặng bay vút
+    this.playNoise(0.3, 0.42, 'bandpass', 700, 2600, 2.5);
+    this.playTone(260, 'triangle', 0.25, 0.16, 120);
   }
 
   dispose(): void {
