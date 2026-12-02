@@ -701,15 +701,15 @@ export class CutsceneSystem {
             duration: 1.7,
             speaker: 'Tên cướp',
             subtitle: 'Haha! Chậm quá mấy chú ơi!',
-            anchor: 'player',
+            // Máy quay từ trên cao chúc xuống tên cướp (giữa lòng đường, không bị cây / nhà che)
+            anchor: 'thief',
             lookAnchor: 'thief',
-            orbit: { radius: 5.5, height: 5.2, a0: 0.4, a1: 1.1 },
-            fromPos: [0, 0, 0],
-            toPos: [0, 0, 0],
-            fromLook: [0, 1.0, 0],
-            toLook: [0, 1.0, 0],
-            fromFov: 46,
-            toFov: 36,
+            fromPos: [0, 14, 7],
+            toPos: [0, 10, 4.5],
+            fromLook: [0, 0.6, -1.5],
+            toLook: [0, 0.6, -2.5],
+            fromFov: 50,
+            toFov: 42,
             onEnter: () => {
               c.sfx?.('laugh');
             },
