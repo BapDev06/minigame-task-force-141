@@ -247,3 +247,4 @@ Hai bên cùng làm Phase 7. Nền giữ bản của nhánh này (đã có đủ
 - **Phím debug** của đồng đội: `M` (+5.000.000đ vào ví), `N` (Endless: nhảy lên vòng 13, 40 m/s).
 - Bỏ `src/ui/Dialogue.ts` (hộp thoại EV-CSGT 10s đã được thay bằng cutscene camera) và sự kiện `endless:stageChange` không còn ai dùng.
 - Giữ `Storage` có version của nhánh này (cùng key `cd141.save`, có thêm `tutorialSeen`, `settings`), vẫn migrate từ các key `cd141.*` cũ.
+- `vite.config.ts`: `base` đổi sang `'./'` (đường dẫn tương đối) để thư mục `dist` mở được ở mọi server tĩnh lẫn GitHub Pages; model/nhạc vẫn tải qua `import.meta.env.BASE_URL`.
