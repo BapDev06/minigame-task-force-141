@@ -89,7 +89,9 @@ export const PHASE_2 = {
   /** Bom ném vòng cầu từ xe cướp, rơi xuống trước mặt người chơi; nổ khi người chơi chạy tới */
   BOMB_HIT_HALF_LENGTH: 2.4,
   /** Súng phóng lựu: đạn bay chậm từ đúng vị trí xe cướp về phía người chơi (tốc độ tương đối m/s) */
-  ROCKET_REL_SPEED: 10,
+  /** Phóng lợn lao rất nhanh; bù lại cướp ngắm lâu hơn (biển cảnh báo nháy 3 lần trước) */
+  ROCKET_REL_SPEED: 34,
+  ROCKET_WINDUP_SEC: 0.9,
   ROCKET_Y: 1.0,
   ROCKET_HALF_WIDTH: 0.45,
   ROCKET_HALF_HEIGHT: 0.32,
@@ -611,6 +613,21 @@ export const CLUB = {
   REVIVE_INVINCIBLE_SEC: 2.5,
   /** Dọn vật cản phía trước khi hồi sinh (mét) */
   REVIVE_CLEAR_AHEAD: 60,
+} as const;
+
+/** Viền phát sáng quanh vật thể (inverted hull) */
+export const OUTLINE = {
+  /** Đỏ: đồ nguy hiểm (thùng phuy, bom, phóng lợn, két bia) */
+  DANGER_COLOR: 0xff2a2a,
+  /** Xanh lá nhạt: vật phẩm buff */
+  BUFF_COLOR: 0x5cff8a,
+  THICKNESS: 0.045,
+  OPACITY: 0.85,
+  PULSE_SPEED: 7,
+  /** Vật cản segment được tô viền đỏ + báo biển cảnh báo khi tới gần */
+  DANGER_OBSTACLES: ['barrels'] as readonly string[],
+  /** Hiện biển cảnh báo khi còn cách vật nguy hiểm bấy nhiêu giây */
+  WARN_LEAD_SEC: 1.7,
 } as const;
 
 /** Hiệu ứng hạt */

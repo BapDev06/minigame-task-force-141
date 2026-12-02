@@ -25,6 +25,7 @@ import { CollisionSystem } from '../systems/CollisionSystem';
 import { CutsceneSystem, type CutsceneContext } from '../systems/CutsceneSystem';
 import { FxSystem } from '../systems/FxSystem';
 import { GraphicsSystem, castShadows } from '../systems/GraphicsSystem';
+import { updateOutlines } from '../systems/HighlightOutline';
 import { HazardWarning } from '../systems/HazardWarning';
 import { ThiefSabotage } from '../systems/ThiefSabotage';
 import { CasualMode } from '../modes/CasualMode';
@@ -356,6 +357,7 @@ export class Game {
           this.hazards.show(lanes, 'lane');
         },
         onBiome: (biome, fromZ) => this.road.addBiomeMarker(biome, fromZ),
+        onDangerAhead: (lanes) => this.hazards.show(lanes, 'jump'),
         onImpact: (x, z) => {
           // Cột điện / biển đổ chạm đất: tia điện + bụi + rung nhẹ
           this.fx.electric(x + 2.5, 1.2, z, 22);
@@ -870,6 +872,7 @@ export class Game {
 
     this.blinkClock += dt;
     this.fx.update(dt);
+    updateOutlines(this.blinkClock);
 
     // 1. Cập nhật đồng hồ Phase & khoảng cách gap
     this.phase.update(dt, this.thief.lane, this.buffs.extraGapCloseRate);

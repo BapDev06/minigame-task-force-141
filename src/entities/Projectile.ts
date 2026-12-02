@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { PHASE_2, ROAD } from '../config';
+import { OUTLINE, PHASE_2, ROAD } from '../config';
+import { addOutline } from '../systems/HighlightOutline';
 import type { EventBus } from '../core/EventBus';
 import type { Rng } from '../core/Rng';
 import type { Player } from './Player';
@@ -181,13 +182,13 @@ export class ProjectileManager {
         this.throwCooldown = ctx.interval;
         const first = this.planAttack(player, ctx.rng, []);
         if (first) {
-          this.pending.push({ ...first, delay: WINDUP_SEC });
+          this.pending.push({ ...first, delay: this.windupFor(first.type) });
           ctx.onThrow?.(first.type, first.lanes);
           // Cửa sổ cuối: ném thêm món thứ 2, vẫn chừa ít nhất 1 làn
           if (ctx.doubleWindow && first.lanes.length < 2) {
             const second = this.planAttack(player, ctx.rng, first.lanes);
             if (second) {
-              this.pending.push({ ...second, delay: WINDUP_SEC + PHASE_2.DOUBLE_THROW_DELAY });
+              this.pending.push({ ...second, delay: this.windupFor(second.type) + PHASE_2.DOUBLE_THROW_DELAY });
               ctx.onThrow?.(second.type, second.lanes);
             }
           }
@@ -243,6 +244,11 @@ export class ProjectileManager {
       return { type, lanes: pair };
     }
     return { type, lanes: [preferred] };
+  }
+
+  /** Thời gian cướp vung tay / ngắm trước khi đồ rời tay (phóng lợn ngắm lâu hơn vì bay rất nhanh) */
+  private windupFor(type: ProjectileType): number {
+    return type === 'rocket' ? PHASE_2.ROCKET_WINDUP_SEC : WINDUP_SEC;
   }
 
   private spawn(type: ProjectileType, lanes: LaneIndex[], ctx: ProjectileContext): void {
@@ -329,6 +335,8 @@ export class ProjectileManager {
     }
 
     mesh.position.set(item.x, item.y, item.fromZ);
+    // Viền đỏ nhấp nháy cho đồ nguy hiểm (túi đinh quá nhiều gai nhỏ nên bỏ qua)
+    if (type !== 'nails') addOutline(mesh, OUTLINE.DANGER_COLOR);
     this.group.add(mesh);
     this.items.push(item);
   }

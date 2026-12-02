@@ -1,7 +1,8 @@
 import * as THREE from 'three';
-import { BUFF, COLLISION, COLORS, CROSS, DROP, OBSTACLES, PEDESTRIAN, ROAD, TRAFFIC, TRUCK, type ObstacleSpec, type ObstacleType } from '../config';
+import { BUFF, COLLISION, OUTLINE, COLORS, CROSS, DROP, OBSTACLES, PEDESTRIAN, ROAD, TRAFFIC, TRUCK, type ObstacleSpec, type ObstacleType } from '../config';
 import { LaneSystem, type LaneIndex } from '../world/LaneSystem';
 import { buildObstacleMesh, type ObstacleAnimRefs } from './ObstacleMeshes';
+import { addOutline } from '../systems/HighlightOutline';
 
 export type CrossEnter = 'left' | 'right';
 
@@ -37,6 +38,8 @@ export class Obstacle {
   pushedAside = false;
   /** Đã cộng điểm "lướt nóc xe tải" chưa */
   surfAwarded = false;
+  /** Đã báo biển cảnh báo cho vật nguy hiểm này chưa */
+  warned = false;
   worldZ = 0;
   centerX = 0;
 
@@ -70,6 +73,7 @@ export class Obstacle {
     this.anim = built.anim;
     this.body.add(built.group);
     this.group.add(this.body);
+    if (this.isDanger) addOutline(built.group, OUTLINE.DANGER_COLOR);
     this.group.visible = false;
 
     this.debugHelper = debug ? new THREE.Box3Helper(this.hitbox, new THREE.Color(COLORS.DEBUG_OBSTACLE_HITBOX)) : null;
@@ -89,6 +93,11 @@ export class Obstacle {
     return this.active && !this.pushedAside && this.spec.avoid !== 'none' && this.fallT >= 1;
   }
 
+  /** Vật nguy hiểm: viền đỏ + biển cảnh báo khi tới gần */
+  get isDanger(): boolean {
+    return OUTLINE.DANGER_OBSTACLES.includes(this.type);
+  }
+
   get isTruck(): boolean {
     return this.spec.avoid === 'ramp';
   }
@@ -105,6 +114,7 @@ export class Obstacle {
     this.nearMissChecked = false;
     this.pushedAside = false;
     this.surfAwarded = false;
+    this.warned = false;
     this.crossJustTriggered = false;
     this.fallJustLanded = false;
     this.enter = opts.enter ?? null;

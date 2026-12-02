@@ -283,3 +283,9 @@ Hai bên cùng làm Phase 7. Nền giữ bản của nhánh này (đã có đủ
 - FPS điện thoại tầm trung khi bật bóng đổ / bloom / DOF và khi đông NPC + xe chạy.
 - Cảm giác nhảy nối đoàn container ở các tốc độ 16–31 m/s; độ khó xe ngược chiều ở Áp sát.
 - Hiển thị biển hiệu SVG trên Safari iOS.
+
+### Bổ sung: viền vật phẩm + phóng lợn nhanh (2026-12-02)
+- Viền phát sáng (inverted hull, `src/systems/HighlightOutline.ts`, chạy cả ở đồ họa Thấp): đồ nguy hiểm viền **đỏ** nhấp nháy (thùng phuy, bom, phóng lợn, két bia); buff có **quầng viền xanh lá** nhạt quanh icon.
+- Biển cảnh báo nháy 3 lần: ngoài lúc cướp ném / phá công trình / xe ngã tư lao ra, giờ hiện thêm khi tới gần thùng phuy (vật viền đỏ trong segment) ~1,7s trước.
+- Phóng lợn lao nhanh (tương đối 34 m/s, trước là 10 m/s); bù lại cướp ngắm 0,9s, có biển cảnh báo nháy trên làn bị nhắm trước khi phóng.
+

@@ -14,6 +14,27 @@ export class BuffPickupAssets {
     vacuum: BuffPickupAssets.makeIconMaterial('vacuum'),
   };
 
+  /** Vòng sáng xanh lá nhạt (viền buff) */
+  readonly haloMat = BuffPickupAssets.makeHaloMaterial();
+
+  private static makeHaloMaterial(): THREE.SpriteMaterial {
+    const c = document.createElement('canvas');
+    c.width = c.height = 256;
+    const g = c.getContext('2d');
+    if (g) {
+      const grad = g.createRadialGradient(128, 128, 70, 128, 128, 128);
+      grad.addColorStop(0, 'rgba(92,255,138,0)');
+      grad.addColorStop(0.45, 'rgba(92,255,138,0.85)');
+      grad.addColorStop(0.62, 'rgba(92,255,138,0.35)');
+      grad.addColorStop(1, 'rgba(92,255,138,0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 256, 256);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  }
+
   private static makeIconMaterial(type: BuffType): THREE.SpriteMaterial {
     const c = document.createElement('canvas');
     c.width = c.height = 256;
@@ -79,6 +100,8 @@ export class BuffPickupAssets {
   });
 
   dispose(): void {
+    this.haloMat.map?.dispose();
+    this.haloMat.dispose();
     for (const m of Object.values(this.iconMats)) {
       m.map?.dispose();
       m.dispose();
@@ -104,6 +127,7 @@ export class BuffPickup {
   private readonly iconMesh: THREE.Mesh;
   private readonly ringMesh: THREE.Mesh;
   private readonly iconSprite: THREE.Sprite;
+  private readonly halo: THREE.Sprite;
   private vacuumModel: THREE.Object3D | null = null;
   private baseY: number = BUFF.PICKUP_Y;
 
@@ -122,6 +146,12 @@ export class BuffPickup {
     this.iconSprite = new THREE.Sprite(assets.iconMats.cscd);
     this.iconSprite.scale.set(1.25, 1.25, 1);
     this.iconSprite.position.y = 0.1;
+    // Viền sáng xanh lá nhạt quanh icon buff
+    this.halo = new THREE.Sprite(assets.haloMat);
+    this.halo.scale.set(1.75, 1.75, 1);
+    this.halo.position.y = 0.1;
+    this.halo.renderOrder = -1;
+    this.group.add(this.halo);
     // Icon SVG thay cho khối 3D cũ (giữ khối làm dự phòng, mặc định ẩn)
     this.iconMesh.visible = false;
     this.group.add(this.iconMesh, this.ringMesh, this.iconSprite);
@@ -185,6 +215,8 @@ export class BuffPickup {
     this.iconMesh.rotation.y = time * 2.6 + this.phaseOffset;
     const pulse = 1.2 + Math.sin(time * 6 + this.phaseOffset) * 0.08;
     this.iconSprite.scale.set(pulse, pulse, 1);
+    const h = 1.65 + Math.sin(time * 7 + this.phaseOffset) * 0.12;
+    this.halo.scale.set(h, h, 1);
     this.ringMesh.rotation.z = time * 1.5;
     this.group.position.y = this.baseY + Math.sin(time * 4 + this.phaseOffset) * 0.16;
     if (this.vacuumModel?.visible) this.vacuumModel.rotation.y = time * 2.6 + this.phaseOffset;

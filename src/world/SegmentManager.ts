@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BUFF, COLORS, MONEY, OBSTACLES, PHASE_1, PLAYER, ROAD, SEGMENT, TRAFFIC, TRUCK, type Biome, type BuffType, type ObstacleType } from '../config';
+import { BUFF, COLORS, MONEY, OUTLINE, OBSTACLES, PHASE_1, PLAYER, ROAD, SEGMENT, TRAFFIC, TRUCK, type Biome, type BuffType, type ObstacleType } from '../config';
 import type { Rng } from '../core/Rng';
 import { BuffPickup, BuffPickupAssets } from '../entities/BuffPickup';
 import { Obstacle } from '../entities/Obstacle';
@@ -57,6 +57,8 @@ export interface SegmentWorldHooks {
   onCrossTrigger?: (lanes: LaneIndex[]) => void;
   /** Biome của đoạn đường phía trước đổi (Road đổi trang trí) */
   onBiome?: (biome: Biome | 'dyke', fromZ: number) => void;
+  /** Vật nguy hiểm (viền đỏ) sắp tới: hiện biển cảnh báo nháy 3 lần trên làn của nó */
+  onDangerAhead?: (lanes: LaneIndex[], type: ObstacleType) => void;
   /** Vật đổ chạm đất (cột điện / biển quảng cáo): tia lửa, bụi, rung */
   onImpact?: (x: number, z: number, type: ObstacleType) => void;
 }
@@ -626,6 +628,13 @@ export class SegmentManager {
         if (distAhead > -4 - obs.spec.length / 2 && distAhead <= BUFF.CSGT_PUSH_RANGE) obs.triggerPushAside();
       }
       obs.update(dt, playerZ, speed);
+      if (obs.isDanger && !obs.warned && !obs.pushedAside) {
+        const ahead = playerZ - obs.worldZ;
+        if (ahead > 0 && ahead <= Math.max(18, speed * OUTLINE.WARN_LEAD_SEC)) {
+          obs.warned = true;
+          this.hooks.onDangerAhead?.(obs.lanes, obs.type);
+        }
+      }
       if (obs.fallJustLanded) {
         obs.fallJustLanded = false;
         this.hooks.onImpact?.(obs.group.position.x, obs.worldZ, obs.type);
