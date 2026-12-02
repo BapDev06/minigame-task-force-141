@@ -164,3 +164,24 @@
 - Cập nhật `vite.config.ts`: `base` dùng `'/'` khi `dev` và `'/minigame-task-force-141/'` khi `build` (khớp repo `BapDev06/minigame-task-force-141`).
 - Tạo `.github/workflows/deploy.yml`: tự động chạy trên `push` vào `main` và `workflow_dispatch` (Node 20, cache npm, `npm ci`, `validate:segments`, `lint`, `build`, deploy `./dist` lên nhánh `gh-page` qua `peaceiris/actions-gh-pages@v4`).
 - Lưu ý cho Phase 8a: khi load model 3D từ `public/models/*.glb`, luôn ghép với `import.meta.env.BASE_URL` (VD: `` `${import.meta.env.BASE_URL}models/fox_congan.glb` ``) để không bị 404 trên subpath GitHub Pages.
+
+---
+
+## Phase 7 — Chế độ Endless + cửa hàng nâng cấp
+
+### Việc đã làm
+- Tách hai chế độ chơi riêng biệt dùng chung `PhaseSystem`:
+  - `src/modes/CasualMode.ts`: trọn bộ Casual 190s, luôn dùng buff cấp 0.
+  - `src/modes/EndlessMode.ts`: vòng lặp vô tận Truy đuổi 60s → Áp sát 30s (không có Phase 3), tốc độ `16 m/s + 2 m/s mỗi vòng` trần `40 m/s` (từ vòng 13), nhịp ném đồ nhanh hơn 10%/vòng tối thiểu `1,5s`, đổi biome mỗi 4 segment, không lặp 3 segment gần nhất, tỉ lệ độ khó 3 tăng dần theo vòng, khiên CSCĐ có hạn `20s + cấp`, lưu kỷ lục quãng đường `bestDistance`.
+- Nâng cấp `src/save/Storage.ts`: gộp toàn bộ save vào 1 object JSON có `version` (`cd141.save`: `version`, `wallet`, `upgrades`, `bestScoreCasual`, `bestDistance`, `playCount`, `csgtIntroSeen`, `settings`), tự động migrate từ các key `cd141.*` cũ, bọc `try/catch` toàn diện để xóa `localStorage` giữa chừng không bao giờ crash.
+- Tạo `src/systems/UpgradeSystem.ts`: mỗi buff 0–10 cấp, giá lên cấp `n` = `500.000đ × 1,5^(n-1)` làm tròn đến `1.000đ` (cấp 1 = `500.000đ`, cấp 5 = `2.531.000đ`, cấp 10 = `19.222.000đ`); thời lượng = gốc + cấp, chỉ áp dụng trong Endless (`getBuffDuration()` luôn giữ cấp 0 trong Casual).
+- Nâng cấp `src/ui/Screens.ts`, `src/ui/Hud.ts`, `src/systems/BuffSystem.ts`, `src/entities/Projectile.ts`, `src/core/Game.ts`, `src/style.css`:
+  - Menu chính có đủ **Casual**, **Endless**, **Nâng cấp**, ví tiền và kỷ lục 2 chế độ.
+  - Màn hình **Nâng cấp** có 3 thẻ buff, 10 vạch cấp, thời lượng hiện tại → sau khi nâng, giá, nút Mua (disable khi thiếu tiền/max), ghi rõ *"Chỉ áp dụng trong Endless"*.
+  - HUD Endless hiển thị `X m · Vòng Y` thay đồng hồ đếm ngược, thẻ Khiên CSCĐ hiển thị đếm lùi thời hạn trong Endless.
+
+### Giả định đã chọn
+- Trong `?debug=1`, thêm phím `M` (+5.000.000đ vào ví để test cửa hàng nâng cấp) và `N` (nhảy thẳng lên Vòng 13 ở 40 m/s trong Endless).
+
+### Việc còn lại
+- Sang **Phase 8a**: nạp model cáo 3D (`public/models/*.glb`, dùng `import.meta.env.BASE_URL`) cho các vai nhân vật và hệ thống animation theo trạng thái.

@@ -155,7 +155,7 @@ export class ProjectileManager {
    */
   update(
     dt: number,
-    phase2Elapsed: number,
+    throwInterval: number,
     phase2Remaining: number,
     canThrow: boolean,
     player: Player,
@@ -164,7 +164,7 @@ export class ProjectileManager {
   ): boolean {
     this.animTime += dt;
 
-    // 1. Lập lịch ném đồ trong Phase 2 (tạm ngưng nếu CSGT đang Dọn đường)
+    // 1. Lập lịch ném đồ trong Phase 2 / pha Áp sát (tạm ngưng nếu CSGT đang Dọn đường)
     if (canThrow) {
       if (this.pendingSecondThrowTimer > 0) {
         this.pendingSecondThrowTimer -= dt;
@@ -176,9 +176,7 @@ export class ProjectileManager {
         this.throwCooldown -= dt;
         if (this.throwCooldown <= 0) {
           const usedLanes = this.spawnRandomAttack(player, rng, []);
-          const interval =
-            phase2Elapsed < 30 ? PHASE_2.THROW_INTERVAL_EARLY : PHASE_2.THROW_INTERVAL_LATE;
-          this.throwCooldown = interval;
+          this.throwCooldown = throwInterval;
 
           // 10s cuối có đợt ném 2 món liên tiếp (luôn chừa ít nhất 1 làn an toàn)
           if (phase2Remaining <= PHASE_2.DOUBLE_THROW_LAST_SEC && usedLanes.length < 2) {

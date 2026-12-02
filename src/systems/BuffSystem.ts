@@ -9,6 +9,7 @@ export interface BuffHudState {
   csgtRemaining: number;
   csgtGraceRemaining: number;
   hasShield: boolean;
+  shieldRemaining: number;
   shieldPostInvincible: number;
   vacuumRemaining: number;
 }
@@ -131,9 +132,15 @@ export class BuffSystem {
       csgtRemaining: this.csgtRemaining,
       csgtGraceRemaining: this.csgtGraceRemaining,
       hasShield: this._hasShield,
+      shieldRemaining: this.shieldDurationRemaining,
       shieldPostInvincible: this.shieldPostInvincible,
       vacuumRemaining: this.vacuumRemaining,
     };
+  }
+
+  /** Reset giới hạn số lần CSGT mỗi vòng mới trong chế độ Endless */
+  resetCsgtQuotaForNewRound(): void {
+    this.csgtScheduledCount = 0;
   }
 
   setMode(mode: GameMode): void {

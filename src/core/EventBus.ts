@@ -21,6 +21,7 @@ export interface GameEvents {
   'phase:end': { phase: 1 | 2; finalGap: number };
   'phase3:win': { remainingSec: number };
   'phase3:escape': Record<string, never>;
+  'endless:stageChange': { round: number; stage: 'chase' | 'closeup' };
 }
 
 type EventKey = keyof GameEvents;

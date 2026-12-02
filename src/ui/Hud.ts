@@ -1,11 +1,14 @@
 import { PHASE_1, PHASE_3 } from '../config';
-import type { BuffHudState } from '../systems/BuffSystem';
+import type { BuffHudState, GameMode } from '../systems/BuffSystem';
 import type { CasualPhase } from '../systems/PhaseSystem';
 import { formatVnd } from '../systems/ScoreSystem';
 
 export interface HudSnapshot {
+  mode: GameMode;
   phase: CasualPhase;
   phaseLabel: string;
+  round: number;
+  distance: number;
   remainingSec: number;
   gap: number;
   money: number;
@@ -175,11 +178,17 @@ export class Hud {
 
   update(snapshot: HudSnapshot, dt: number): void {
     // Chỉ chạm DOM khi nội dung thực sự thay đổi (tránh ghi DOM 60 lần/giây)
-    const totalSec = Math.ceil(snapshot.remainingSec);
-    const min = Math.floor(totalSec / 60);
-    const sec = totalSec % 60;
-    const clockText =
-      `${snapshot.phaseLabel} · ${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+    let clockText: string;
+    if (snapshot.mode === 'endless') {
+      const distStr = Math.floor(snapshot.distance).toLocaleString('vi-VN');
+      clockText = `${distStr} m · Vòng ${snapshot.round}`;
+    } else {
+      const totalSec = Math.ceil(snapshot.remainingSec);
+      const min = Math.floor(totalSec / 60);
+      const sec = totalSec % 60;
+      clockText =
+        `${snapshot.phaseLabel} · ${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+    }
     if (clockText !== this.lastClockText) {
       this.lastClockText = clockText;
       this.phaseClockEl.textContent = clockText;
@@ -251,7 +260,9 @@ export class Hud {
     }
 
     const cscdText = buffs.hasShield
-      ? 'KHIÊN CSCĐ · SẴN SÀNG'
+      ? Number.isFinite(buffs.shieldRemaining)
+        ? `KHIÊN CSCĐ · ${buffs.shieldRemaining.toFixed(1)}s`
+        : 'KHIÊN CSCĐ · SẴN SÀNG'
       : buffs.shieldPostInvincible > 0
         ? `BẤT TỬ · ${buffs.shieldPostInvincible.toFixed(1)}s`
         : '';
