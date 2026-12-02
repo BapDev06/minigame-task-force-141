@@ -589,6 +589,17 @@ export const GRAPHICS = {
   DOF_MAX_BLUR: 0.006,
 } as const;
 
+/** Người dân trên vỉa hè */
+export const CROWD = {
+  COUNT: 10,
+  SPAWN_MIN_AHEAD: 25,
+  SPAWN_MAX_AHEAD: 130,
+  RECYCLE_BEHIND: 12,
+  CHEER_DIST: 14,
+  ANIMATE_DIST: 60,
+  WALK_SPEED: 1.2,
+} as const;
+
 /** Hiệu ứng hạt */
 export const FX = {
   MAX_HOT: 500,

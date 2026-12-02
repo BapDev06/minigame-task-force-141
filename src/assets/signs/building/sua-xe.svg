@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="300" viewBox="0 0 900 300">
+  <rect width="900" height="300" fill="#1d4ed8"/>
+  <rect x="14" y="14" width="872" height="272" fill="none" stroke="#eff6ff" stroke-width="10"/>
+  <text x="450" y="160" font-family="Impact, 'Arial Black', sans-serif" font-size="110" fill="#eff6ff" text-anchor="middle">SỬA XE MÁY</text>
+  <text x="450" y="245" font-family="Arial, sans-serif" font-weight="bold" font-size="44" fill="#eff6ff" text-anchor="middle">Vá xe - Thay nhớt</text>
+</svg>

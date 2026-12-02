@@ -36,6 +36,7 @@ import { Hud } from '../ui/Hud';
 import { Screens } from '../ui/Screens';
 import { Road } from '../world/Road';
 import { SegmentManager } from '../world/SegmentManager';
+import { RoadsideCrowd } from '../world/RoadsideCrowd';
 
 /**
  * Lớp điều phối chính của Chiến Dịch 141:
@@ -72,6 +73,7 @@ export class Game {
   private readonly audio: AudioSystem;
   private readonly fx: FxSystem;
   private readonly graphics: GraphicsSystem;
+  private readonly crowd: RoadsideCrowd;
   private readonly hazards: HazardWarning;
   private readonly sabotage = new ThiefSabotage();
   private slideSparkTimer = 0;
@@ -301,6 +303,7 @@ export class Game {
     this.hazards = new HazardWarning(this.scene);
     this.road = new Road();
     this.scene.add(this.road.group);
+    this.crowd = new RoadsideCrowd(this.scene);
     this.fx.densityScale = Storage.getSettings().quality === 'low' ? 0.5 : 1;
 
     this.player = new Player(this.isDebug);
@@ -474,6 +477,7 @@ export class Game {
         this.player.attachCharacter();
         this.thief.attachCharacter();
         this.buffs.attachModels();
+        this.crowd.init();
         castShadows(this.player.group);
         castShadows(this.thief.group);
         castShadows(this.buffs.group);
@@ -561,6 +565,7 @@ export class Game {
     this.player.setBlinking(false, 0);
     this.thief.reset();
     this.road.reset();
+    this.crowd.reset();
     this.segments.setSuppressObstacles(false);
     this.segments.reset();
     this.hud.reset();
@@ -845,6 +850,7 @@ export class Game {
     // 4. Quãng đường, đường vô tận, segment, cột điện đổ & tên cướp
     this.score.addDistance(this.speed * dt);
     this.road.update(this.player.z);
+    this.crowd.update(dt, this.player.z, this.road, this.rng);
     this.segments.update(dt, {
       csgtActive: this.buffs.isCsgtActive,
       vacuumActive: this.buffs.isVacuumActive,
@@ -1042,6 +1048,7 @@ export class Game {
     this.audio.dispose();
     this.fx.dispose();
     this.graphics.dispose();
+    this.crowd.dispose();
     this.hazards.dispose();
     this.input.dispose();
     this.player.dispose();
