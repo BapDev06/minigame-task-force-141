@@ -1,5 +1,6 @@
 import type { BuffType, ObstacleType } from '../config';
 import type { MoneyKind } from '../entities/Pickup';
+import type { ProjectileType } from '../entities/Projectile';
 import type { GameState } from './StateMachine';
 
 /**
@@ -8,15 +9,18 @@ import type { GameState } from './StateMachine';
 export interface GameEvents {
   'state:change': { from: GameState | null; to: GameState };
   'loop:pause': { paused: boolean };
-  'player:crash': { obstacleType: ObstacleType; z: number };
+  'player:crash': { source: ObstacleType | ProjectileType; z: number };
   'score:nearMiss': { obstacleType: ObstacleType; z: number };
+  'score:dodgeProjectile': { projectileType: ProjectileType };
   'money:collect': { kind: MoneyKind; amount: number; z: number };
   'buff:collect': { type: BuffType; z: number };
-  'buff:shieldBreak': { obstacleType: ObstacleType };
+  'buff:shieldBreak': { source: ObstacleType | ProjectileType };
   'buff:duplicateShield': { bonus: number };
   'thief:restStart': { index: number };
   'thief:restEnd': { index: number; burstLane: 0 | 1 | 2 };
-  'phase:end': { phase: 1 | 2 | 3; finalGap: number };
+  'phase:end': { phase: 1 | 2; finalGap: number };
+  'phase3:win': { remainingSec: number };
+  'phase3:escape': Record<string, never>;
 }
 
 type EventKey = keyof GameEvents;

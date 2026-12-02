@@ -105,10 +105,12 @@ body,
   top: 0;
   bottom: 0;
   left: 0;
-  width: 18px;
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(0.08);
   background: linear-gradient(90deg, rgba(245, 217, 10, 0.25), rgba(245, 217, 10, 0.6));
   border-radius: 999px;
-  transition: width 120ms linear;
+  transition: transform 120ms linear;
 }
 
 .hud-gap-icon {
@@ -461,4 +463,214 @@ body,
   background: #f5d90a;
   border-right: 2px solid #121212;
   transition: width 100ms linear;
+}
+
+/* Phase 6: Menu, Result, Cutscene letterbox & Thanh húc Phase 3 */
+.hud-root.hidden {
+  display: none;
+}
+
+.screen-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(11, 16, 32, 0.76);
+  backdrop-filter: blur(4px);
+}
+
+.screen-overlay.hidden {
+  display: none;
+}
+
+.menu-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #e23b2e;
+  color: #f4ebd9;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  margin-bottom: 10px;
+}
+
+.menu-title {
+  font-size: 36px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #f5d90a;
+  margin-bottom: 6px;
+}
+
+.menu-subtitle {
+  font-size: 14px;
+  color: #d8dce6;
+  margin-bottom: 16px;
+}
+
+.menu-wallet {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgba(11, 16, 32, 0.75);
+  border: 2px solid #3fae6a;
+  color: #3fae6a;
+  font-size: 16px;
+  font-weight: 900;
+  margin-bottom: 18px;
+}
+
+.result-stars {
+  font-size: 36px;
+  letter-spacing: 6px;
+  color: #f5d90a;
+  margin-bottom: 10px;
+}
+
+.result-stars.hidden {
+  display: none;
+}
+
+.secondary-btn {
+  margin-top: 10px;
+  background: #f4ebd9;
+  color: #121212;
+}
+
+/* Cutscene letterbox */
+.cutscene-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 940;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: auto;
+}
+
+.cutscene-overlay.hidden {
+  display: none;
+}
+
+.cutscene-letterbox {
+  background: rgba(11, 16, 32, 0.9);
+  border-color: #121212;
+}
+
+.cutscene-letterbox.top {
+  height: 11vh;
+  border-bottom: 3px solid #f5d90a;
+}
+
+.cutscene-letterbox.bottom {
+  min-height: 22vh;
+  padding: 16px 20px max(22px, env(safe-area-inset-bottom));
+  border-top: 3px solid #f5d90a;
+  text-align: center;
+  color: #f4ebd9;
+}
+
+.cutscene-title {
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: #f5d90a;
+  margin-bottom: 8px;
+}
+
+.cutscene-text {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.45;
+  max-width: 520px;
+  margin: 0 auto 10px;
+}
+
+.cutscene-skip-hint {
+  font-size: 12px;
+  font-weight: 700;
+  color: #29e3f0;
+  opacity: 0.9;
+}
+
+.cutscene-skip-hint.hidden {
+  display: none;
+}
+
+/* Thanh húc Phase 3 giữa màn hình */
+.phase3-mash {
+  position: fixed;
+  top: 44%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(320px, 86vw);
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(11, 16, 32, 0.86);
+  border: 3px solid #f5d90a;
+  box-shadow: 0 0 22px rgba(245, 217, 10, 0.45);
+  text-align: center;
+  color: #f4ebd9;
+  pointer-events: none;
+}
+
+.phase3-mash.hidden {
+  display: none;
+}
+
+.phase3-mash.bump {
+  animation: mashBump 110ms ease-out;
+}
+
+@keyframes mashBump {
+  0% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.07);
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+.phase3-mash-label {
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  color: #f5d90a;
+  margin-bottom: 4px;
+}
+
+.phase3-mash-timer {
+  font-size: 28px;
+  font-weight: 900;
+  color: #e23b2e;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 8px;
+}
+
+.phase3-mash-track {
+  width: 100%;
+  height: 22px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 2px solid #121212;
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+
+.phase3-mash-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #f5d90a, #e23b2e);
+  transition: width 70ms linear;
+}
+
+.phase3-mash-count {
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }

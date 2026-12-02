@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BUFF, COLORS, PLAYER, ROAD, type BuffType, type ObstacleType } from '../config';
 import type { EventBus } from '../core/EventBus';
+import type { ProjectileType } from '../entities/Projectile';
 
 export type GameMode = 'casual' | 'endless';
 
@@ -235,14 +236,14 @@ export class BuffSystem {
    * Luật: đang Dọn đường (hoặc grace 1s) thì KHÔNG gọi hàm này (khiên không tiêu hao).
    * Trả về true nếu khiên đã đỡ giúp thành công.
    */
-  tryAbsorbCrash(obstacleType: ObstacleType): boolean {
+  tryAbsorbCrash(source: ObstacleType | ProjectileType): boolean {
     if (!this._hasShield) return false;
 
     this._hasShield = false;
     this.shieldDurationRemaining = Infinity;
     this.shieldPostInvincible = BUFF.CSCD_POST_INVINCIBLE;
     this.cscdEscortMesh.visible = false;
-    this.events.emit('buff:shieldBreak', { obstacleType });
+    this.events.emit('buff:shieldBreak', { source });
     return true;
   }
 

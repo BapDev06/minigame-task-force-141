@@ -362,6 +362,24 @@ export class Player {
     this.visualRoot.visible = Math.floor(timeSec * 16) % 2 === 0;
   }
 
+  /** Đưa xe thẳng về làn giữa và hủy nhảy/chui khi bước vào Phase 3 trên đường đê */
+  centerForPhase3(): void {
+    this.currentLane = 1;
+    this.targetLane = 1;
+    this._x = 0;
+    this.prevX = 0;
+    this._y = 0;
+    this.prevY = 0;
+    this.isChangingLane = false;
+    this.laneDirection = 0;
+    this.edgeShakeTimer = 0;
+    this.isJumping = false;
+    this.isFastFalling = false;
+    this.isSliding = false;
+    this.currentHeight = PLAYER.HEIGHT;
+    this.updateHitbox();
+  }
+
   reset(): void {
     this.currentLane = PLAYER.START_LANE;
     this.targetLane = PLAYER.START_LANE;

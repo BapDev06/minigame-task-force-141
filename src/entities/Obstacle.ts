@@ -8,42 +8,38 @@ import { LaneSystem, type LaneIndex } from '../world/LaneSystem';
  */
 export class ObstacleAssets {
   readonly unitBox = new THREE.BoxGeometry(1, 1, 1);
-  readonly pillarMat = new THREE.MeshStandardMaterial({
+  readonly pillarMat = new THREE.MeshLambertMaterial({
     color: 0x3b4254,
-    roughness: 0.85,
   });
-  readonly tailLightMat = new THREE.MeshStandardMaterial({
+  readonly tailLightMat = new THREE.MeshLambertMaterial({
     color: 0xff3b30,
     emissive: 0xff2d20,
-    emissiveIntensity: 1.8,
+    emissiveIntensity: 1.4,
   });
 
-  private readonly mainMats = new Map<ObstacleType, THREE.MeshStandardMaterial>();
-  private readonly accentMats = new Map<ObstacleType, THREE.MeshStandardMaterial>();
+  private readonly mainMats = new Map<ObstacleType, THREE.MeshLambertMaterial>();
+  private readonly accentMats = new Map<ObstacleType, THREE.MeshLambertMaterial>();
 
-  getMainMaterial(type: ObstacleType): THREE.MeshStandardMaterial {
+  getMainMaterial(type: ObstacleType): THREE.MeshLambertMaterial {
     let mat = this.mainMats.get(type);
     if (!mat) {
       const spec = OBSTACLES[type];
-      mat = new THREE.MeshStandardMaterial({
+      mat = new THREE.MeshLambertMaterial({
         color: spec.color,
-        roughness: 0.65,
-        metalness: 0.1,
       });
       this.mainMats.set(type, mat);
     }
     return mat;
   }
 
-  getAccentMaterial(type: ObstacleType): THREE.MeshStandardMaterial {
+  getAccentMaterial(type: ObstacleType): THREE.MeshLambertMaterial {
     let mat = this.accentMats.get(type);
     if (!mat) {
       const spec = OBSTACLES[type];
-      mat = new THREE.MeshStandardMaterial({
+      mat = new THREE.MeshLambertMaterial({
         color: spec.accentColor,
         emissive: spec.accentColor,
         emissiveIntensity: spec.avoid === 'lane' ? 0.15 : 0.45,
-        roughness: 0.45,
       });
       this.accentMats.set(type, mat);
     }

@@ -33,8 +33,9 @@ export interface SegmentPickContext {
 }
 
 export type SegmentPickResult =
-  | { kind: 'segment'; data: SegmentData }
-  | { kind: 'transitionGate'; toBiome: Biome };
+  | { kind: 'segment'; data: SegmentData; vehicleKeepRatio?: number }
+  | { kind: 'transitionGate'; toBiome: Biome }
+  | { kind: 'emptyDyke' };
 
 export type SegmentPicker = (ctx: SegmentPickContext) => SegmentPickResult;
 
@@ -92,6 +93,11 @@ export class SegmentManager {
   private readonly buffPool: BuffPickup[] = [];
   private readonly allBuffPickups: BuffPickup[] = [];
 
+  // Mảng đệm tái sử dụng để tránh cấp phát mảng mới mỗi frame (giảm GC)
+  private readonly activeObstaclesBuf: Obstacle[] = [];
+  private readonly activePickupsBuf: Pickup[] = [];
+  private readonly activeBuffsBuf: BuffPickup[] = [];
+
   private readonly gateGroup = new THREE.Group();
   private readonly gateDisposables: {
     geos: THREE.BufferGeometry[];
@@ -131,36 +137,36 @@ export class SegmentManager {
   }
 
   get activeObstacles(): readonly Obstacle[] {
-    const result: Obstacle[] = [];
+    this.activeObstaclesBuf.length = 0;
     for (const seg of this.activeSegments) {
       for (const obs of seg.obstacles) {
-        if (obs.active) result.push(obs);
+        if (obs.active) this.activeObstaclesBuf.push(obs);
       }
     }
-    return result;
+    return this.activeObstaclesBuf;
   }
 
   get activePickups(): readonly Pickup[] {
-    const result: Pickup[] = [];
+    this.activePickupsBuf.length = 0;
     for (const seg of this.activeSegments) {
       for (const p of seg.pickups) {
-        if (p.active) result.push(p);
+        if (p.active) this.activePickupsBuf.push(p);
       }
     }
     for (const p of this.loosePickups) {
-      if (p.active) result.push(p);
+      if (p.active) this.activePickupsBuf.push(p);
     }
-    return result;
+    return this.activePickupsBuf;
   }
 
   get activeBuffPickups(): readonly BuffPickup[] {
-    const result: BuffPickup[] = [];
+    this.activeBuffsBuf.length = 0;
     for (const seg of this.activeSegments) {
       for (const b of seg.buffPickups) {
-        if (b.active) result.push(b);
+        if (b.active) this.activeBuffsBuf.push(b);
       }
     }
-    return result;
+    return this.activeBuffsBuf;
   }
 
   get activeBiome(): Biome {
@@ -353,14 +359,41 @@ export class SegmentManager {
       return;
     }
 
+    if (pick.kind === 'emptyDyke') {
+      // Phase 3: đoạn đường đê trống hoàn toàn vật cản
+      const startZ = this.nextSpawnZ;
+      const endZ = startZ - SEGMENT.LENGTH;
+      this.activeSegments.push({
+        id: 'empty-dyke',
+        biome: 'residential',
+        startZ,
+        endZ,
+        obstacles: [],
+        pickups: [],
+        buffPickups: [],
+        isGate: false,
+      });
+      this.nextSpawnZ = endZ;
+      return;
+    }
+
     const data = pick.data;
+    const vehicleKeepRatio = pick.vehicleKeepRatio ?? 1;
     const startZ = this.nextSpawnZ;
     const endZ = startZ - data.length;
     const obstacles: Obstacle[] = [];
     const pickups: Pickup[] = [];
     const buffPickups: BuffPickup[] = [];
 
+    let vehicleSeen = 0;
     for (const placement of data.obstacles) {
+      const spec = OBSTACLES[placement.type];
+      // Phase 2 giảm 50% xe cộ (nhóm 'lane') để nhường chỗ cho đồ cướp ném
+      if (vehicleKeepRatio < 1 && spec.avoid === 'lane') {
+        vehicleSeen += 1;
+        if (vehicleSeen % 2 === 0) continue;
+      }
+
       const obs = this.acquireObstacle();
       const lanes = resolveObstacleLanes(placement);
       const worldZ = startZ - placement.z;
@@ -509,6 +542,23 @@ export class SegmentManager {
       }
     }
     for (const p of this.loosePickups) handlePickup(p);
+  }
+
+  /** Dọn toàn bộ vật cản/tiền/buff hiện có và spawn lại phía trước `playerZ` (khi chuyển Phase) */
+  clearAndRefillAhead(playerZ: number): void {
+    for (const seg of this.activeSegments) {
+      for (const obs of seg.obstacles) this.releaseObstacle(obs);
+      for (const p of seg.pickups) this.releasePickup(p);
+      for (const b of seg.buffPickups) this.releaseBuffPickup(b);
+    }
+    for (const p of this.loosePickups) {
+      this.releasePickup(p);
+    }
+    this.loosePickups.length = 0;
+    this.activeSegments.length = 0;
+    this.gateGroup.visible = false;
+    this.nextSpawnZ = playerZ - 26;
+    this.ensureAheadSegments(playerZ);
   }
 
   reset(): void {

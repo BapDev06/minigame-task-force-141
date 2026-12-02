@@ -131,3 +131,29 @@
 
 ### Việc còn lại
 - Sang **Phase 6**: Phase 2 (Áp sát 120–180s, cướp ném bom/súng/túi đinh/két bia) + Phase 3 (Hạ gục 180–190s bấm liên tục trên đường đê) + xếp hạng sao & đủ vòng lặp Casual 190s.
+
+---
+
+## Phase 6 — Áp sát + Hạ gục + thắng/thua + cutscene placeholder → trọn vòng Casual 190s
+
+### Việc đã làm
+- Tạo `src/save/Storage.ts`: lưu ví tiền (`cd141.wallet`) kể cả khi thua, đếm lượt chơi (`cd141.playCount`) để bỏ qua cutscene bằng 1 chạm từ lần chơi thứ 2.
+- Tạo `src/entities/Projectile.ts` (`ProjectileManager`): 4 loại đồ cướp ném trong Phase 2 (`bomb` cảnh báo vòng đỏ 1,2s; `gun` tia laser đỏ 1,0s; `nails` đinh 1–2 làn nhảy qua; `crate` két bia lăn), nhịp 4s → 2,5s, 10s cuối có đợt 2 món liên tiếp luôn chừa ít nhất 1 làn an toàn; né thành công +50 điểm; CSGT quét sạch đồ ném; Khiên CSCĐ chặn được cả bom/đạn.
+- Tạo `src/systems/CutsceneSystem.ts`: hàng đợi cutscene dạng dữ liệu (camera path + letterbox text + thời lượng) cho đủ 6 cutscene placeholder (`CS0`, `CS2`, `CS3`, `CS4`, `CS5a`, `CS5b`), dừng đồng hồ 190s và bỏ qua bằng 1 chạm từ lần chơi thứ 2.
+- Nâng cấp `src/systems/PhaseSystem.ts`: trọn bộ 3 phase (P1 120s → P2 60s tốc 28 m/s gap 12–20m giảm 50% xe cộ xen kẽ biome mỗi 2 segment → P3 10s đường đê trống không vật cản, tắt vuốt, bật TAP 30 nấc với `IDLE_GRACE_SEC = 0.38s` và `DECAY_PER_SEC = 2` giúp 3 lần/s thắng, 2 lần/s thua).
+- Nâng cấp `src/systems/ScoreSystem.ts`: đầy đủ công thức điểm GDD (bonus cuối P1 `(150 - gap) × 10`, né đồ ném +50, bonus bắt gọn `1.000 + 100 × s còn thừa` + `1.000.000đ` vào ví, không dùng khiên `×1,2`, xếp hạng 1/2/3 sao).
+- Tạo `src/ui/Screens.ts` (Menu tạm + Bảng kết quả thắng/thua/sao/ví) và nâng cấp `src/ui/Hud.ts` (thanh húc Phase 3 giữa màn hình rung theo mỗi lần bấm).
+- Nối trọn vòng Casual 190s trong `src/core/Game.ts`, thêm phím debug `1/2/3` nhảy thẳng phase khi `?debug=1`, và cập nhật mục **"Cách playtest"** + bảng tham số cân bằng trong `README.md`.
+
+### Giả định đã chọn
+- Quy ước "ngừng bấm" ở Phase 3 là khoảng nghỉ `> 0.38s` giữa 2 lần chạm rồi mới tụt 2 nấc/giây, đảm bảo đúng tiêu chí cân bằng: bấm đều 3 lần/giây trong 10s đạt 30 nấc (thắng), bấm 2 lần/giây không đủ 30 nấc (thua), ngừng bấm thanh tụt rõ rệt 2 nấc/giây.
+
+### Việc còn lại
+- Sang **Phase 7**: Chế độ Endless vô tận + màn hình Nâng cấp 3 buff (10 cấp, công thức giá `500.000đ × 1,5^(n-1)`, chỉ áp dụng trong Endless) + kỷ lục cá nhân.
+
+### Tối ưu hiệu năng trước Phase 7 (khắc phục tụt FPS 30–50)
+- `src/world/Road.ts`: chuyển toàn bộ 10 tile đường sang `THREE.InstancedMesh` — giảm từ **330 draw calls** xuống chỉ còn **6 draw calls** duy nhất.
+- `src/world/Road.ts`, `src/entities/Obstacle.ts`, `src/entities/Pickup.ts`: chuyển `MeshStandardMaterial` (PBR nặng) sang `MeshLambertMaterial` (nhẹ hơn 2–3× trên GPU mobile, vẫn nhận đủ đèn pha).
+- `src/world/SegmentManager.ts`: tái sử dụng 3 mảng đệm nội bộ thay vì cấp phát mảng mới mỗi frame.
+- `src/ui/Hud.ts` & `src/style.css`: cache chuỗi cũ để chỉ cập nhật DOM khi giá trị thực sự thay đổi; đổi thanh tiến trình từ `width` sang `transform: scaleX()` tránh layout reflow 60Hz.
+- `src/core/Game.ts`: cap `pixelRatio = 1.5` trên thiết bị cảm ứng (mobile) để giảm ~44% tải GPU mà vẫn sắc nét; thêm `Calls` và `Tris` vào `?debug=1`.

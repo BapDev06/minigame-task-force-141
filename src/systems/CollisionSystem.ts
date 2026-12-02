@@ -52,7 +52,7 @@ export class CollisionSystem {
         }
 
         this.events.emit('player:crash', {
-          obstacleType: obs.type,
+          source: obs.type,
           z: player.z,
         });
         return true;

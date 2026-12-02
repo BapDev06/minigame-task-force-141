@@ -64,6 +64,47 @@ export const PHASE_1 = {
   TRANSITION_GATE_LENGTH: 40,
 } as const;
 
+export const PHASE_2 = {
+  /** Thời lượng Phase 2 — Áp sát (giây) */
+  DURATION: 60,
+  /** Tốc độ cố định Phase 2 (m/s) */
+  SPEED: 28,
+  /** Khoảng cách bám sát cướp (mét) */
+  GAP_MIN: 12,
+  GAP_MAX: 20,
+  /** Giảm 50% xe cộ để nhường chỗ cho đồ cướp ném */
+  VEHICLE_KEEP_RATIO: 0.5,
+  /** Nhịp ném đồ: 0–30s mỗi 4s, 30–60s mỗi 2.5s */
+  THROW_INTERVAL_EARLY: 4.0,
+  THROW_INTERVAL_LATE: 2.5,
+  /** 10s cuối có những đợt ném 2 món liên tiếp */
+  DOUBLE_THROW_LAST_SEC: 10,
+  DOUBLE_THROW_DELAY: 0.45,
+  /** Thời gian cảnh báo trước khi bom nổ / súng bắn (giây) */
+  BOMB_WARN_SEC: 1.2,
+  BOMB_ACTIVE_SEC: 0.28,
+  GUN_WARN_SEC: 1.0,
+  GUN_ACTIVE_SEC: 0.24,
+  /** Thông số túi đinh & két bia lăn */
+  NAILS_HEIGHT: 0.34,
+  NAILS_LENGTH: 1.4,
+  CRATE_HEIGHT: 0.72,
+  CRATE_LENGTH: 1.15,
+  CRATE_ROLL_SPEED: 12,
+} as const;
+
+export const PHASE_3 = {
+  /** Thời lượng Phase 3 — Hạ gục (giây) */
+  DURATION: 10,
+  /** Tốc độ chạy song song trên đường đê (m/s) */
+  SPEED: 22,
+  /** 30 lần bấm đầy thanh = thắng */
+  TARGET_TAPS: 30,
+  /** Ngừng bấm > IDLE_GRACE_SEC thì thanh tụt DECAY_PER_SEC nấc/giây */
+  DECAY_PER_SEC: 2,
+  IDLE_GRACE_SEC: 0.38,
+} as const;
+
 export const THIEF = {
   WIDTH: 0.9,
   HEIGHT: 1.6,
@@ -106,7 +147,19 @@ export const MONEY = {
 export const SCORE = {
   PER_METER: 1,
   NEAR_MISS: 25,
+  DODGE_PROJECTILE: 50,
   PHASE1_GAP_MULTIPLIER: 10,
+  WIN_BASE_BONUS: 1000,
+  WIN_PER_SEC_BONUS: 100,
+  WIN_MONEY_BONUS: 1_000_000,
+  NO_SHIELD_MULTIPLIER: 1.2,
+  STAR_2_MIN_REMAINING_SEC: 3,
+} as const;
+
+export const STORAGE_KEYS = {
+  WALLET: 'cd141.wallet',
+  PLAY_COUNT: 'cd141.playCount',
+  CSGT_INTRO_SEEN: 'cd141.csgtIntroSeen',
 } as const;
 
 export type BuffType = 'csgt' | 'cscd' | 'vacuum';
@@ -371,6 +424,13 @@ export const CAMERA = {
   /** Góc nghiêng nhẹ (roll, rad) của camera khi đổi làn */
   ROLL_MAX: 0.045,
   ROLL_LERP: 10,
+  /** Camera kéo gần hơn ở Phase 2 (Áp sát) và Phase 3 (Đường đê) */
+  PHASE2_OFFSET_Y: 3.6,
+  PHASE2_OFFSET_Z: 5.9,
+  PHASE2_LOOK_AHEAD_Z: -12.0,
+  PHASE3_OFFSET_Y: 3.1,
+  PHASE3_OFFSET_Z: 5.2,
+  PHASE3_LOOK_AHEAD_Z: -10.0,
 } as const;
 
 export const RENDER = {

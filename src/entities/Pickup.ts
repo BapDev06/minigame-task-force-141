@@ -11,25 +11,22 @@ export class PickupAssets {
   readonly bundleGeo = new THREE.BoxGeometry(0.76, 0.42, 0.24);
   readonly stackGeo = new THREE.BoxGeometry(0.86, 0.56, 0.42);
 
-  readonly trailMat = new THREE.MeshStandardMaterial({
+  readonly trailMat = new THREE.MeshLambertMaterial({
     color: MONEY.COLORS.trail,
     emissive: MONEY.COLORS.trail,
     emissiveIntensity: 0.45,
-    roughness: 0.35,
   });
 
-  readonly bundleMat = new THREE.MeshStandardMaterial({
+  readonly bundleMat = new THREE.MeshLambertMaterial({
     color: MONEY.COLORS.bundle,
     emissive: MONEY.COLORS.bundle,
     emissiveIntensity: 0.55,
-    roughness: 0.3,
   });
 
-  readonly stackMat = new THREE.MeshStandardMaterial({
+  readonly stackMat = new THREE.MeshLambertMaterial({
     color: MONEY.COLORS.stack,
     emissive: MONEY.COLORS.stack,
     emissiveIntensity: 0.85,
-    roughness: 0.25,
   });
 
   dispose(): void {

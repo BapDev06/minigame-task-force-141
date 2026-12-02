@@ -116,14 +116,37 @@ export class Thief {
     gap: number,
     obstacles: readonly Obstacle[],
     rng: Rng,
+    phase: 1 | 2 | 3 = 1,
+    mashRatio = 0,
   ): void {
     this.animTime += dt;
 
-    // 1. Vị trí Z hiển thị suy ra trực tiếp từ biến logic gap
-    const visualDist = this.gapToVisualDistance(gap);
+    // 1. Vị trí Z hiển thị suy ra từ biến logic gap & phase hiện tại
+    let visualDist: number;
+    if (phase === 3) {
+      // Phase 3: xe người chơi nhích sát đuôi xe cướp theo % thanh húc (5.2m -> 2.15m)
+      visualDist = THREE.MathUtils.lerp(5.2, 2.15, mashRatio);
+    } else if (phase === 2) {
+      // Phase 2: cướp luôn hiện rõ ngay trước mặt 10–15m
+      visualDist = THREE.MathUtils.clamp(gap * 0.72, 9.5, 15.5);
+    } else {
+      visualDist = this.gapToVisualDistance(gap);
+    }
     this.z = playerZ - visualDist;
 
-    // 2. Chọn làn: luôn chủ động né vật cản gần phía trước; nếu không nghỉ thì đổi làn ngẫu nhiên
+    // 2. Phase 3: cướp chạy giữa đường đê và loạng choạng dần theo % thanh húc
+    if (phase === 3) {
+      this.currentLane = 1;
+      const wobble = Math.sin(this.animTime * (8 + mashRatio * 14)) * (0.25 + mashRatio * 0.65);
+      this.x = wobble;
+      this.visualRoot.rotation.z = -wobble * 0.35;
+      this.visualRoot.position.y = Math.abs(Math.sin(this.animTime * 16)) * 0.05 * mashRatio;
+      this.tailLightGlow.intensity = 6.5;
+      this.group.position.set(this.x, 0, this.z);
+      return;
+    }
+
+    // 3. Phase 1 & 2: chủ động né vật cản gần phía trước; nếu không nghỉ thì đổi làn ngẫu nhiên
     const safeLane = this.findSafeLane(obstacles, rng);
     if (safeLane !== null && safeLane !== this.currentLane) {
       this.currentLane = safeLane;
@@ -139,14 +162,14 @@ export class Thief {
       }
     }
 
-    // 3. Di chuyển ngang mượt sang làn mục tiêu
+    // 4. Di chuyển ngang mượt sang làn mục tiêu
     const targetX = LaneSystem.laneToX(this.currentLane);
     const prevX = this.x;
     const lerpAlpha = 1 - Math.exp(-THIEF.LANE_CHANGE_SPEED * dt);
     this.x = THREE.MathUtils.lerp(this.x, targetX, lerpAlpha);
     const vx = (this.x - prevX) / Math.max(dt, 0.001);
 
-    // 4. Nghiêng thân xe khi lạng & nhịp thở dốc khi đang nghỉ mệt
+    // 5. Nghiêng thân xe khi lạng & nhịp thở dốc khi đang nghỉ mệt
     this.visualRoot.rotation.z = THREE.MathUtils.clamp(-vx * 0.05, -0.25, 0.25);
     if (this._isResting) {
       const pant = Math.sin(this.animTime * 14) * 0.06;
