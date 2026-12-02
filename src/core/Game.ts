@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {
   CAMERA,
+  CLUB,
   COLLISION,
   FX,
   PHASE_1,
@@ -34,6 +35,7 @@ import { ScoreSystem } from '../systems/ScoreSystem';
 import type { GameMode } from '../systems/UpgradeSystem';
 import { Hud } from '../ui/Hud';
 import { Screens } from '../ui/Screens';
+import { ReviveOffer, clubUrl } from '../ui/ReviveOffer';
 import { Road } from '../world/Road';
 import { SegmentManager } from '../world/SegmentManager';
 import { RoadsideCrowd } from '../world/RoadsideCrowd';
@@ -78,6 +80,9 @@ export class Game {
   private readonly sabotage = new ThiefSabotage();
   private slideSparkTimer = 0;
   private readonly hud: Hud;
+  private readonly reviveOffer: ReviveOffer;
+  /** Đã dùng lượt hồi sinh của ván này chưa */
+  private reviveUsed = false;
   private readonly screens: Screens;
 
   // Đèn pha gắn theo xe
@@ -368,6 +373,7 @@ export class Game {
 
     // 8. UI: Screens, HUD, CutsceneSystem (không còn toast giữa màn)
     this.hud = new Hud(this.container);
+    this.reviveOffer = new ReviveOffer(this.container);
     this.cutscenes = new CutsceneSystem(this.container);
     this.screens = new Screens(this.container, {
       onStartCasual: () => this.startRun('casual'),
@@ -493,6 +499,7 @@ export class Game {
   }
 
   private showMenu(): void {
+    this.reviveOffer.hide();
     this.cutscenes.cancelAll();
     this.audio.stopMusic(0.4);
     this.audio.updateEngine(0, false, 0.016, false);
@@ -553,6 +560,8 @@ export class Game {
     this.camera.fov = CAMERA.FOV;
     this.camera.updateProjectionMatrix();
     this.blinkClock = 0;
+    this.reviveUsed = false;
+    this.reviveOffer.hide();
     this.sabotage.reset();
     this.hazards.clear();
     this.fx.clear();
@@ -703,7 +712,7 @@ export class Game {
     this.fx.sparks(this.player.x, this.player.y + 0.5, this.player.z - 0.8, 30, -1);
     this.input.setEnabled(false);
     this.hud.setVisible(false);
-    this.audio.stopMusic(0.6);
+    this.audio.pauseMusic();
     if (Storage.getSettings().vibrate) {
       navigator.vibrate?.(COLLISION.VIBRATE_CRASH_MS);
     }
@@ -711,7 +720,7 @@ export class Game {
     this.cutscenes.play('CS5a', this.cutsceneCtx(), () => {
       this.camera.fov = CAMERA.FOV;
       this.camera.updateProjectionMatrix();
-      this.finishRun('crash', 0);
+      this.offerReviveOrFinish();
     });
   }
 
@@ -746,6 +755,53 @@ export class Game {
       this.camera.updateProjectionMatrix();
       this.finishRun('escape', 0);
     });
+  }
+
+  /**
+   * Sau cảnh ngã xe: lần đầu mời ghé trang CLB (bấm mở = hồi sinh + quà các ván sau),
+   * đã có quà CLB thì mời dùng lượt hồi sinh miễn phí của ván. Không thì kết thúc ván.
+   */
+  private offerReviveOrFinish(): void {
+    const url = clubUrl() || (this.isDebug ? 'https://example.com' : '');
+    const kind = !url || this.reviveUsed ? null : Storage.hasClubPerk() ? 'perk' : !Storage.hasShownClubPrompt() ? 'club-invite' : null;
+    if (!kind) {
+      this.audio.stopMusic(0.6);
+      this.finishRun('crash', 0);
+      return;
+    }
+    this.reviveOffer.show({
+      kind,
+      url,
+      onRevive: () => {
+        if (kind === 'club-invite') Storage.grantClubPerk();
+        this.revive();
+      },
+      onDecline: () => {
+        Storage.markClubPromptShown();
+        this.audio.stopMusic(0.6);
+        this.finishRun('crash', 0);
+      },
+    });
+  }
+
+  /** Hồi sinh tại chỗ: dọn vật cản phía trước, bất tử ngắn, chạy tiếp */
+  private revive(): void {
+    this.reviveUsed = true;
+    this.player.restoreVisual();
+    this.thief.scripted = false;
+    this.projectiles.clearAll();
+    this.hazards.clear();
+    this.segments.pushAsideAhead(this.player.z + 8, CLUB.REVIVE_CLEAR_AHEAD);
+    this.buffs.grantInvincible(CLUB.REVIVE_INVINCIBLE_SEC);
+    this.camera.fov = CAMERA.FOV;
+    this.camera.updateProjectionMatrix();
+    this.hud.setVisible(true);
+    this.input.clearBuffer();
+    this.input.setEnabled(!(this.mode === 'casual' && this.phase.currentPhase === 3));
+    this.phase.resumeClock();
+    this.audio.resumeMusic();
+    this.audio.playSiren();
+    this.state.transition('Playing');
   }
 
   private finishRun(reason: 'win' | 'crash' | 'escape', phase3RemainingSec: number): void {
@@ -1062,6 +1118,7 @@ export class Game {
     this.segments.dispose();
     this.road.dispose();
     this.hud.dispose();
+    this.reviveOffer.dispose();
     this.cutscenes.dispose();
     this.screens.dispose();
     this.renderer.dispose();

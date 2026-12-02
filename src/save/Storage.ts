@@ -22,6 +22,10 @@ export interface SaveData {
   bestDistance: number;
   csgtIntroSeen: boolean;
   tutorialSeen: boolean;
+  /** Đã mở trang CLB → mỗi ván được 1 lần hồi sinh miễn phí */
+  clubPerk: boolean;
+  /** Đã hiện lời mời CLB (chỉ mời 1 lần) */
+  clubPromptShown: boolean;
   playCount: number;
   settings: SaveSettings;
 }
@@ -35,6 +39,8 @@ function defaultSave(): SaveData {
     bestDistance: 0,
     csgtIntroSeen: false,
     tutorialSeen: false,
+    clubPerk: false,
+    clubPromptShown: false,
     playCount: 0,
     settings: { muted: false, vibrate: true, quality: 'medium', shadows: true, bloom: true, dof: false },
   };
@@ -72,6 +78,8 @@ function sanitize(raw: Partial<SaveData>): SaveData {
     bestDistance: safeInt(raw.bestDistance),
     csgtIntroSeen: raw.csgtIntroSeen === true,
     tutorialSeen: raw.tutorialSeen === true,
+    clubPerk: raw.clubPerk === true,
+    clubPromptShown: raw.clubPromptShown === true,
     playCount: safeInt(raw.playCount),
     settings: {
       muted: st.muted === true,
@@ -190,6 +198,27 @@ export const Storage = {
 
   markCsgtIntroSeen(): void {
     load().csgtIntroSeen = true;
+    persist();
+  },
+
+  hasClubPerk(): boolean {
+    return load().clubPerk;
+  },
+
+  /** Bấm mở trang CLB: nhận quà hồi sinh và không mời lại nữa */
+  grantClubPerk(): void {
+    const s = load();
+    s.clubPerk = true;
+    s.clubPromptShown = true;
+    persist();
+  },
+
+  hasShownClubPrompt(): boolean {
+    return load().clubPromptShown;
+  },
+
+  markClubPromptShown(): void {
+    load().clubPromptShown = true;
     persist();
   },
 

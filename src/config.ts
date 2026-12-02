@@ -600,6 +600,19 @@ export const CROWD = {
   WALK_SPEED: 1.2,
 } as const;
 
+/**
+ * Link CLB: lần đầu ngã xe sẽ mời mở trang CLB; bấm mở → hồi sinh ngay và từ đó mỗi ván được 1 lần hồi sinh.
+ * Để trống URL = tắt tính năng. Có thể đặt lúc build bằng biến môi trường VITE_CLUB_URL (ưu tiên hơn).
+ */
+export const CLUB = {
+  URL: '',
+  NAME: 'CLB Chiến Dịch 141',
+  /** Bất tử sau khi hồi sinh (giây) */
+  REVIVE_INVINCIBLE_SEC: 2.5,
+  /** Dọn vật cản phía trước khi hồi sinh (mét) */
+  REVIVE_CLEAR_AHEAD: 60,
+} as const;
+
 /** Hiệu ứng hạt */
 export const FX = {
   MAX_HOT: 500,

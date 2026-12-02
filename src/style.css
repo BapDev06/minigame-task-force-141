@@ -926,3 +926,12 @@ body,
   height: 100%;
   display: block;
 }
+
+/* Hộp mời hồi sinh / ghé CLB */
+.revive-card {
+  max-width: 360px;
+  text-align: center;
+}
+.revive-overlay {
+  z-index: 60;
+}

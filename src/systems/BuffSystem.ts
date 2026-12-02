@@ -463,6 +463,11 @@ export class BuffSystem {
     }
   }
 
+  /** Bất tử ngắn (hồi sinh), nhấp nháy như sau khi vỡ khiên */
+  grantInvincible(sec: number): void {
+    this.shieldPostInvincible = Math.max(this.shieldPostInvincible, sec);
+  }
+
   /** Xe chính lùi ra sau bao nhiêu mét (hình ảnh) khi xe CSCĐ đang chạy thay vị trí */
   get playerVisualBack(): number {
     return this.playerBack;
