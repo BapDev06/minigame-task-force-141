@@ -141,7 +141,7 @@ export class PhaseSystem {
     return rng.pick(notLast.length > 0 ? notLast : pool);
   }
 
-  update(dt: number, thiefLane: LaneIndex): void {
+  update(dt: number, thiefLane: LaneIndex, extraGapCloseRate = 0): void {
     if (this._ended || this._clockPaused) return;
 
     this._elapsed += dt;
@@ -161,8 +161,11 @@ export class PhaseSystem {
     // 2. Cập nhật biến khoảng cách logic `gap`
     if (this._isThiefResting) {
       this.restTimer += dt;
-      // Cướp dừng xe nên khoảng cách rút nhanh bằng tốc độ người chơi
-      this._gap = Math.max(PHASE_1.GAP_MIN, this._gap - this.currentSpeed * dt);
+      // Cướp dừng xe nên khoảng cách rút nhanh bằng tốc độ người chơi (+ tốc độ buff nếu có)
+      this._gap = Math.max(
+        PHASE_1.GAP_MIN,
+        this._gap - (this.currentSpeed + extraGapCloseRate) * dt,
+      );
 
       // Khi người chơi áp sát tới 30m hoặc hết 6s: cướp giật mình rồ ga chạy tiếp
       if (this._gap <= PHASE_1.GAP_MIN || this.restTimer >= PHASE_1.REST_MAX_DURATION) {
@@ -176,6 +179,9 @@ export class PhaseSystem {
           burstLane: thiefLane,
         });
       }
+    } else if (extraGapCloseRate > 0) {
+      // Đang trong buff CSGT Dọn đường: rút khoảng cách nhanh (~40m trong 5s), vẫn kẹp >= 30m
+      this._gap = Math.max(PHASE_1.GAP_MIN, this._gap - extraGapCloseRate * dt);
     } else if (this.postRestBoostTimer > 0) {
       this.postRestBoostTimer = Math.max(0, this.postRestBoostTimer - dt);
       this._gap = Math.min(

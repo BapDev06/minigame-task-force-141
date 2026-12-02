@@ -1,4 +1,4 @@
-import type { ObstacleType } from '../config';
+import type { BuffType, ObstacleType } from '../config';
 import type { MoneyKind } from '../entities/Pickup';
 import type { GameState } from './StateMachine';
 
@@ -11,6 +11,9 @@ export interface GameEvents {
   'player:crash': { obstacleType: ObstacleType; z: number };
   'score:nearMiss': { obstacleType: ObstacleType; z: number };
   'money:collect': { kind: MoneyKind; amount: number; z: number };
+  'buff:collect': { type: BuffType; z: number };
+  'buff:shieldBreak': { obstacleType: ObstacleType };
+  'buff:duplicateShield': { bonus: number };
   'thief:restStart': { index: number };
   'thief:restEnd': { index: number; burstLane: 0 | 1 | 2 };
   'phase:end': { phase: 1 | 2 | 3; finalGap: number };

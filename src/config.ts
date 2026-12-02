@@ -109,6 +109,51 @@ export const SCORE = {
   PHASE1_GAP_MULTIPLIER: 10,
 } as const;
 
+export type BuffType = 'csgt' | 'cscd' | 'vacuum';
+
+export const BUFF = {
+  /** CSGT — Dọn đường */
+  CSGT_BASE_DURATION: 5,
+  CSGT_GRACE_DURATION: 1,
+  CSGT_SPEED_MULTIPLIER: 1.5,
+  /** Tổng quãng đường rút ngắn gap trong suốt 5s Dọn đường (~40m) */
+  CSGT_GAP_REDUCE_TOTAL: 40,
+  /** Khoảng cách phía trước bắt đầu đẩy vật cản dạt sang lề (mét) */
+  CSGT_PUSH_RANGE: 38,
+  CSGT_PUSH_OFFSET_X: 7.4,
+  CSGT_PUSH_LERP: 10,
+  CSGT_MAX_PER_PHASE: 2,
+
+  /** CSCĐ — Hộ tống (Khiên đỡ 1 lần) */
+  CSCD_POST_INVINCIBLE: 1.5,
+  CSCD_ENDLESS_BASE_DURATION: 20,
+  CSCD_DUPLICATE_BONUS: 100_000,
+
+  /** Máy hút bụi */
+  VACUUM_BASE_DURATION: 30,
+  VACUUM_RADIUS: 15,
+  VACUUM_PULL_SPEED: 34,
+
+  /** Chu kỳ pity (giây) để tần suất xuất hiện ổn định & luôn gặp đủ 3 buff trong 120s */
+  PITY: {
+    CSGT_FIRST_SEC: 22,
+    CSGT_INTERVAL_SEC: 48,
+    CSCD_FIRST_SEC: 10,
+    CSCD_INTERVAL_SEC: 34,
+    VACUUM_FIRST_SEC: 16,
+    VACUUM_INTERVAL_SEC: 56,
+  },
+
+  /** Hitbox nhặt buff trên đường */
+  HITBOX_HALF_WIDTH: 0.82,
+  HITBOX_HALF_HEIGHT: 0.75,
+  HITBOX_HALF_LENGTH: 0.82,
+  PICKUP_Y: 0.95,
+
+  /** Key localStorage đánh dấu đã xem sự kiện thoại EV-CSGT */
+  STORAGE_KEY_CSGT_INTRO: 'cd141.csgtIntroSeen',
+} as const;
+
 export const INPUT = {
   /** Khoảng dịch chuyển tối thiểu (px) để nhận vuốt ngay */
   SWIPE_MIN_DISTANCE: 30,
@@ -357,6 +402,9 @@ export const COLORS = {
   THIEF_TAILLIGHT: 0xe23b2e,
   GATE_PILLAR: 0xf5d90a,
   GATE_BANNER: 0x29e3f0,
+  BUFF_CSGT: 0xf5d90a,
+  BUFF_CSCD: 0x4f6b3a,
+  BUFF_VACUUM: 0x29e3f0,
   DEBUG_HITBOX: 0x29e3f0,
   DEBUG_OBSTACLE_HITBOX: 0xe23b2e,
 } as const;

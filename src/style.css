@@ -313,3 +313,152 @@ body,
   transform: translate(2px, 2px);
   box-shadow: 2px 2px 0 #121212;
 }
+
+/* Thẻ buff góc dưới trái (Phase 5) */
+.hud-buffs {
+  position: fixed;
+  left: 10px;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.hud-buff-pill {
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 2px solid #121212;
+  box-shadow: 2px 2px 0 #121212;
+  font-size: 12px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.hud-buff-pill.hidden {
+  display: none;
+}
+
+.buff-csgt {
+  background: #f5d90a;
+  color: #121212;
+}
+
+.buff-cscd {
+  background: #4f6b3a;
+  color: #f4ebd9;
+}
+
+.buff-vacuum {
+  background: #29e3f0;
+  color: #121212;
+}
+
+.buff-toast {
+  position: fixed;
+  top: 32%;
+  left: 50%;
+  transform: translate(-50%, -8px);
+  z-index: 910;
+  padding: 8px 16px;
+  border-radius: 10px;
+  background: #f5d90a;
+  color: #121212;
+  border: 3px solid #121212;
+  box-shadow: 3px 3px 0 #121212;
+  font-size: 15px;
+  font-weight: 900;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+
+.buff-toast.visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* Hộp thoại sự kiện EV-CSGT 10s */
+.dialogue-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 960;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 20px 14px max(28px, env(safe-area-inset-bottom));
+  background: rgba(11, 16, 32, 0.62);
+  backdrop-filter: blur(2px);
+}
+
+.dialogue-overlay.hidden {
+  display: none;
+}
+
+.dialogue-card {
+  width: min(440px, 94vw);
+  padding: 18px 18px 16px;
+  border-radius: 14px;
+  background: #f4ebd9;
+  color: #121212;
+  border: 3px solid #121212;
+  box-shadow: 5px 5px 0 #121212;
+}
+
+.dialogue-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.dialogue-speaker {
+  padding: 3px 10px;
+  border-radius: 8px;
+  border: 2px solid #121212;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+.speaker-csgt {
+  background: #f5d90a;
+  color: #121212;
+}
+
+.speaker-cshs {
+  background: #2f6fed;
+  color: #f4ebd9;
+}
+
+.dialogue-timer {
+  font-size: 13px;
+  font-weight: 800;
+  color: #4b5368;
+  font-variant-numeric: tabular-nums;
+}
+
+.dialogue-text {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.45;
+  margin-bottom: 14px;
+}
+
+.dialogue-progress {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(18, 18, 18, 0.15);
+  overflow: hidden;
+}
+
+.dialogue-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: #f5d90a;
+  border-right: 2px solid #121212;
+  transition: width 100ms linear;
+}

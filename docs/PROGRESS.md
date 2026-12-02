@@ -92,3 +92,42 @@
 
 ### Việc còn lại
 - Sang **Phase 5**: hệ thống 3 buff (`BuffSystem`: CSGT Dọn đường + sự kiện thoại EV-CSGT lần đầu lưu localStorage, Khiên CSCĐ Hộ tống, Máy hút bụi).
+
+---
+
+## Ghi chú tài nguyên 3D (`public/models/`) — sẵn sàng cho Phase 8a & Phase 8
+
+Đã giải nén toàn bộ 16 model 3D từ `Model3d.zip` vào `public/models/` (cùng với `fox_rigged_v2.glb` có sẵn):
+- **Nhân vật cáo (8 file)**:
+  - `fox_congan.glb` (CSHS / cảnh sát)
+  - `fox_cuop.glb` (Tên cướp)
+  - `fox_csgt.glb` (CSGT)
+  - `fox_cscd.glb` (CSCĐ)
+  - `fox_banhangrong.glb` (Người bán hàng rong)
+  - `fox_dan1.glb`, `fox_dan2.glb` (Dân thường / CSHS thường phục)
+  - `fox_mpc.glb` (Chủ tiệm / NPC)
+- **Xe máy (5 file)**: `bike_cshs.glb`, `bike_congan.glb`, `bike_csgt.glb`, `bike_cscd.glb`, `bike_xeso.glb`
+- **Vật phẩm & Props (3 file)**: `cash_stacks.glb`, `item_vacuum.glb`, `mpc_booth.glb`
+- **Model gốc sẵn có**: `fox_rigged_v2.glb`
+
+---
+
+## Phase 5 — Buff CSGT, khiên CSCĐ, máy hút bụi + thoại CSGT lần đầu
+
+### Việc đã làm
+- Cập nhật `src/config.ts` & `src/core/EventBus.ts`: bổ sung hằng số `BUFF` (CSGT 5s + 1s chuyển tiếp, tốc x1.5, rút ~40m gap, tầm đẩy 38m; CSCĐ đỡ 1 lần + 1,5s bất tử nhấp nháy, trùng khiên +100.000đ; Máy hút bụi 30s bán kính 15m; chu kỳ pity; key `cd141.csgtIntroSeen`) và các event `buff:collect`, `buff:shieldBreak`, `buff:duplicateShield`.
+- Tạo `src/entities/BuffPickup.ts`: biểu tượng 3 buff trên đường (`csgt` vàng, `cscd` xanh rằn ri, `vacuum` cyan) dùng object pooling chung geometry/material.
+- Tạo `src/systems/BuffSystem.ts`:
+  - `getBuffDuration(buff, mode, upgradeLevel)` (Casual luôn dùng cấp 0, sẵn sàng nối nâng cấp Endless ở Phase 7).
+  - Bộ đếm pity `pickBuffForSlot(slotEtaSec)` đặt buff vào `buffSlots` ổn định (CSGT 1–2 lần/phase, CSCĐ ~1 lần/30–40s, Máy hút bụi ~1 lần/60s) đảm bảo mỗi lượt Phase 1 đều gặp đủ 3 buff.
+  - Quy tắc chồng buff đúng GDD: trùng khiên → +100.000đ; đang Dọn đường không tiêu hao khiên; nhặt lại CSGT/Máy hút bụi → reset đủ thời lượng.
+  - Hình khối 3D đi kèm (tái sử dụng): 2 hàng khối vàng CSGT dọc lề đường, 1 khối xanh CSCĐ chạy kèm sau lưng xe, 1 máy hút bụi cyan gắn sau yên.
+- Tạo `src/ui/Dialogue.ts`: sự kiện thoại **EV-CSGT** 3 câu trong 10s, lưu cờ `cd141.csgtIntroSeen` trong `localStorage`, tạm dừng game & đồng hồ phase suốt 10s thoại; các lần nhặt sau chỉ hiện toast `"Dọn đường cho anh!"` 1s không dừng game.
+- Cập nhật `src/entities/Obstacle.ts` (đẩy trượt dạt lề khi CSGT Dọn đường + `shatter()` khi khiên vỡ), `src/entities/Pickup.ts` (`pullTowards` hút tiền 3 làn bán kính 15m), `src/entities/Player.ts` (`setBlinking` nhấp nháy 1,5s), `src/world/SegmentManager.ts`, `src/systems/CollisionSystem.ts`, `src/systems/PhaseSystem.ts`, `src/ui/Hud.ts` (thẻ buff đếm lùi góc dưới trái + toast), `src/core/Game.ts` và `src/style.css`.
+
+### Giả định đã chọn
+- Trong `?debug=1`, bổ sung phím tắt test nhanh: `C` (nhặt CSGT), `X` (nhặt Khiên CSCĐ), `V` (nhặt Máy hút bụi) ngoài `G` (God) và `T` (+15s).
+- Mốc thời gian 3 câu thoại EV-CSGT chia là 3.2s + 3.6s + 3.2s = đúng 10.0s.
+
+### Việc còn lại
+- Sang **Phase 6**: Phase 2 (Áp sát 120–180s, cướp ném bom/súng/túi đinh/két bia) + Phase 3 (Hạ gục 180–190s bấm liên tục trên đường đê) + xếp hạng sao & đủ vòng lặp Casual 190s.

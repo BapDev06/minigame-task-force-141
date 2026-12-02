@@ -1,19 +1,22 @@
-import { COLLISION } from '../config';
+import { COLLISION, type ObstacleType } from '../config';
 import type { EventBus } from '../core/EventBus';
+import type { BuffPickup } from '../entities/BuffPickup';
 import type { Obstacle } from '../entities/Obstacle';
 import type { Pickup } from '../entities/Pickup';
 import type { Player } from '../entities/Player';
 
 export interface CollisionOptions {
-  /** Bật bất tử (buff CSGT / khiên bất tử / phím G debug) */
+  /** Bật bất tử (CSGT 5s + 1s chuyển tiếp, 1,5s sau vỡ khiên, hoặc phím G debug) */
   invincible: boolean;
+  /** Thử dùng Khiên CSCĐ đỡ 1 lần va chạm; trả về true nếu đã đỡ thành công */
+  tryAbsorbCrash?: (obstacleType: ObstacleType) => boolean;
 }
 
 /**
  * Hệ thống kiểm tra va chạm AABB:
- * - Player vs Obstacle (vấp là thua)
+ * - Player vs Obstacle (vấp là thua; ngoại lệ: bất tử hoặc Khiên CSCĐ đỡ 1 lần)
  * - Near-miss khi vượt sát vật cản ở làn kề trong 0,2s
- * - Player vs Pickup (nhặt tiền rơi)
+ * - Player vs Pickup (nhặt tiền rơi) & BuffPickup (nhặt 3 buff)
  */
 export class CollisionSystem {
   private readonly events: EventBus;
@@ -23,7 +26,7 @@ export class CollisionSystem {
   }
 
   /**
-   * Kiểm tra va chạm vật cản & Near-miss. Trả về true nếu người chơi vừa va chạm.
+   * Kiểm tra va chạm vật cản & Near-miss. Trả về true nếu người chơi vừa va chạm và thua.
    */
   update(
     player: Player,
@@ -34,7 +37,7 @@ export class CollisionSystem {
     const nearMissWindowMeters = speed * COLLISION.NEAR_MISS_TIME_WINDOW;
 
     for (const obs of obstacles) {
-      if (!obs.active) continue;
+      if (!obs.active || obs.pushedAside) continue;
 
       const dz = player.z - obs.worldZ;
       if (Math.abs(dz) > obs.spec.length + nearMissWindowMeters + 4) {
@@ -42,6 +45,12 @@ export class CollisionSystem {
       }
 
       if (!options.invincible && player.hitbox.intersectsBox(obs.hitbox)) {
+        // Thử dùng Khiên CSCĐ đỡ đòn (khiên chỉ tiêu hao khi không đang bất tử/Dọn đường)
+        if (options.tryAbsorbCrash?.(obs.type)) {
+          obs.shatter();
+          continue;
+        }
+
         this.events.emit('player:crash', {
           obstacleType: obs.type,
           z: player.z,
@@ -78,7 +87,7 @@ export class CollisionSystem {
     return false;
   }
 
-  /** Kiểm tra nhặt tiền rơi (hitbox tiền rộng hơn vật cản để dễ thu) */
+  /** Kiểm tra nhặt tiền rơi */
   checkPickups(player: Player, pickups: readonly Pickup[]): void {
     for (const pickup of pickups) {
       if (!pickup.active) continue;
@@ -90,6 +99,22 @@ export class CollisionSystem {
           kind: pickup.kind,
           amount: pickup.amount,
           z: pickup.worldZ,
+        });
+      }
+    }
+  }
+
+  /** Kiểm tra nhặt biểu tượng buff trên đường */
+  checkBuffPickups(player: Player, buffPickups: readonly BuffPickup[]): void {
+    for (const buff of buffPickups) {
+      if (!buff.active) continue;
+      if (Math.abs(player.z - buff.worldZ) > 3.5) continue;
+
+      if (player.hitbox.intersectsBox(buff.hitbox)) {
+        buff.deactivate();
+        this.events.emit('buff:collect', {
+          type: buff.type,
+          z: buff.worldZ,
         });
       }
     }

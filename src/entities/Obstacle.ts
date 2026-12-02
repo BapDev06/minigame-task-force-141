@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COLLISION, COLORS, OBSTACLES, ROAD, type ObstacleSpec, type ObstacleType } from '../config';
+import { BUFF, COLLISION, COLORS, OBSTACLES, ROAD, type ObstacleSpec, type ObstacleType } from '../config';
 import { LaneSystem, type LaneIndex } from '../world/LaneSystem';
 
 /**
@@ -80,6 +80,9 @@ export class Obstacle {
   active = false;
   /** Đánh dấu đã xử lý Near-miss cho vật cản này hay chưa */
   nearMissChecked = false;
+  /** Vật cản đã bị CSGT đẩy dạt sang lề hay chưa */
+  pushedAside = false;
+  private pushTargetX = 0;
   /** Tọa độ Z tâm vật cản trong thế giới */
   worldZ = 0;
 
@@ -118,6 +121,9 @@ export class Obstacle {
     this.worldZ = worldZ;
     this.active = true;
     this.nearMissChecked = false;
+    this.pushedAside = false;
+    this.pushTargetX = 0;
+    this.group.rotation.set(0, 0, 0);
 
     const spec = OBSTACLES[type];
     const minLane = lanes[0];
@@ -189,8 +195,35 @@ export class Obstacle {
     }
   }
 
+  /** CSGT Dọn đường: đánh dấu đẩy vật cản trượt dạt sang lề gần nhất */
+  triggerPushAside(): void {
+    if (this.pushedAside || !this.active) return;
+    this.pushedAside = true;
+    this.nearMissChecked = true;
+    const dir = this.group.position.x < 0 ? -1 : 1;
+    this.pushTargetX = dir * BUFF.CSGT_PUSH_OFFSET_X;
+    if (this.debugHelper) {
+      this.debugHelper.visible = false;
+    }
+  }
+
+  /** Cập nhật tween trượt sang lề cho vật cản bị CSGT đẩy */
+  updatePush(dt: number): void {
+    if (!this.active || !this.pushedAside) return;
+    const alpha = 1 - Math.exp(-BUFF.CSGT_PUSH_LERP * dt);
+    this.group.position.x = THREE.MathUtils.lerp(this.group.position.x, this.pushTargetX, alpha);
+    const dir = this.pushTargetX < 0 ? 1 : -1;
+    this.group.rotation.y = THREE.MathUtils.lerp(this.group.rotation.y, dir * 0.45, alpha);
+  }
+
+  /** Khiên CSCĐ đỡ đòn: phá vỡ/ẩn ngay vật cản vừa va chạm */
+  shatter(): void {
+    this.deactivate();
+  }
+
   deactivate(): void {
     this.active = false;
+    this.pushedAside = false;
     this.group.visible = false;
     if (this.debugHelper) {
       this.debugHelper.visible = false;

@@ -114,6 +114,34 @@ export class Pickup {
       this.baseY + Math.sin(time * MONEY.BOB_SPEED + this.phaseOffset) * MONEY.BOB_AMPLITUDE;
   }
 
+  /** Hút tờ tiền bay về phía xe người chơi khi đang bật buff Máy hút bụi */
+  pullTowards(targetX: number, targetY: number, targetZ: number, dt: number, speed: number): void {
+    if (!this.active) return;
+    const dx = targetX - this.worldX;
+    const dy = targetY - this.baseY;
+    const dz = targetZ - this.worldZ;
+    const dist = Math.hypot(dx, dy, dz);
+    if (dist < 0.001) return;
+
+    const step = Math.min(dist, speed * dt);
+    const ratio = step / dist;
+    this.worldX += dx * ratio;
+    this.baseY += dy * ratio;
+    this.worldZ += dz * ratio;
+
+    this.mesh.position.set(this.worldX, this.baseY, this.worldZ);
+    this.hitbox.min.set(
+      this.worldX - MONEY.HITBOX_HALF_WIDTH,
+      this.baseY - MONEY.HITBOX_HALF_HEIGHT,
+      this.worldZ - MONEY.HITBOX_HALF_LENGTH,
+    );
+    this.hitbox.max.set(
+      this.worldX + MONEY.HITBOX_HALF_WIDTH,
+      this.baseY + MONEY.HITBOX_HALF_HEIGHT,
+      this.worldZ + MONEY.HITBOX_HALF_LENGTH,
+    );
+  }
+
   deactivate(): void {
     this.active = false;
     this.mesh.visible = false;

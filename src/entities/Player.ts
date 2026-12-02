@@ -353,6 +353,15 @@ export class Player {
     }
   }
 
+  /** Hiệu ứng nhấp nháy trong 1,5s bất tử sau khi vỡ khiên CSCĐ */
+  setBlinking(blinking: boolean, timeSec: number): void {
+    if (!blinking) {
+      this.visualRoot.visible = true;
+      return;
+    }
+    this.visualRoot.visible = Math.floor(timeSec * 16) % 2 === 0;
+  }
+
   reset(): void {
     this.currentLane = PLAYER.START_LANE;
     this.targetLane = PLAYER.START_LANE;
