@@ -630,6 +630,19 @@ export const OUTLINE = {
   WARN_LEAD_SEC: 1.7,
 } as const;
 
+/** Nhịp cutscene & phụ đề */
+export const CUTSCENE = {
+  /** Kéo dài mọi shot (cho kịp đọc) */
+  PACE: 1.35,
+  /** Tốc độ đọc tối thiểu & thời gian đệm mỗi câu */
+  READ_CHARS_PER_SEC: 15,
+  READ_PAD_SEC: 1.0,
+  /** Tốc độ gõ chữ phụ đề */
+  TYPE_CHARS_PER_SEC: 45,
+  /** Nút Bỏ qua chỉ hoạt động sau bấy nhiêu giây (tránh lỡ tay khi đang vuốt / bấm húc) */
+  SKIP_ARM_SEC: 1.2,
+} as const;
+
 /** Hiệu ứng hạt */
 export const FX = {
   MAX_HOT: 500,

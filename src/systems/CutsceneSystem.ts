@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CAMERA, ROAD } from '../config';
+import { CAMERA, CUTSCENE, ROAD } from '../config';
 import { AnimationLibrary } from '../characters/AnimationLibrary';
 import { CharacterFactory, type CharacterInstance } from '../characters/CharacterFactory';
 import type { Player } from '../entities/Player';
@@ -75,7 +75,12 @@ export class CutsceneSystem {
   private readonly titleEl: HTMLDivElement;
   private readonly speakerEl: HTMLDivElement;
   private readonly textEl: HTMLParagraphElement;
-  private readonly skipHintEl: HTMLDivElement;
+  private readonly skipHintEl: HTMLButtonElement;
+  /** Tổng thời gian thực đã chiếu (để khoá nút bỏ qua lúc đầu) */
+  private elapsedTotal = 0;
+  /** Chữ phụ đề đang gõ dần */
+  private typeTarget = '';
+  private typeShown = 0;
 
   private activeId: CutsceneId | null = null;
   private shots: Shot[] = [];
@@ -102,47 +107,52 @@ export class CutsceneSystem {
   private readonly tmpPos = new THREE.Vector3();
   private readonly tmpLook = new THREE.Vector3();
 
-  private readonly onSkipTap = (): void => {
-    if (!this.activeId || !this.canSkip) return;
-    this.finishCurrent();
+  /** Bỏ qua chỉ bằng nút riêng / phím Esc, Enter — khoá vài trăm ms đầu để tránh lỡ tay khi đang vuốt / bấm húc */
+  private readonly onSkipClick = (e: Event): void => {
+    e.stopPropagation();
+    this.trySkip();
   };
 
   private readonly onSkipKey = (e: KeyboardEvent): void => {
-    if (!this.activeId || !this.canSkip || e.repeat) return;
-    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') {
-      e.preventDefault();
-      this.finishCurrent();
-    }
+    if (e.repeat || (e.code !== 'Escape' && e.code !== 'Enter')) return;
+    if (this.trySkip()) e.preventDefault();
   };
 
+  private trySkip(): boolean {
+    if (!this.activeId || !this.canSkip || this.elapsedTotal < CUTSCENE.SKIP_ARM_SEC) return false;
+    this.finishCurrent();
+    return true;
+  }
+
   constructor(container: HTMLElement) {
+    // Khung điện ảnh: letterbox mỏng + thẻ tiêu đề giữa màn + phụ đề gọn 1/3 dưới
     this.overlay = document.createElement('div');
-    this.overlay.className = 'cutscene-overlay hidden';
+    this.overlay.className = 'cine-overlay hidden';
 
     const topBar = document.createElement('div');
-    topBar.className = 'cutscene-letterbox top';
-
+    topBar.className = 'cine-bar top';
     const bottomBar = document.createElement('div');
-    bottomBar.className = 'cutscene-letterbox bottom';
+    bottomBar.className = 'cine-bar bottom';
 
     this.titleEl = document.createElement('div');
-    this.titleEl.className = 'cutscene-title';
+    this.titleEl.className = 'cine-title';
 
+    const sub = document.createElement('div');
+    sub.className = 'cine-sub';
     this.speakerEl = document.createElement('div');
-    this.speakerEl.className = 'cutscene-speaker';
-
+    this.speakerEl.className = 'cine-speaker';
     this.textEl = document.createElement('p');
-    this.textEl.className = 'cutscene-text';
+    this.textEl.className = 'cine-line';
+    sub.append(this.speakerEl, this.textEl);
 
-    this.skipHintEl = document.createElement('div');
-    this.skipHintEl.className = 'cutscene-skip-hint';
-    this.skipHintEl.textContent = 'Chạm hoặc bấm Space để bỏ qua ›';
+    this.skipHintEl = document.createElement('button');
+    this.skipHintEl.type = 'button';
+    this.skipHintEl.className = 'cine-skip';
+    this.skipHintEl.textContent = 'Bỏ qua ›';
+    this.skipHintEl.addEventListener('pointerdown', this.onSkipClick);
 
-    bottomBar.append(this.titleEl, this.speakerEl, this.textEl, this.skipHintEl);
-    this.overlay.append(topBar, bottomBar);
+    this.overlay.append(topBar, bottomBar, this.titleEl, sub, this.skipHintEl);
     container.appendChild(this.overlay);
-
-    this.overlay.addEventListener('pointerdown', this.onSkipTap);
     window.addEventListener('keydown', this.onSkipKey);
   }
 
@@ -220,22 +230,38 @@ export class CutsceneSystem {
     this.onComplete = onComplete;
     this.canSkip = id === 'CSGT_INTRO' ? true : Storage.canSkipCutscene();
     this.origin.set(ctx.player.x, 0, ctx.player.z);
-    this.shots = this.buildShots(id, ctx);
+    // Chậm lại cho kịp đọc: mỗi shot tối thiểu đủ thời gian đọc phụ đề (shot slow-motion giữ nguyên)
+    this.shots = this.buildShots(id, ctx).map((sh) =>
+      sh.slowmo
+        ? sh
+        : { ...sh, duration: Math.max(sh.duration * CUTSCENE.PACE, sh.subtitle.length / CUTSCENE.READ_CHARS_PER_SEC + CUTSCENE.READ_PAD_SEC) },
+    );
     this.shotIndex = 0;
     this.shotTime = 0;
+    this.elapsedTotal = 0;
 
     this.skipHintEl.classList.toggle('hidden', !this.canSkip);
+    this.skipHintEl.classList.remove('armed');
     this.overlay.classList.remove('hidden');
+    // Kích hoạt animation letterbox trượt vào
+    void this.overlay.offsetWidth;
+    this.overlay.classList.add('show');
     this.enterShot(this.shots[0]);
   }
 
   private enterShot(shot: Shot | undefined): void {
     if (!shot) return;
-    this.titleEl.textContent = shot.title ?? '';
-    this.titleEl.classList.toggle('hidden', !shot.title);
+    if (shot.title) {
+      this.titleEl.textContent = shot.title;
+      this.titleEl.classList.remove('pop');
+      void this.titleEl.offsetWidth;
+      this.titleEl.classList.add('pop');
+    }
     this.speakerEl.textContent = shot.speaker ?? '';
     this.speakerEl.classList.toggle('hidden', !shot.speaker);
-    this.textEl.textContent = shot.subtitle;
+    this.typeTarget = shot.subtitle;
+    this.typeShown = 0;
+    this.textEl.textContent = '';
     // Mã thoại tự sinh theo cutscene + thứ tự shot: cs0_1, cs0_2, csgt_intro_1...
     if (this.activeId) this.ctx?.voice?.(`${this.activeId.toLowerCase()}_${this.shotIndex + 1}`);
     shot.onEnter?.();
@@ -252,6 +278,13 @@ export class CutsceneSystem {
   update(dt: number, camera: THREE.PerspectiveCamera): void {
     if (!this.activeId || !this.ctx || this.shots.length === 0) return;
 
+    this.elapsedTotal += dt;
+    if (this.canSkip && this.elapsedTotal >= CUTSCENE.SKIP_ARM_SEC) this.skipHintEl.classList.add('armed');
+    // Phụ đề gõ dần (thời gian thật, không bị slow-motion làm chậm)
+    if (this.typeShown < this.typeTarget.length) {
+      this.typeShown = Math.min(this.typeTarget.length, this.typeShown + dt * CUTSCENE.TYPE_CHARS_PER_SEC);
+      this.textEl.textContent = this.typeTarget.slice(0, Math.ceil(this.typeShown));
+    }
     // Slow-motion: thời gian của shot trôi chậm theo timeScale
     dt *= this.timeScale;
     this.shotTime += dt;
@@ -335,6 +368,7 @@ export class CutsceneSystem {
     this.ctx = null;
     this.onComplete = null;
     this.overlay.classList.add('hidden');
+    this.overlay.classList.remove('show');
     cb?.();
   }
 
@@ -348,6 +382,7 @@ export class CutsceneSystem {
     this.ctx = null;
     this.onComplete = null;
     this.overlay.classList.add('hidden');
+    this.overlay.classList.remove('show');
   }
 
   private buildShots(id: CutsceneId, c: CutsceneContext): Shot[] {
@@ -775,7 +810,7 @@ export class CutsceneSystem {
 
   dispose(): void {
     this.cancelAll();
-    this.overlay.removeEventListener('pointerdown', this.onSkipTap);
+    this.skipHintEl.removeEventListener('pointerdown', this.onSkipClick);
     window.removeEventListener('keydown', this.onSkipKey);
     this.overlay.remove();
   }
