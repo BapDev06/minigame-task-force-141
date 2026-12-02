@@ -30,9 +30,18 @@ export const AudioLibrary = {
   voiceUrl(id: string): string | null {
     return voice.get(id) ?? null;
   },
-  /** Nhạc nền: file trong src/assets/audio/music/bg.* nếu có, không thì public/music/bg.mp3 */
-  musicUrl(): string {
-    return music.get('bg') ?? `${import.meta.env.BASE_URL}music/bg.mp3`;
+  /**
+   * Nhạc theo khoá (src/assets/audio/music/<khoá>.*):
+   * - phase1 / phase2 / phase3 / bg: thiếu file thì dùng bg (rồi tới public/music/bg.mp3)
+   * - menu, intro, crash_slowmo, win, lose: thiếu file thì trả null (im lặng / tiếng tổng hợp)
+   */
+  musicUrl(key = 'bg'): string | null {
+    const own = music.get(key);
+    if (own) return own;
+    if (key === 'bg' || key === 'phase1' || key === 'phase2' || key === 'phase3') {
+      return music.get('bg') ?? `${import.meta.env.BASE_URL}music/bg.mp3`;
+    }
+    return null;
   },
   /** Tất cả url cần tải trước (sfx + voice) */
   allPreloadUrls(): Array<{ kind: 'sfx' | 'voice'; key: string; url: string }> {

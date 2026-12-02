@@ -617,10 +617,11 @@ export class Game {
     this.camera.fov = 50;
     this.camera.updateProjectionMatrix();
     this.menuScene.start(this.camera);
-    this.audio.stopMusic(0.4);
     this.audio.updateEngine(0, false, 0.016, false);
     this.input.setEnabled(false);
     this.hud.setVisible(false);
+    // Nhạc nền menu (không có file music/menu.* thì im lặng)
+    this.audio.playTrack('menu', true, 1.0);
     this.screens.showMenu();
     this.state.transition('Menu');
     this.updateDebugOverlay();
@@ -663,6 +664,7 @@ export class Game {
       this.phase.pauseClock();
       this.input.setEnabled(false);
 
+      this.audio.playTrack('intro', true, 0.8);
       this.cutscenes.play('CS0', this.cutsceneCtx(), () => {
         Storage.incrementPlayCount();
         this.camera.fov = CAMERA.FOV;
@@ -733,7 +735,7 @@ export class Game {
     this.phase.startPhase(targetPhase);
     this.phase.resumeClock();
     this.hud.setVisible(true);
-    this.audio.startMusic();
+    this.audio.startMusic(targetPhase === 3 ? 'phase3' : targetPhase === 2 ? 'phase2' : 'phase1');
 
     if (targetPhase === 3) {
       this.player.centerForPhase3();
@@ -761,6 +763,7 @@ export class Game {
     if (this.mode === 'endless') {
       this.projectiles.clearAll();
       this.phase.advanceEndless();
+      this.audio.startMusic(this.phase.currentPhase === 2 ? 'phase2' : 'phase1');
       this.buffs.resetPityForPhase();
       this.segments.clearAndRefillAhead(this.player.z);
       return;
@@ -777,6 +780,7 @@ export class Game {
         this.camera.fov = CAMERA.FOV;
         this.camera.updateProjectionMatrix();
         this.phase.startPhase(2);
+        this.audio.startMusic('phase2');
         this.buffs.resetPityForPhase();
         this.segments.clearAndRefillAhead(this.player.z);
         this.phase.resumeClock();
@@ -794,6 +798,7 @@ export class Game {
       this.player.setBlinking(false, 0);
       this.player.centerForPhase3();
       this.phase.startPhase(3);
+      this.audio.startMusic('phase3');
       this.segments.clearAndRefillAhead(this.player.z);
       this.phase.resumeClock();
       this.input.setEnabled(false);
@@ -854,7 +859,7 @@ export class Game {
     this.fx.sparks(this.player.x, this.player.y + 0.5, this.player.z - 0.8, 30, -1);
     this.input.setEnabled(false);
     this.hud.setVisible(false);
-    this.audio.pauseMusic();
+    this.audio.playCrashMusic();
     if (Storage.getSettings().vibrate) {
       navigator.vibrate?.(COLLISION.VIBRATE_CRASH_MS);
     }
@@ -873,8 +878,7 @@ export class Game {
     this.speed = 0;
     this.input.setEnabled(false);
     this.hud.setVisible(false);
-    this.audio.stopMusic(0.8);
-    this.audio.playWin();
+    this.audio.playWinMusic();
 
     this.cutscenes.play('CS4', this.cutsceneCtx(), () => {
       this.camera.fov = CAMERA.FOV;
@@ -890,7 +894,7 @@ export class Game {
     this.speed = 0;
     this.input.setEnabled(false);
     this.hud.setVisible(false);
-    this.audio.stopMusic(0.6);
+    this.audio.playLose();
 
     this.cutscenes.play('CS5b', this.cutsceneCtx(), () => {
       this.camera.fov = CAMERA.FOV;
@@ -907,7 +911,7 @@ export class Game {
     const url = clubUrl() || (this.isDebug ? 'https://example.com' : '');
     const kind = !url || this.reviveUsed || this.autoRun ? null : Storage.hasClubPerk() ? 'perk' : !Storage.hasShownClubPrompt() ? 'club-invite' : null;
     if (!kind) {
-      this.audio.stopMusic(0.6);
+      this.audio.playLose();
       this.finishRun('crash', 0);
       return;
     }
@@ -920,7 +924,7 @@ export class Game {
       },
       onDecline: () => {
         Storage.markClubPromptShown();
-        this.audio.stopMusic(0.6);
+        this.audio.playLose();
         this.finishRun('crash', 0);
       },
     });
@@ -942,7 +946,7 @@ export class Game {
     this.input.clearBuffer();
     this.input.setEnabled(!(this.mode === 'casual' && this.phase.currentPhase === 3));
     this.phase.resumeClock();
-    this.audio.resumeMusic();
+    this.audio.startMusic(this.phase.currentPhase === 3 ? 'phase3' : this.phase.currentPhase === 2 ? 'phase2' : 'phase1');
     this.audio.playSiren();
     this.state.transition('Playing');
   }

@@ -16,9 +16,7 @@ export class AudioSystem {
   private muted = false;
   private coinStreak = 0;
   private lastCoinTime = 0;
-  // Nhạc nền public/music/bg.mp3 (phát qua Web Audio để dùng chung nút tắt tiếng)
-  private music: HTMLAudioElement | null = null;
-  private musicGain: GainNode | null = null;
+  // Nhạc nền (phát qua Web Audio để dùng chung nút tắt tiếng)
   private musicPlaying = false;
   private musicVolume = 0.55;
   private noiseBuffer: AudioBuffer | null = null;
@@ -334,49 +332,95 @@ export class AudioSystem {
     this.skidGain?.gain.setTargetAtTime(this.muted ? 0 : amount * 0.09, this.ctx.currentTime, 0.04);
   }
 
-  // ===== NHẠC NỀN =====
-  private ensureMusic(): boolean {
-    if (!this.ctx || !this.masterGain) return false;
-    if (this.music) return true;
-    const el = new Audio(AudioLibrary.musicUrl());
-    el.loop = true;
-    el.preload = 'auto';
-    el.crossOrigin = 'anonymous';
-    this.music = el;
-    this.musicGain = this.ctx.createGain();
-    this.musicGain.gain.value = 0;
-    this.ctx.createMediaElementSource(el).connect(this.musicGain);
-    this.musicGain.connect(this.masterGain);
-    return true;
+  // ===== NHẠC NỀN THEO NGỮ CẢNH (menu, cảnh mở đầu, phase 1/2/3, té xe, thắng, thua) =====
+  private readonly tracks = new Map<string, { el: HTMLAudioElement; gain: GainNode }>();
+  private currentKey: string | null = null;
+
+  private ensureTrack(key: string): { el: HTMLAudioElement; gain: GainNode } | null {
+    if (!this.ctx || !this.masterGain) return null;
+    const url = AudioLibrary.musicUrl(key);
+    if (!url) return null;
+    // Các khoá dùng chung 1 file (vd phase1 = bg) thì dùng chung 1 phần tử audio
+    let t = this.tracks.get(url);
+    if (!t) {
+      const el = new Audio(url);
+      el.preload = 'auto';
+      el.crossOrigin = 'anonymous';
+      const gain = this.ctx.createGain();
+      gain.gain.value = 0;
+      this.ctx.createMediaElementSource(el).connect(gain);
+      gain.connect(this.masterGain);
+      t = { el, gain };
+      this.tracks.set(url, t);
+    }
+    return t;
   }
 
-  private fadeMusic(target: number, seconds: number): void {
-    if (!this.ctx || !this.musicGain) return;
-    const g = this.musicGain.gain;
+  private get current(): { el: HTMLAudioElement; gain: GainNode } | null {
+    if (!this.currentKey) return null;
+    const url = AudioLibrary.musicUrl(this.currentKey);
+    return url ? (this.tracks.get(url) ?? null) : null;
+  }
+
+  private fadeGain(gain: GainNode, target: number, seconds: number): void {
+    if (!this.ctx) return;
+    const g = gain.gain;
     const now = this.ctx.currentTime;
     g.cancelScheduledValues(now);
     g.setValueAtTime(g.value, now);
     g.linearRampToValueAtTime(target, now + seconds);
   }
 
-  /** Tải trước file nhạc (gọi lúc bấm Chơi, trong khi chiếu cảnh mở đầu) — chưa phát */
-  preloadMusic(): void {
-    if (this.ensureMusic()) this.music?.load();
+  private fadeMusic(target: number, seconds: number): void {
+    const t = this.current;
+    if (t) this.fadeGain(t.gain, target, seconds);
   }
 
-  /** Bắt đầu nhạc từ đầu bài (khi người chơi bắt đầu chạy) */
-  startMusic(): void {
-    if (!this.ensureMusic() || !this.music) return;
-    this.music.currentTime = 0;
-    void this.music.play().catch(() => undefined);
-    this.musicPlaying = true;
-    this.fadeMusic(this.musicVolume, 1.2);
+  /**
+   * Chuyển sang bài `key` (fade bài cũ ra, bài mới vào). Không có file cho khoá đó → tắt nhạc, trả về false.
+   * loop = false cho đoạn nhạc ngắn (té xe, thắng, thua).
+   */
+  playTrack(key: string, loop = true, fadeSec = 1.0): boolean {
+    if (!this.ctx) return false;
+    const next = this.ensureTrack(key);
+    const prev = this.current;
+    if (next && prev === next && this.musicPlaying) {
+      this.currentKey = key;
+      next.el.loop = loop;
+      return true;
+    }
+    if (prev) {
+      this.fadeGain(prev.gain, 0, Math.min(0.8, fadeSec));
+      const el = prev.el;
+      setTimeout(() => {
+        if (this.current?.el !== el) el.pause();
+      }, Math.min(0.8, fadeSec) * 1000 + 60);
+    }
+    this.currentKey = next ? key : null;
+    this.musicPlaying = !!next;
+    if (!next) return false;
+    next.el.loop = loop;
+    next.el.currentTime = 0;
+    void next.el.play().catch(() => undefined);
+    this.fadeGain(next.gain, this.musicVolume, fadeSec);
+    return true;
+  }
+
+  /** Tải trước nhạc phase 1 (trong lúc chiếu cảnh mở đầu) */
+  preloadMusic(): void {
+    this.ensureTrack('phase1')?.el.load();
+  }
+
+  /** Bắt đầu nhạc chơi (mặc định phase 1) */
+  startMusic(key = 'phase1'): void {
+    this.playTrack(key, true, 1.2);
   }
 
   /** Tiếp tục sau khi tạm dừng / hết cutscene (về âm lượng đầy đủ) */
   resumeMusic(): void {
-    if (!this.music || !this.musicPlaying) return;
-    if (this.music.paused) void this.music.play().catch(() => undefined);
+    const t = this.current;
+    if (!t || !this.musicPlaying) return;
+    if (t.el.paused) void t.el.play().catch(() => undefined);
     this.fadeMusic(this.musicVolume, 0.5);
   }
 
@@ -387,23 +431,46 @@ export class AudioSystem {
   }
 
   pauseMusic(): void {
-    if (!this.music || !this.musicPlaying) return;
+    const t = this.current;
+    if (!t || !this.musicPlaying) return;
     this.fadeMusic(0, 0.15);
-    const el = this.music;
+    const el = t.el;
     setTimeout(() => {
       if (this.musicPlaying) el.pause();
     }, 160);
   }
 
-  /** Tắt hẳn nhạc (về menu / hết ván) */
+  /** Tắt hẳn nhạc */
   stopMusic(fadeSec = 1.0): void {
-    if (!this.music || !this.musicPlaying) return;
+    const t = this.current;
+    if (!t || !this.musicPlaying) return;
     this.musicPlaying = false;
-    this.fadeMusic(0, fadeSec);
-    const el = this.music;
+    this.currentKey = null;
+    this.fadeGain(t.gain, 0, fadeSec);
+    const el = t.el;
     setTimeout(() => {
-      if (!this.musicPlaying) el.pause();
+      if (!this.musicPlaying || this.current?.el !== el) el.pause();
     }, fadeSec * 1000 + 50);
+  }
+
+  /** Đoạn nhạc thua (không có file thì 3 nốt buồn tổng hợp) */
+  playLose(): void {
+    if (this.playTrack('lose', false, 0.4)) return;
+    this.stopMusic(0.6);
+    [392, 349.23, 293.66].forEach((f, i) => setTimeout(() => this.playTone(f, 'triangle', 0.45, 0.16, f * 0.97), i * 260));
+  }
+
+  /** Nhạc thắng (không có file thì hợp âm tổng hợp) */
+  playWinMusic(): void {
+    if (this.playTrack('win', false, 0.3)) return;
+    this.stopMusic(0.8);
+    this.playWin();
+  }
+
+  /** Nhạc slow-motion lúc té xe (không có file thì tạm dừng nhạc) */
+  playCrashMusic(): void {
+    if (this.playTrack('crash_slowmo', false, 0.2)) return;
+    this.pauseMusic();
   }
 
   playWhoosh(): void {
@@ -538,7 +605,7 @@ export class AudioSystem {
 
   dispose(): void {
     try {
-      this.music?.pause();
+      for (const t of this.tracks.values()) t.el.pause();
       this.engineOsc?.stop();
       void this.ctx?.close();
     } catch {
