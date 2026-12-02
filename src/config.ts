@@ -571,6 +571,24 @@ export const HAZARD = {
   AHEAD: 15,
 } as const;
 
+/** Đồ họa nâng cao (bóng đổ, bloom, độ sâu trường ảnh) — bật/tắt trong Cài đặt */
+export const GRAPHICS = {
+  SHADOW_MAP_MEDIUM: 1024,
+  SHADOW_MAP_HIGH: 2048,
+  /** Hộp chiếu bóng quanh người chơi (mét) */
+  SHADOW_HALF_WIDTH: 14,
+  SHADOW_HALF_LENGTH: 34,
+  /** Vị trí đèn trăng so với người chơi */
+  SUN_OFFSET: [10, 26, 8] as const,
+  BLOOM_STRENGTH: 0.55,
+  BLOOM_RADIUS: 0.4,
+  BLOOM_THRESHOLD: 0.82,
+  /** DOF: tiêu điểm (m), khẩu độ & độ nhoè tối đa — nhẹ để không mỏi mắt */
+  DOF_FOCUS: 9,
+  DOF_APERTURE: 0.00025,
+  DOF_MAX_BLUR: 0.006,
+} as const;
+
 /** Hiệu ứng hạt */
 export const FX = {
   MAX_HOT: 500,

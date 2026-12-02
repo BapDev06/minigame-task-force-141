@@ -3,6 +3,7 @@ import { BUFF, COLORS, MONEY, OBSTACLES, PHASE_1, PLAYER, ROAD, SEGMENT, TRAFFIC
 import type { Rng } from '../core/Rng';
 import { BuffPickup, BuffPickupAssets } from '../entities/BuffPickup';
 import { Obstacle } from '../entities/Obstacle';
+import { castShadows } from '../systems/GraphicsSystem';
 import { Pickup, PickupAssets, type MoneyKind } from '../entities/Pickup';
 import { LaneSystem, type LaneIndex } from './LaneSystem';
 import {
@@ -254,6 +255,7 @@ export class SegmentManager {
     const reused = this.obstaclePools.get(key)?.pop();
     if (reused) return reused;
     const created = new Obstacle(type, span, this.debug);
+    if (OBSTACLES[type].avoid !== 'none') castShadows(created.group);
     this.allObstacles.push(created);
     this.group.add(created.group);
     if (created.debugHelper) this.scene.add(created.debugHelper);

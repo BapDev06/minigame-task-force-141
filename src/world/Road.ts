@@ -94,6 +94,8 @@ export class Road {
 
     const swGeo = this.g(new THREE.BoxGeometry(ROAD.SIDEWALK_WIDTH, ROAD.SIDEWALK_HEIGHT, L));
     this.sidewalk = this.im(swGeo, this.m(new THREE.MeshLambertMaterial({ map: this.makeTileTexture() })), T * 2);
+    this.asphalt.receiveShadow = true;
+    this.sidewalk.receiveShadow = true;
 
     const curbGeo = this.g(new THREE.BoxGeometry(ROAD.CURB_WIDTH, ROAD.SIDEWALK_HEIGHT + 0.03, L));
     this.curb = this.im(curbGeo, this.m(new THREE.MeshLambertMaterial({ map: this.makeCurbTexture() })), T * 2);

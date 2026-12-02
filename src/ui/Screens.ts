@@ -77,6 +77,9 @@ export class Screens {
   private readonly soundBtn: HTMLButtonElement;
   private readonly vibrateBtn: HTMLButtonElement;
   private readonly qualityBtn: HTMLButtonElement;
+  private readonly shadowBtn: HTMLButtonElement;
+  private readonly bloomBtn: HTMLButtonElement;
+  private readonly dofBtn: HTMLButtonElement;
 
   // Tutorial
   private readonly tutorialOverlay: HTMLDivElement;
@@ -244,11 +247,20 @@ export class Screens {
     this.qualityBtn.type = 'button';
     this.qualityBtn.className = 'gameover-btn secondary-btn';
     this.qualityBtn.addEventListener('click', () => {
-      const cur = Storage.getSettings();
-      Storage.updateSettings({ quality: cur.quality === 'high' ? 'low' : 'high' });
-      this.syncSettingsUI();
-      this.callbacks.onSettingsChanged(Storage.getSettings());
+      const order = ['low', 'medium', 'high'] as const;
+      const cur = Storage.getSettings().quality;
+      this.changeSettings({ quality: order[(order.indexOf(cur) + 1) % order.length] });
     });
+    const makeToggle = (key: 'shadows' | 'bloom' | 'dof'): HTMLButtonElement => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'gameover-btn secondary-btn settings-toggle';
+      btn.addEventListener('click', () => this.changeSettings({ [key]: !Storage.getSettings()[key] }));
+      return btn;
+    };
+    this.shadowBtn = makeToggle('shadows');
+    this.bloomBtn = makeToggle('bloom');
+    this.dofBtn = makeToggle('dof');
 
     const setCloseBtn = document.createElement('button');
     setCloseBtn.type = 'button';
@@ -256,7 +268,7 @@ export class Screens {
     setCloseBtn.textContent = 'Đóng';
     setCloseBtn.addEventListener('click', () => this.showMenu());
 
-    setCard.append(setTitle, this.soundBtn, this.vibrateBtn, this.qualityBtn, setCloseBtn);
+    setCard.append(setTitle, this.soundBtn, this.vibrateBtn, this.qualityBtn, this.shadowBtn, this.bloomBtn, this.dofBtn, setCloseBtn);
     this.settingsOverlay.appendChild(setCard);
 
     // 5. Hướng dẫn lần đầu
@@ -453,6 +465,12 @@ export class Screens {
     }
   }
 
+  private changeSettings(patch: Partial<SaveSettings>): void {
+    Storage.updateSettings(patch);
+    this.syncSettingsUI();
+    this.callbacks.onSettingsChanged(Storage.getSettings());
+  }
+
   showSettings(): void {
     this.hideAll();
     this.syncSettingsUI();
@@ -463,7 +481,14 @@ export class Screens {
     const s = Storage.getSettings();
     this.soundBtn.textContent = `Âm thanh: ${s.muted ? 'TẮT' : 'BẬT'}`;
     this.vibrateBtn.textContent = `Rung phản hồi: ${s.vibrate ? 'BẬT' : 'TẮT'}`;
-    this.qualityBtn.textContent = `Đồ họa: ${s.quality === 'high' ? 'CAO' : 'THẤP'}`;
+    const qLabel = { low: 'THẤP (nhanh nhất)', medium: 'VỪA', high: 'CAO' } as const;
+    this.qualityBtn.textContent = `Đồ họa: ${qLabel[s.quality]}`;
+    const low = s.quality === 'low';
+    const onOff = (v: boolean): string => (low ? 'TẮT (đồ họa thấp)' : v ? 'BẬT' : 'TẮT');
+    this.shadowBtn.textContent = `Bóng đổ: ${onOff(s.shadows)}`;
+    this.bloomBtn.textContent = `Toả sáng (bloom): ${onOff(s.bloom)}`;
+    this.dofBtn.textContent = `Độ sâu trường ảnh: ${onOff(s.dof)}`;
+    for (const b of [this.shadowBtn, this.bloomBtn, this.dofBtn]) b.disabled = low;
   }
 
   showResult(summary: RunSummary, walletBalance: number, opts: ResultDisplayOptions): void {

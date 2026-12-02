@@ -1,11 +1,17 @@
 import { BUFF, STORAGE_KEYS, UPGRADE, type BuffType } from '../config';
 
-export type GraphicsQuality = 'high' | 'low';
+export type GraphicsQuality = 'low' | 'medium' | 'high';
 
 export interface SaveSettings {
   muted: boolean;
   vibrate: boolean;
   quality: GraphicsQuality;
+  /** Bóng đổ động */
+  shadows: boolean;
+  /** Toả sáng đèn neon / đèn xe */
+  bloom: boolean;
+  /** Độ sâu trường ảnh (xa mờ) */
+  dof: boolean;
 }
 
 export interface SaveData {
@@ -30,7 +36,7 @@ function defaultSave(): SaveData {
     csgtIntroSeen: false,
     tutorialSeen: false,
     playCount: 0,
-    settings: { muted: false, vibrate: true, quality: 'high' },
+    settings: { muted: false, vibrate: true, quality: 'medium', shadows: true, bloom: true, dof: false },
   };
 }
 
@@ -70,7 +76,10 @@ function sanitize(raw: Partial<SaveData>): SaveData {
     settings: {
       muted: st.muted === true,
       vibrate: st.vibrate !== false,
-      quality: st.quality === 'low' ? 'low' : d.settings.quality,
+      quality: st.quality === 'low' || st.quality === 'medium' || st.quality === 'high' ? st.quality : d.settings.quality,
+      shadows: typeof st.shadows === 'boolean' ? st.shadows : d.settings.shadows,
+      bloom: typeof st.bloom === 'boolean' ? st.bloom : d.settings.bloom,
+      dof: typeof st.dof === 'boolean' ? st.dof : d.settings.dof,
     },
   };
 }

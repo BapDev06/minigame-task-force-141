@@ -23,6 +23,7 @@ import { BuffSystem } from '../systems/BuffSystem';
 import { CollisionSystem } from '../systems/CollisionSystem';
 import { CutsceneSystem, type CutsceneContext } from '../systems/CutsceneSystem';
 import { FxSystem } from '../systems/FxSystem';
+import { GraphicsSystem, castShadows } from '../systems/GraphicsSystem';
 import { HazardWarning } from '../systems/HazardWarning';
 import { ThiefSabotage } from '../systems/ThiefSabotage';
 import { CasualMode } from '../modes/CasualMode';
@@ -70,6 +71,7 @@ export class Game {
   private readonly cutscenes: CutsceneSystem;
   private readonly audio: AudioSystem;
   private readonly fx: FxSystem;
+  private readonly graphics: GraphicsSystem;
   private readonly hazards: HazardWarning;
   private readonly sabotage = new ThiefSabotage();
   private slideSparkTimer = 0;
@@ -117,6 +119,7 @@ export class Game {
     this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(this.getTargetPixelRatio());
     this.renderer.setSize(width, height, false);
+    this.graphics.setSize(width, height);
   };
 
   private readonly onContextLost = (e: Event): void => {
@@ -273,6 +276,8 @@ export class Game {
     const moonLight = new THREE.DirectionalLight(RENDER.MOON_COLOR, RENDER.MOON_INTENSITY);
     moonLight.position.set(12, 24, 10);
     this.scene.add(moonLight);
+    // Bóng đổ / bloom / DOF theo Cài đặt
+    this.graphics = new GraphicsSystem(this.renderer, this.scene, this.camera, moonLight, Storage.getSettings());
 
     this.headlight = new THREE.SpotLight(
       RENDER.HEADLIGHT_COLOR,
@@ -296,6 +301,7 @@ export class Game {
     this.hazards = new HazardWarning(this.scene);
     this.road = new Road();
     this.scene.add(this.road.group);
+    this.fx.densityScale = Storage.getSettings().quality === 'low' ? 0.5 : 1;
 
     this.player = new Player(this.isDebug);
     this.player.onLand = (impact) => {
@@ -428,6 +434,9 @@ export class Game {
   private applySettings(settings: Readonly<SaveSettings>): void {
     this.audio.setMuted(settings.muted);
     this.renderer.setPixelRatio(this.getTargetPixelRatio());
+    this.graphics.apply(settings);
+    this.fx.densityScale = settings.quality === 'low' ? 0.5 : 1;
+    this.onResize();
   }
 
   private cutsceneCtx(): CutsceneContext {
@@ -465,6 +474,9 @@ export class Game {
         this.player.attachCharacter();
         this.thief.attachCharacter();
         this.buffs.attachModels();
+        castShadows(this.player.group);
+        castShadows(this.thief.group);
+        castShadows(this.buffs.group);
         this.cutscenes.initProps(this.scene);
         this.segments.reset();
         this.screens.hideLoading();
@@ -973,7 +985,8 @@ export class Game {
     if (!this.cutscenes.isPlaying) {
       this.syncCameraAndHeadlight(this.player.renderX, this.player.renderY, this.player.renderZ);
     }
-    this.renderer.render(this.scene, this.camera);
+    this.graphics.follow(this.player.renderX, this.player.renderZ, this.camera.position.distanceTo(this.player.group.position));
+    this.graphics.render();
   }
 
   private syncCameraAndHeadlight(px: number, py: number, pz: number): void {
@@ -1028,6 +1041,7 @@ export class Game {
 
     this.audio.dispose();
     this.fx.dispose();
+    this.graphics.dispose();
     this.hazards.dispose();
     this.input.dispose();
     this.player.dispose();
