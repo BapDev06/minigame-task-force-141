@@ -15,6 +15,7 @@ const BUFF_META: ReadonlyArray<{ id: BuffType; name: string; desc: string }> = [
   { id: 'csgt', name: 'CSGT Dọn đường', desc: 'Tăng tốc, bất tử, đẩy vật cản dạt lề' },
   { id: 'cscd', name: 'Khiên CSCĐ', desc: 'Xe CSCĐ cầm khiên đỡ 1 va chạm' },
   { id: 'vacuum', name: 'Máy hút bụi', desc: 'Hút tiền 3 làn bán kính 15 m' },
+  { id: 'double', name: 'Nhân đôi tiền', desc: 'Mọi tờ tiền nhặt được x2' },
 ];
 
 // ===== Chọn chế độ =====

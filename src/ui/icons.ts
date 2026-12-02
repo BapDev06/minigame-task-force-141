@@ -14,6 +14,9 @@ const PATHS: Record<BuffType | 'invincible', string> = {
     '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
   // lucide: magnet — máy hút bụi hút tiền
   vacuum: '<path d="m6 15-4-4 6.75-6.77a7.79 7.79 0 0 1 11 11L13 22l-4-4 6.39-6.36a2.14 2.14 0 0 0-3-3L6 15"/><path d="m5 8 4 4"/><path d="m12 15 4 4"/>',
+  // lucide: coins — nhân đôi tiền
+  double:
+    '<circle cx="8" cy="8" r="6"/><path d="M18.09 10.37A6 6 0 1 1 10.34 18"/><path d="M7 6h1v4"/><path d="m16.71 13.88.7.71-2.82 2.82"/>',
   // lucide: shield-check — bất tử ngắn sau khi vỡ khiên / hết CSGT
   invincible:
     '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
@@ -26,6 +29,7 @@ export const BUFF_COLORS: Record<IconName, string> = {
   csgt: '#f5d90a',
   cscd: '#38bdf8',
   vacuum: '#29e3f0',
+  double: '#ffcd00',
   invincible: '#a3e635',
 };
 

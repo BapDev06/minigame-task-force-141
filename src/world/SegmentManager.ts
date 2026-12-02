@@ -45,6 +45,8 @@ export interface BuffSlotResolver {
 export interface WorldBuffEffects {
   csgtActive: boolean;
   vacuumActive: boolean;
+  /** Đang Nhân đôi tiền: cọc tiền trên đường tách đôi */
+  doubleActive?: boolean;
   playerX: number;
   playerY: number;
   playerZ: number;
@@ -685,7 +687,7 @@ export class SegmentManager {
         const dz = p.worldZ - playerZ;
         if (dx * dx + dz * dz <= vacuumRadiusSq) p.pullTowards(playerX, playerY + 0.85, playerZ, dt, BUFF.VACUUM_PULL_SPEED);
       }
-      p.animate(this.animTime);
+      p.animate(this.animTime, effects.doubleActive === true, dt);
     };
     for (const seg of this.activeSegments) {
       for (const p of seg.pickups) handlePickup(p);

@@ -257,6 +257,10 @@ export class Game {
           this.handleBuffCollect('vacuum');
           return;
         }
+        if (e.code === 'KeyB') {
+          this.handleBuffCollect('double');
+          return;
+        }
       }
     }
 
@@ -456,9 +460,18 @@ export class Game {
         this.runCounters.truckSurfs += 1;
       }),
       this.events.on('money:collect', ({ amount, z }) => {
-        this.score.addMoney(amount);
+        const mult = this.buffs.moneyMultiplier;
+        this.score.addMoney(amount * mult);
         this.audio.playMoney();
         this.fx.sparkle(this.player.x, this.player.y + 1.0, z);
+        if (mult > 1) this.fx.sparkle(this.player.x, this.player.y + 1.4, z);
+      }),
+      this.events.on('player:graze', ({ x, y, z }) => {
+        // Cạ nhẹ: tóe lửa, rung nhẹ, choáng (không thua)
+        this.audio.playImpact();
+        this.fx.sparks(x, y, z, 12, 0);
+        this.shakeTimer = Math.max(this.shakeTimer, COLLISION.CAMERA_SHAKE_DURATION * 0.45);
+        if (Storage.getSettings().vibrate) navigator.vibrate?.(COLLISION.VIBRATE_GRAZE_MS);
       }),
       this.events.on('buff:collect', ({ type }) => this.handleBuffCollect(type)),
       this.events.on('buff:shieldBreak', () => {
@@ -1031,6 +1044,7 @@ export class Game {
         this.segments.update(dt, {
           csgtActive: true,
           vacuumActive: this.buffs.isVacuumActive,
+          doubleActive: this.buffs.isDoubleActive,
           playerX: this.player.x,
           playerY: this.player.y,
           playerZ: this.player.z,
@@ -1071,7 +1085,7 @@ export class Game {
     this.phase.update(dt, this.thief.lane, this.buffs.extraGapCloseRate);
     if (!this.state.is('Playing')) return;
 
-    this.speed = this.phase.currentSpeed * this.buffs.speedMultiplier;
+    this.speed = this.phase.currentSpeed * this.buffs.speedMultiplier * this.player.stunSpeedFactor;
     this.audio.updateEngine(this.speed, true, dt, this.phase.currentPhase >= 2);
 
     // 2. Cập nhật người chơi
@@ -1134,6 +1148,7 @@ export class Game {
     this.segments.update(dt, {
       csgtActive: this.buffs.isCsgtActive,
       vacuumActive: this.buffs.isVacuumActive,
+      doubleActive: this.buffs.isDoubleActive,
       playerX: this.player.x,
       playerY: this.player.y,
       playerZ: this.player.z,

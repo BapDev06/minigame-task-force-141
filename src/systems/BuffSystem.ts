@@ -16,6 +16,8 @@ export interface BuffHudState {
   shieldPostInvincible: number;
   vacuumRemaining: number;
   vacuumTotal: number;
+  doubleRemaining: number;
+  doubleTotal: number;
 }
 
 type EscortState = 'off' | 'arrive' | 'ride' | 'leave';
@@ -57,6 +59,8 @@ export class BuffSystem {
 
   private vacuumRemaining = 0;
   private vacuumTotal: number = BUFF.VACUUM_BASE_DURATION;
+  private doubleRemaining = 0;
+  private doubleTotal: number = BUFF.DOUBLE_BASE_DURATION;
 
   // Pity
   private lastCsgtSlotSec = -999;
@@ -65,6 +69,8 @@ export class BuffSystem {
   private csgtScheduledCount = 0;
   private cscdScheduledCount = 0;
   private vacuumScheduledCount = 0;
+  private lastDoubleSlotSec = -999;
+  private doubleScheduledCount = 0;
 
   // Hình ảnh đi kèm
   private readonly csgtEscorts: Escort[] = [];
@@ -114,12 +120,10 @@ export class BuffSystem {
     }
     const vacGltf = lib.getModel('item_vacuum');
     if (vacGltf) {
-      const ring = this.vacuumRig.getObjectByName('vacuumRing');
       this.vacuumRig.clear();
       const v = vacGltf.scene.clone(true);
       v.scale.multiplyScalar(1.1);
       this.vacuumRig.add(v);
-      if (ring) this.vacuumRig.add(ring);
     }
   }
 
@@ -201,15 +205,6 @@ export class BuffSystem {
       this.disposables.geos.push(geo);
       this.disposables.mats.push(mat);
     }
-    // Vòng hút xoáy dưới xe
-    const ringGeo = new THREE.RingGeometry(1.2, 1.35, 32);
-    ringGeo.rotateX(-Math.PI / 2);
-    const ringMat = new THREE.MeshBasicMaterial({ color: 0x29e3f0, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-    const ring = new THREE.Mesh(ringGeo, ringMat);
-    ring.name = 'vacuumRing';
-    this.vacuumRig.add(ring);
-    this.disposables.geos.push(ringGeo);
-    this.disposables.mats.push(ringMat);
     this.vacuumRig.visible = false;
   }
 
@@ -234,6 +229,15 @@ export class BuffSystem {
   }
 
   /** Máy hút bụi hút tiền — tạm ngưng trong lúc CSGT Dọn đường (bất tử không kèm hút tiền) */
+  /** Đang nhân đôi tiền */
+  get isDoubleActive(): boolean {
+    return this.doubleRemaining > 0;
+  }
+
+  get moneyMultiplier(): number {
+    return this.doubleRemaining > 0 ? BUFF.DOUBLE_MULTIPLIER : 1;
+  }
+
   get isVacuumActive(): boolean {
     return this.vacuumRemaining > 0 && this.csgtRemaining <= 0;
   }
@@ -258,6 +262,8 @@ export class BuffSystem {
       shieldPostInvincible: this.shieldPostInvincible,
       vacuumRemaining: this.vacuumRemaining,
       vacuumTotal: this.vacuumTotal,
+      doubleRemaining: this.doubleRemaining,
+      doubleTotal: this.doubleTotal,
     };
   }
 
@@ -279,6 +285,8 @@ export class BuffSystem {
     if (slotEtaSec >= vacuumDueAt && slotEtaSec > this.lastCsgtSlotSec + 12) candidates.push({ type: 'vacuum', overdue: slotEtaSec - vacuumDueAt + 3 });
     const cscdDueAt = this.cscdScheduledCount === 0 ? BUFF.PITY.CSCD_FIRST_SEC : this.lastCscdSlotSec + BUFF.PITY.CSCD_INTERVAL_SEC;
     if (slotEtaSec >= cscdDueAt) candidates.push({ type: 'cscd', overdue: slotEtaSec - cscdDueAt });
+    const doubleDueAt = this.doubleScheduledCount === 0 ? BUFF.PITY.DOUBLE_FIRST_SEC : this.lastDoubleSlotSec + BUFF.PITY.DOUBLE_INTERVAL_SEC;
+    if (slotEtaSec >= doubleDueAt) candidates.push({ type: 'double', overdue: slotEtaSec - doubleDueAt + 1 });
     if (candidates.length === 0) return null;
 
     candidates.sort((a, b) => b.overdue - a.overdue);
@@ -289,6 +297,9 @@ export class BuffSystem {
     } else if (chosen === 'cscd') {
       this.cscdScheduledCount += 1;
       this.lastCscdSlotSec = slotEtaSec;
+    } else if (chosen === 'double') {
+      this.doubleScheduledCount += 1;
+      this.lastDoubleSlotSec = slotEtaSec;
     } else {
       this.vacuumScheduledCount += 1;
       this.lastVacuumSlotSec = slotEtaSec;
@@ -314,6 +325,12 @@ export class BuffSystem {
         e.root.visible = true;
         e.char?.controller?.play('ride_boost');
       }
+      return;
+    }
+
+    if (type === 'double') {
+      this.doubleRemaining = duration;
+      this.doubleTotal = duration;
       return;
     }
 
@@ -393,6 +410,8 @@ export class BuffSystem {
       }
     }
 
+    if (this.doubleRemaining > 0) this.doubleRemaining = Math.max(0, this.doubleRemaining - dt);
+
     // Máy hút bụi: tạm dừng đếm & ẩn trong lúc CSGT Dọn đường, hết CSGT thì chạy tiếp
     if (this.vacuumRemaining > 0) {
       const paused = this.csgtRemaining > 0;
@@ -422,12 +441,6 @@ export class BuffSystem {
 
     if (this.vacuumRig.visible) {
       this.vacuumRig.position.set(playerX, playerY + 0.95, playerZ + PLAYER.LENGTH / 2 + 0.1);
-      const ring = this.vacuumRig.getObjectByName('vacuumRing');
-      if (ring) {
-        ring.position.y = -0.9;
-        ring.rotation.y += dt * 4;
-        ring.scale.setScalar(1 + Math.sin(this.animTime * 8) * 0.1);
-      }
     }
 
     CharacterFactory.tickSirens(this.animTime);
@@ -492,6 +505,9 @@ export class BuffSystem {
     this.shieldPostInvincible = 0;
     this.shieldBreakTimer = 0;
     this.vacuumRemaining = 0;
+    this.doubleRemaining = 0;
+    this.lastDoubleSlotSec = -999;
+    this.doubleScheduledCount = 0;
     this.lastCsgtSlotSec = -999;
     this.lastCscdSlotSec = -999;
     this.lastVacuumSlotSec = -999;

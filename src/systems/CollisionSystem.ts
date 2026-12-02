@@ -53,6 +53,7 @@ export class CollisionSystem {
             this.events.emit('score:truckSurf', { z: player.z });
           }
           if (!options.invincible && surface > 0 && player.y < surface - PLAYER.SIDE_HIT_TOLERANCE) {
+            if (this.tryGraze(player, obs)) continue;
             if (options.tryAbsorbCrash?.(obs.type)) {
               obs.shatter();
               continue;
@@ -65,6 +66,8 @@ export class CollisionSystem {
       }
 
       if (!options.invincible && player.hitbox.intersectsBox(obs.hitbox)) {
+        // Chỉ cạ mép lúc đổi làn → choáng, không thua
+        if (this.tryGraze(player, obs)) continue;
         // Thử dùng Khiên CSCĐ đỡ đòn (khiên chỉ tiêu hao khi không đang bất tử/Dọn đường)
         if (options.tryAbsorbCrash?.(obs.type)) {
           obs.shatter();
@@ -105,6 +108,23 @@ export class CollisionSystem {
     }
 
     return false;
+  }
+
+  /**
+   * Chạm nhẹ góc cạnh: đang đổi làn và phần chồng ngang nhỏ → bật về làn cũ + choáng.
+   * Trong lúc choáng bỏ qua vật vừa cạ (xe đang bật ra khỏi nó). Trả về true nếu đã xử lý.
+   */
+  private tryGraze(player: Player, obs: Obstacle): boolean {
+    if (obs.grazed && player.isStunned) return true;
+    if (!player.isChangingLane || player.isStunned) return false;
+    const pMin = player.hitbox.min.x;
+    const pMax = player.hitbox.max.x;
+    if (obs.overlapX(pMin, pMax) >= (pMax - pMin) * COLLISION.GRAZE_X_RATIO) return false;
+    obs.grazed = true;
+    player.graze(COLLISION.GRAZE_STUN_SEC);
+    const side = player.x > obs.group.position.x ? pMin : pMax;
+    this.events.emit('player:graze', { source: obs.type, x: side, y: player.y + 0.6, z: player.z });
+    return true;
   }
 
   /** Kiểm tra nhặt tiền rơi */

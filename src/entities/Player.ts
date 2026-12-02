@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BUFF, COLORS, PLAYER } from '../config';
+import { BUFF, COLORS, PLAYER, COLLISION } from '../config';
 
 const PLAYER_FOLLOW_LAG: number = BUFF.CSCD_FOLLOW_LAG;
 import { CharacterFactory, type CharacterInstance } from '../characters/CharacterFactory';
@@ -49,11 +49,14 @@ export class Player {
   private targetLane: LaneIndex = PLAYER.START_LANE;
   private laneStartX = this._x;
   private laneTargetX = this._x;
-  private isChangingLane = false;
+  private changingLaneFlag = false;
   private laneChangeTimer = 0;
   private laneDirection: -1 | 0 | 1 = 0;
   private edgeShakeTimer = 0;
   private edgeShakeDir: -1 | 0 | 1 = 0;
+  // Choáng sau khi cạ nhẹ góc cạnh vật cản
+  private stunTimer = 0;
+  private stunTotal = 0;
 
   // Trục đứng (vật lý)
   private vy = 0;
@@ -123,7 +126,7 @@ export class Player {
   }
 
   get leanDirection(): number {
-    return this.isChangingLane ? this.laneDirection : 0;
+    return this.changingLaneFlag ? this.laneDirection : 0;
   }
 
   get hitboxHeight(): number {
@@ -133,7 +136,7 @@ export class Player {
   get state(): PlayerState {
     if (!this._grounded) return 'Jump';
     if (this.isSliding) return 'Slide';
-    if (this.isChangingLane) return 'LaneChange';
+    if (this.changingLaneFlag) return 'LaneChange';
     return 'Run';
   }
 
@@ -162,6 +165,8 @@ export class Player {
    * Trả về true nếu đã thực hiện, false nếu chưa được phép (giữ trong buffer 0,15s).
    */
   handleAction(action: InputAction): boolean {
+    // Đang choáng: bỏ qua mọi lệnh
+    if (this.stunTimer > 0) return true;
     switch (action) {
       case 'LEFT':
         return this.tryChangeLane(-1);
@@ -177,7 +182,7 @@ export class Player {
   }
 
   private tryChangeLane(delta: -1 | 1): boolean {
-    if (this.isChangingLane) return false;
+    if (this.changingLaneFlag) return false;
 
     const nextLane = this.currentLane + delta;
     if (!LaneSystem.isValidLane(nextLane)) {
@@ -190,12 +195,40 @@ export class Player {
     this.targetLane = nextLane;
     this.laneStartX = this._x;
     this.laneTargetX = LaneSystem.laneToX(nextLane);
-    this.isChangingLane = true;
+    this.changingLaneFlag = true;
     this.laneChangeTimer = 0;
     this.laneDirection = delta;
     this.edgeShakeTimer = 0;
     this.character?.controller?.playOnce(delta < 0 ? 'ride_lean_left' : 'ride_lean_right', 'ride_idle');
     return true;
+  }
+
+  get isChangingLane(): boolean {
+    return this.changingLaneFlag;
+  }
+
+  get isStunned(): boolean {
+    return this.stunTimer > 0;
+  }
+
+  /** Hệ số tốc độ khi choáng: tụt rồi hồi dần về 1 */
+  get stunSpeedFactor(): number {
+    if (this.stunTimer <= 0 || this.stunTotal <= 0) return 1;
+    return 1 - (1 - COLLISION.GRAZE_SPEED_FACTOR) * (this.stunTimer / this.stunTotal);
+  }
+
+  /** Cạ nhẹ góc cạnh lúc đổi làn: bật ngược về làn xuất phát và choáng `duration` giây */
+  graze(duration: number): void {
+    this.stunTimer = duration;
+    this.stunTotal = duration;
+    this.targetLane = this.currentLane;
+    this.laneStartX = this._x;
+    this.laneTargetX = LaneSystem.laneToX(this.currentLane);
+    this.laneChangeTimer = 0;
+    this.laneDirection = this.laneDirection === 1 ? -1 : this.laneDirection === -1 ? 1 : 0;
+    this.changingLaneFlag = true;
+    this.isSliding = false;
+    this.slideTimer = 0;
   }
 
   private tryJump(): boolean {
@@ -237,7 +270,7 @@ export class Player {
     this._z -= speed * dt;
 
     // 2. Đổi làn ngang (ease-out cubic)
-    if (this.isChangingLane) {
+    if (this.changingLaneFlag) {
       this.laneChangeTimer += dt;
       const t = Math.min(1, this.laneChangeTimer / PLAYER.LANE_CHANGE_DURATION);
       const eased = 1 - Math.pow(1 - t, 3);
@@ -245,7 +278,7 @@ export class Player {
       if (t >= 1) {
         this._x = this.laneTargetX;
         this.currentLane = this.targetLane;
-        this.isChangingLane = false;
+        this.changingLaneFlag = false;
         this.laneDirection = 0;
       }
     } else if (this.edgeShakeTimer > 0) {
@@ -258,6 +291,8 @@ export class Player {
         this.edgeShakeDir = 0;
       }
     }
+
+    if (this.stunTimer > 0) this.stunTimer = Math.max(0, this.stunTimer - dt);
 
     // 3. Trục đứng: bám mặt đỡ / rơi tự do
     this.updateVertical(dt);
@@ -360,12 +395,18 @@ export class Player {
 
     // Nghiêng khi đổi làn / lắc biên
     let roll = 0;
-    if (this.isChangingLane) {
+    if (this.changingLaneFlag) {
       const t = Math.min(1, this.laneChangeTimer / PLAYER.LANE_CHANGE_DURATION);
       roll = -this.laneDirection * PLAYER.LEAN_ANGLE * Math.sin(t * Math.PI);
     } else if (this.edgeShakeTimer > 0) {
       const p = 1 - this.edgeShakeTimer / PLAYER.EDGE_SHAKE_DURATION;
       roll = -this.edgeShakeDir * (PLAYER.LEAN_ANGLE * 0.65) * Math.sin(p * Math.PI);
+    }
+
+    // Choáng: lắc lư loạng choạng
+    if (this.stunTimer > 0 && this.stunTotal > 0) {
+      const k = this.stunTimer / this.stunTotal;
+      roll += Math.sin(this.stunTimer * 42) * 0.2 * k;
     }
 
     // Chui = drift ngang rạp người (hitbox vẫn là hộp 50%)
@@ -418,7 +459,7 @@ export class Player {
     this.prevY = 0;
     this.vy = 0;
     this._grounded = true;
-    this.isChangingLane = false;
+    this.changingLaneFlag = false;
     this.laneDirection = 0;
     this.edgeShakeTimer = 0;
     this.isFastFalling = false;
@@ -469,7 +510,7 @@ export class Player {
     this.prevX = this._x;
     this.prevY = 0;
     this.prevZ = 0;
-    this.isChangingLane = false;
+    this.changingLaneFlag = false;
     this.laneChangeTimer = 0;
     this.laneDirection = 0;
     this.edgeShakeTimer = 0;

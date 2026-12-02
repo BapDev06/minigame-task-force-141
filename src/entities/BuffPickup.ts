@@ -12,6 +12,7 @@ export class BuffPickupAssets {
     csgt: BuffPickupAssets.makeIconMaterial('csgt'),
     cscd: BuffPickupAssets.makeIconMaterial('cscd'),
     vacuum: BuffPickupAssets.makeIconMaterial('vacuum'),
+    double: BuffPickupAssets.makeIconMaterial('double'),
   };
 
   /** Vòng sáng xanh lá nhạt (viền buff) */

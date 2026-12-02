@@ -88,6 +88,10 @@ export class PickupAssets {
 export class Pickup {
   readonly mesh = new THREE.Group();
   private readonly kindMeshes = new Map<MoneyKind, THREE.Object3D>();
+  /** Bản sao cọc tiền hiện ra khi đang Nhân đôi tiền */
+  private readonly twinMeshes = new Map<MoneyKind, THREE.Object3D>();
+  /** 0 → 1: tiến trình tách đôi (hoạt ảnh bật nảy) */
+  private split = 0;
   readonly hitbox = new THREE.Box3();
 
   kind: MoneyKind = 'trail';
@@ -125,6 +129,15 @@ export class Pickup {
       this.mesh.add(child);
     }
     for (const [k, m] of this.kindMeshes) m.visible = k === kind;
+    let twin = this.twinMeshes.get(kind);
+    if (!twin) {
+      twin = assets.buildKind(kind);
+      this.twinMeshes.set(kind, twin);
+      this.mesh.add(twin);
+    }
+    for (const m of this.twinMeshes.values()) m.visible = false;
+    this.split = 0;
+    this.applySplit();
 
     this.mesh.position.set(worldX, baseY, worldZ);
     this.mesh.rotation.set(0.18, this.phaseOffset, 0);
@@ -142,9 +155,28 @@ export class Pickup {
     );
   }
 
-  /** Xoay tròn & nhấp nhô mượt mỗi frame */
-  animate(time: number): void {
+  /** Đặt vị trí 2 cọc tiền theo tiến trình tách đôi (easeOutBack để bật nảy) */
+  private applySplit(): void {
+    const main = this.kindMeshes.get(this.kind);
+    const twin = this.twinMeshes.get(this.kind);
+    if (!main || !twin) return;
+    const t = this.split;
+    const c = 2.2;
+    const e = t <= 0 ? 0 : 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
+    main.position.x = -0.26 * e;
+    twin.position.x = 0.26 * e;
+    twin.visible = t > 0.01;
+    twin.scale.setScalar(Math.max(0.001, e));
+  }
+
+  /** Xoay tròn & nhấp nhô mượt mỗi frame; doubled = đang Nhân đôi tiền (tách thành 2 cọc) */
+  animate(time: number, doubled = false, dt = 1 / 60): void {
     if (!this.active) return;
+    const target = doubled ? 1 : 0;
+    if (this.split !== target) {
+      this.split = doubled ? Math.min(1, this.split + dt / 0.35) : Math.max(0, this.split - dt / 0.2);
+      this.applySplit();
+    }
     this.mesh.rotation.y = time * MONEY.SPIN_SPEED + this.phaseOffset;
     this.mesh.position.y =
       this.baseY + Math.sin(time * MONEY.BOB_SPEED + this.phaseOffset) * MONEY.BOB_AMPLITUDE;

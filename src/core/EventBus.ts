@@ -10,6 +10,8 @@ export interface GameEvents {
   'state:change': { from: GameState | null; to: GameState };
   'loop:pause': { paused: boolean };
   'player:crash': { source: ObstacleType | ProjectileType; z: number };
+  /** Cạ nhẹ góc cạnh vật cản: choáng, không thua */
+  'player:graze': { source: ObstacleType; x: number; y: number; z: number };
   'score:nearMiss': { obstacleType: ObstacleType; z: number };
   'score:dodgeProjectile': { projectileType: ProjectileType };
   'score:truckSurf': { z: number };

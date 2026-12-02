@@ -65,7 +65,7 @@ function defaultSave(): SaveData {
   return {
     version: STORAGE_KEYS.SAVE_VERSION,
     wallet: 0,
-    upgrades: { csgt: 0, cscd: 0, vacuum: 0 },
+    upgrades: { csgt: 0, cscd: 0, vacuum: 0, double: 0 },
     bestScoreCasual: 0,
     bestDistance: 0,
     csgtIntroSeen: false,
@@ -122,6 +122,7 @@ function sanitize(raw: Partial<SaveData>): SaveData {
       csgt: safeInt(up.csgt, 0, UPGRADE.MAX_LEVEL),
       cscd: safeInt(up.cscd, 0, UPGRADE.MAX_LEVEL),
       vacuum: safeInt(up.vacuum, 0, UPGRADE.MAX_LEVEL),
+      double: safeInt(up.double, 0, UPGRADE.MAX_LEVEL),
     },
     bestScoreCasual: safeInt(raw.bestScoreCasual),
     bestDistance: safeInt(raw.bestDistance),

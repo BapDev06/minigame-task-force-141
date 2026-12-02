@@ -182,7 +182,7 @@ export const STORAGE_KEYS = {
   CSGT_INTRO_SEEN: 'cd141.csgtIntroSeen',
 } as const;
 
-export type BuffType = 'csgt' | 'cscd' | 'vacuum';
+export type BuffType = 'csgt' | 'cscd' | 'vacuum' | 'double';
 
 export const BUFF = {
   /** CSGT — Dọn đường */
@@ -219,6 +219,10 @@ export const BUFF = {
   VACUUM_RADIUS: 15,
   VACUUM_PULL_SPEED: 34,
 
+  /** Nhân đôi tiền: mọi tờ tiền nhặt được x2 (cọc tiền trên đường tách đôi có hoạt ảnh) */
+  DOUBLE_BASE_DURATION: 15,
+  DOUBLE_MULTIPLIER: 2,
+
   /** Chu kỳ pity (giây) để tần suất xuất hiện ổn định & luôn gặp đủ 3 buff trong 120s */
   PITY: {
     CSGT_FIRST_SEC: 22,
@@ -227,6 +231,8 @@ export const BUFF = {
     CSCD_INTERVAL_SEC: 34,
     VACUUM_FIRST_SEC: 16,
     VACUUM_INTERVAL_SEC: 56,
+    DOUBLE_FIRST_SEC: 30,
+    DOUBLE_INTERVAL_SEC: 50,
   },
 
   /** Hitbox nhặt buff trên đường */
@@ -848,6 +854,14 @@ export const COLLISION = {
   /** Rung điện thoại khi thua (ms) */
   VIBRATE_CRASH_MS: 180,
   CAMERA_SHAKE_INTENSITY: 0.32,
+  /**
+   * Chạm nhẹ góc cạnh: đang đổi làn mà chỉ cạ mép vật cản (phần chồng ngang < GRAZE_X_RATIO bề ngang xe)
+   * → không thua, bật về làn cũ, choáng GRAZE_STUN_SEC giây (không nhận lệnh, tốc độ tụt còn GRAZE_SPEED_FACTOR rồi hồi dần)
+   */
+  GRAZE_X_RATIO: 0.45,
+  GRAZE_STUN_SEC: 0.5,
+  GRAZE_SPEED_FACTOR: 0.7,
+  VIBRATE_GRAZE_MS: 50,
 } as const;
 
 export const CAMERA = {

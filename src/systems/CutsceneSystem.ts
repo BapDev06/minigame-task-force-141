@@ -777,8 +777,9 @@ export class CutsceneSystem {
     const walkZ0 = isPipe ? -4.3 : -0.5;
     const walkZ1 = isPipe ? -4.3 : -4.6;
     const victimAt = (z: number): void => {
-      if (victim && !isPipe) victim.root.position.set(L + 0.2, ROAD.SIDEWALK_HEIGHT, z);
-      if (kind === 'dog' && this.dog) this.dog.position.set(L + 0.85, ROAD.SIDEWALK_HEIGHT, z - 0.6);
+      // Đi sát mép vỉa hè (phía đường) để không đè lên ông chú điếu cày / bàn trà đá đứng trong vỉa hè
+      if (victim && !isPipe) victim.root.position.set(L + 1.0, ROAD.SIDEWALK_HEIGHT, z);
+      if (kind === 'dog' && this.dog) this.dog.position.set(L + 1.0, ROAD.SIDEWALK_HEIGHT, z - 0.9);
     };
     let grabbed = false;
     const grab = (): void => {

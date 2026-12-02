@@ -35,6 +35,8 @@ export class Obstacle {
   lanes: LaneIndex[] = [1];
   active = false;
   nearMissChecked = false;
+  /** Người chơi vừa cạ nhẹ vật này (bỏ qua va chạm với nó trong lúc choáng) */
+  grazed = false;
   pushedAside = false;
   /** Đã cộng điểm "lướt nóc xe tải" chưa */
   surfAwarded = false;
@@ -112,6 +114,7 @@ export class Obstacle {
     this.worldZ = worldZ;
     this.active = true;
     this.nearMissChecked = false;
+    this.grazed = false;
     this.pushedAside = false;
     this.surfAwarded = false;
     this.warned = false;
@@ -211,6 +214,13 @@ export class Obstacle {
   }
 
   /** Người chơi có nằm trong bề ngang xe tải không */
+  /** Bề ngang (m) chồng lên nhau giữa khoảng [minX, maxX] và vật cản */
+  overlapX(minX: number, maxX: number): number {
+    const cx = this.isTruck ? this.group.position.x : (this.hitbox.min.x + this.hitbox.max.x) / 2;
+    const hw = this.isTruck ? this.spec.width / 2 : (this.hitbox.max.x - this.hitbox.min.x) / 2;
+    return Math.min(maxX, cx + hw) - Math.max(minX, cx - hw);
+  }
+
   overlapsTruckX(x: number, halfPlayerW: number): boolean {
     return Math.abs(x - this.group.position.x) < this.spec.width / 2 + halfPlayerW * 0.6;
   }
