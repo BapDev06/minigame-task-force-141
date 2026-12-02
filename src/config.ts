@@ -205,7 +205,9 @@ export const BUFF = {
    * Khi có khiên: xe CSCĐ chiếm đúng vị trí xe chính (cầm khiên đỡ đòn),
    * xe chính lùi lại phía sau bấy nhiêu mét (chỉ là hình ảnh, hitbox giữ nguyên).
    */
-  CSCD_PLAYER_BACK_Z: 2.8,
+  CSCD_PLAYER_BACK_Z: 3.2,
+  /** Xe mình làm theo động tác của xe CSCĐ phía trước trễ bấy nhiêu giây (kiểu làn sóng) */
+  CSCD_FOLLOW_LAG: 0.24,
   /** 2 xe CSGT hộ tống: lệch ngang, nhỉnh lên trước, thời gian phóng tới */
   CSGT_ESCORT_SIDE_X: 1.55,
   CSGT_ESCORT_LEAD_Z: 2.4,
@@ -844,6 +846,8 @@ export const CAMERA = {
   FOLLOW_LERP: 10,
   /** Góc nghiêng nhẹ (roll, rad) của camera khi đổi làn */
   ROLL_MAX: 0.045,
+  /** Ngẩng máy quay lên thêm (độ) để thấy xa hơn */
+  PITCH_UP_DEG: 3,
   ROLL_LERP: 10,
   /** Camera kéo gần hơn ở Phase 2 (Áp sát) và Phase 3 (Đường đê) */
   PHASE2_OFFSET_Y: 3.6,

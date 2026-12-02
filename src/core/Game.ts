@@ -1087,7 +1087,7 @@ export class Game {
     }
 
     // 3. Cập nhật 3 buff & nhấp nháy bất tử sau vỡ khiên
-    this.buffs.update(dt, this.player.x, this.player.y, this.player.z, this.speed);
+    this.buffs.update(dt, this.player.x, this.player.y, this.player.z, this.speed, this.player.slideAmount, this.player.leanDirection);
     this.player.setVisualBack(this.buffs.playerVisualBack);
     this.player.setBlinking(this.buffs.isPlayerBlinking, this.blinkClock);
 
@@ -1263,6 +1263,8 @@ export class Game {
       pz + this.camLookAheadZ,
     );
 
+    // Ngẩng máy quay lên vài độ cho thấy xa hơn
+    this.camera.rotateX(THREE.MathUtils.degToRad(CAMERA.PITCH_UP_DEG));
     if (Math.abs(this.cameraRoll) > 0.0001) {
       this.camera.rotateZ(this.cameraRoll);
     }

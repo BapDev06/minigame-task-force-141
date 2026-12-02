@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { COLORS, PLAYER } from '../config';
+import { BUFF, COLORS, PLAYER } from '../config';
+
+const PLAYER_FOLLOW_LAG: number = BUFF.CSCD_FOLLOW_LAG;
 import { CharacterFactory, type CharacterInstance } from '../characters/CharacterFactory';
 import type { InputAction } from '../input/InputManager';
 import { LaneSystem, type LaneIndex } from '../world/LaneSystem';
@@ -71,6 +73,8 @@ export class Player {
   private bobPhase = 0;
   private landSquash = 0;
   private visualBack = 0;
+  /** Lịch sử tư thế (x, y, chui) 60Hz để xe mình làm theo xe CSCĐ trễ một nhịp */
+  private readonly trail: Array<{ x: number; y: number; s: number }> = [];
 
   /** Gọi khi chạm đất (độ mạnh va chạm) để phát âm thanh / bụi */
   onLand: ((impact: number) => void) | null = null;
@@ -275,6 +279,8 @@ export class Player {
       this.character.controller?.update(dt, speed, this.leanDirection);
       CharacterFactory.spinWheels(this.character, speed, dt);
     }
+    this.trail.push({ x: this._x, y: this._y, s: this.slideVisual });
+    if (this.trail.length > 40) this.trail.shift();
     this.bobPhase += dt * (6 + speed * 0.3);
     this.landSquash = Math.max(0, this.landSquash - dt * 4);
     const slideTarget = this.isSliding ? 1 : 0;
@@ -339,7 +345,18 @@ export class Player {
     this._renderZ = THREE.MathUtils.lerp(this.prevZ, this._z, alpha);
     // Cutscene đang tự đặt vị trí / tư thế xe
     if (this.visualOverride) return;
-    this.group.position.set(this._renderX, this._renderY, this._renderZ);
+    // Có xe CSCĐ chạy phía trước: xe mình lặp lại động tác của nó trễ một nhịp (kiểu làn sóng)
+    let lagX = this._renderX;
+    let lagY = this._renderY;
+    let lagS = this.slideVisual;
+    if (this.visualBack > 0.05 && this.trail.length > 0) {
+      const steps = Math.round((PLAYER_FOLLOW_LAG / (1 / 60)) * Math.min(1, this.visualBack / 3));
+      const sample = this.trail[Math.max(0, this.trail.length - 1 - steps)];
+      lagX = sample.x;
+      lagY = sample.y;
+      lagS = sample.s;
+    }
+    this.group.position.set(lagX, lagY, this._renderZ);
 
     // Nghiêng khi đổi làn / lắc biên
     let roll = 0;
@@ -352,7 +369,7 @@ export class Player {
     }
 
     // Chui = drift ngang rạp người (hitbox vẫn là hộp 50%)
-    const s = this.slideVisual;
+    const s = lagS;
     roll += s * 0.55;
     this.visualRoot.rotation.set(0, s * 0.62, roll, 'YXZ');
 
@@ -374,6 +391,11 @@ export class Player {
     this.visualRoot.scale.set(1 + this.landSquash * 0.05, squash, 1);
 
     if (this.debugHelper) this.debugHelper.updateMatrixWorld(true);
+  }
+
+  /** Mức độ chui hiện tại (0..1) để xe CSCĐ phía trước làm theo */
+  get slideAmount(): number {
+    return this.slideVisual;
   }
 
   /** Lùi hình ảnh xe ra sau (xe CSCĐ đang chạy thay vị trí) — hitbox không đổi */

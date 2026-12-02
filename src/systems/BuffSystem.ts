@@ -354,7 +354,7 @@ export class BuffSystem {
     return true;
   }
 
-  update(dt: number, playerX: number, playerY: number, playerZ: number, speed = 20): void {
+  update(dt: number, playerX: number, playerY: number, playerZ: number, speed = 20, slide = 0, lean = 0): void {
     this.animTime += dt;
 
     if (this.csgtRemaining > 0) {
@@ -407,6 +407,12 @@ export class BuffSystem {
     // Xe CSCĐ chạy ngay trước mũi xe người chơi
     // Xe CSCĐ chạy đúng vị trí xe chính (nhảy / lên nóc xe tải theo), xe chính lùi ra sau
     this.updateEscort(this.cscdEscort, dt, playerX, playerZ, 0, speed);
+    if (this.cscdEscort.state === 'ride') {
+      // Xe CSCĐ phía trước làm động tác trước tiên: bám đúng làn, nhảy, chui drift, nghiêng
+      this.cscdEscort.x = playerX;
+      this.cscdEscort.root.position.x = playerX;
+      this.cscdEscort.root.rotation.set(0, slide * 0.62, -lean * 0.24 + slide * 0.55, 'YXZ');
+    }
     this.cscdEscort.root.position.y = playerY;
     const wantBack = this.cscdEscort.state === 'arrive' || this.cscdEscort.state === 'ride' ? BUFF.CSCD_PLAYER_BACK_Z : 0;
     this.playerBack += (wantBack - this.playerBack) * (1 - Math.exp(-6 * dt));
