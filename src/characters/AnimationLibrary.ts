@@ -20,6 +20,7 @@ export const MODEL_FILES = {
   cash_stacks: 'cash_stacks.glb',
   item_vacuum: 'item_vacuum.glb',
   mpc_booth: 'mpc_booth.glb',
+  mrgold: 'mrgold.glb',
 } as const;
 
 export type ModelKey = keyof typeof MODEL_FILES;

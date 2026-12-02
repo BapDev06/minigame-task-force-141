@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { AnimationLibrary } from '../characters/AnimationLibrary';
 import { glowSprite } from './GlowSprite';
 
 /**
@@ -28,8 +30,57 @@ function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => 
   return t;
 }
 
-/** Chó Shiba "cậu Vàng": có 4 chân vẫy khi đi (gọi animateDog) và đuôi cong */
+/** Trạng thái hoạt ảnh của chó GLB (lưu trong userData của nhóm ngoài) */
+interface DogRig {
+  mixer: THREE.AnimationMixer;
+  actions: Map<string, THREE.AnimationAction>;
+  current: string;
+  lastT: number;
+}
+
+/**
+ * Chó Shiba "cậu Vàng": dùng model public/models/mrgold.glb (đã rig, clip Idle/Walk/Run/Sit/Bark/HeadPat/Jump).
+ * Thiếu file thì dựng hình khối bằng code. Nhóm ngoài giữ scale 1 (cutscene đặt lại scale khi gắn lên xe cướp).
+ */
 export function makeDog(): THREE.Group {
+  const gltf = AnimationLibrary.getInstance().getModel('mrgold');
+  if (!gltf) return makeProceduralDog();
+  const g = new THREE.Group();
+  g.name = 'dog';
+  const model = SkeletonUtils.clone(gltf.scene);
+  // Model nhìn về +Z, chó trong cutscene đi về -Z
+  model.rotation.y = Math.PI;
+  model.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh) {
+      o.castShadow = true;
+      o.frustumCulled = false;
+    }
+  });
+  g.add(model);
+  const mixer = new THREE.AnimationMixer(model);
+  const actions = new Map<string, THREE.AnimationAction>();
+  for (const clip of gltf.animations) actions.set(clip.name, mixer.clipAction(clip));
+  const rig: DogRig = { mixer, actions, current: '', lastT: -1 };
+  g.userData.dogRig = rig;
+  setDogClip(g, 'Idle', 0);
+  return g;
+}
+
+/** Đổi clip của chó GLB (Idle / Walk / Run / Sit / Bark / HeadPat / Jump) */
+export function setDogClip(dog: THREE.Object3D, name: string, fade = 0.2): void {
+  const rig = dog.userData.dogRig as DogRig | undefined;
+  if (!rig || rig.current === name) return;
+  const next = rig.actions.get(name);
+  if (!next) return;
+  const prev = rig.actions.get(rig.current);
+  next.reset().play();
+  if (prev && fade > 0) prev.crossFadeTo(next, fade, false);
+  else prev?.stop();
+  rig.current = name;
+  if (fade === 0) rig.mixer.update(0);
+}
+
+function makeProceduralDog(): THREE.Group {
   const g = new THREE.Group();
   const fur = lam(0xd98c3a);
   const cream = lam(0xf5e6c8);
@@ -69,8 +120,16 @@ export function makeDog(): THREE.Group {
   return g;
 }
 
-/** Chó vẫy chân / vẫy đuôi; speed = 0 thì đứng */
+/** Chó vẫy chân / vẫy đuôi; speed = 0 thì đứng. t là thời gian cutscene (giây) */
 export function animateDog(dog: THREE.Object3D, t: number, speed: number): void {
+  const rig = dog.userData.dogRig as DogRig | undefined;
+  if (rig) {
+    setDogClip(dog, speed > 1.5 ? 'Run' : speed > 0 ? 'Walk' : 'Idle');
+    const dt = rig.lastT < 0 ? 0 : THREE.MathUtils.clamp(t - rig.lastT, 0, 0.1);
+    rig.lastT = t;
+    rig.mixer.update(dt);
+    return;
+  }
   for (let i = 0; i < 4; i++) {
     const leg = dog.getObjectByName(`leg${i}`);
     if (leg) leg.rotation.x = speed > 0 ? Math.sin(t * 14 + (i % 2 === 0 ? 0 : Math.PI) + (i > 1 ? Math.PI : 0)) * 0.6 : 0;

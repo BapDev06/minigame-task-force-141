@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CAMERA, CUTSCENE, ROAD } from '../config';
 import { AnimationLibrary } from '../characters/AnimationLibrary';
 import { CharacterFactory, type CharacterInstance, type FoxRole } from '../characters/CharacterFactory';
-import { animateDog, attachToHand, makeBackpack, makeBanhTrang, makeDog, makePhone, makePurse, makeVoucher } from '../entities/StoryProps';
+import { animateDog, attachToHand, makeBackpack, makeBanhTrang, makeDog, makePhone, makePurse, makeVoucher, setDogClip } from '../entities/StoryProps';
 import type { MenuScene } from './MenuScene';
 import type { Player } from '../entities/Player';
 import type { Thief } from '../entities/Thief';
@@ -791,6 +791,7 @@ export class CutsceneSystem {
       item.scale.setScalar(1);
       item.visible = true;
       this.stolen = item;
+      if (kind === 'dog') setDogClip(item, 'Sit', 0);
       victim?.controller?.playOnce('Stumble', 'Call');
       c.sfx?.('whoosh');
       c.shake?.(0.15);
