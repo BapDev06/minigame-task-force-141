@@ -650,6 +650,26 @@ export const SFX_TIMING = {
   CSGT_SIREN_INTERVAL: 1.4,
 } as const;
 
+/** Thời tiết ngẫu nhiên mỗi ván */
+export const WEATHER = {
+  /** Trọng số chọn: quang đãng / mưa / giông có sét / sương mù */
+  WEIGHTS: { clear: 45, rain: 30, storm: 10, fog: 15 },
+  MAX_DROPS: 900,
+  FALL_SPEED: 26,
+  WIND: -2.5,
+  /** Vùng mưa quanh camera (mét) */
+  AREA_X: 14,
+  AREA_Y: 14,
+  AREA_Z_FRONT: -45,
+  AREA_Z_BACK: 4,
+  RAIN_SKY: 0x0e1424,
+  FOG_COLOR: 0x2a3248,
+  FOG_NEAR: 18,
+  FOG_FAR: 90,
+  LIGHTNING_MIN: 6,
+  LIGHTNING_MAX: 14,
+} as const;
+
 /** Hiệu ứng hạt */
 export const FX = {
   MAX_HOT: 500,
@@ -809,17 +829,17 @@ export const CAMERA = {
 export const RENDER = {
   MAX_PIXEL_RATIO: 2,
   /** Màu nền đêm xanh than theo tokens.css */
-  SKY_COLOR: 0x1c2a4f,
-  FOG_COLOR: 0x24345e,
+  SKY_COLOR: 0x111a33,
+  FOG_COLOR: 0x18223f,
   FOG_NEAR: 45,
   FOG_FAR: 165,
-  EXPOSURE: 1.25,
+  EXPOSURE: 1.0,
   HEMI_SKY: 0x9fb4ff,
   HEMI_GROUND: 0x3a3550,
-  HEMI_INTENSITY: 1.55,
-  AMBIENT_INTENSITY: 0.55,
+  HEMI_INTENSITY: 1.0,
+  AMBIENT_INTENSITY: 0.3,
   MOON_COLOR: 0xc7d4ff,
-  MOON_INTENSITY: 1.35,
+  MOON_INTENSITY: 0.95,
   /** Đèn pha xe máy phía trước (vàng ấm) */
   HEADLIGHT_COLOR: 0xffe49e,
   HEADLIGHT_INTENSITY: 26,

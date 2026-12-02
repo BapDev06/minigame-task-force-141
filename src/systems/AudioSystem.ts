@@ -467,6 +467,49 @@ export class AudioSystem {
     setTimeout(() => this.playNoise(0.9, 0.45, 'bandpass', 2600, 1500, 7), 150);
   }
 
+  private rainSource: AudioBufferSourceNode | null = null;
+  private rainGain: GainNode | null = null;
+  private rainFile: HTMLAudioElement | null = null;
+
+  /** Tiếng mưa lặp (0 = tắt); có file sfx/rain.* thì dùng file */
+  setRain(amount: number): void {
+    if (!this.ctx || !this.masterGain) return;
+    const url = AudioLibrary.sfxUrl('rain');
+    if (url) {
+      if (!this.rainFile) {
+        this.rainFile = new Audio(url);
+        this.rainFile.loop = true;
+      }
+      this.rainFile.volume = Math.min(1, amount * 0.6);
+      if (amount > 0 && !this.muted) void this.rainFile.play().catch(() => undefined);
+      else this.rainFile.pause();
+      return;
+    }
+    const buf = this.getNoise();
+    if (!buf) return;
+    if (!this.rainSource) {
+      this.rainSource = this.ctx.createBufferSource();
+      this.rainSource.buffer = buf;
+      this.rainSource.loop = true;
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 1800;
+      this.rainGain = this.ctx.createGain();
+      this.rainGain.gain.value = 0;
+      this.rainSource.connect(lp);
+      lp.connect(this.rainGain);
+      this.rainGain.connect(this.masterGain);
+      this.rainSource.start();
+    }
+    this.rainGain?.gain.setTargetAtTime(this.muted ? 0 : amount * 0.12, this.ctx.currentTime, 0.5);
+  }
+
+  playThunder(): void {
+    if (this.playFile('thunder')) return;
+    this.playNoise(2.2, 0.5, 'lowpass', 400, 60);
+    this.playTone(48, 'sine', 1.6, 0.35, 30);
+  }
+
   playThrow(): void {
     if (this.playFile('throw')) return;
     // Vung tay (gió) + tiếng vật nặng bay vút

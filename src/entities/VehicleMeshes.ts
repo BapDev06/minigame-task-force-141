@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { glowSprite } from './GlowSprite';
 
 /**
  * Dựng hình xe cộ chi tiết bằng code (không cần GLB):
@@ -211,6 +212,11 @@ export function buildCar(g: THREE.Group, anim: VehicleAnim, w: number, h: number
     g.add(hz);
     anim.hazard.push(hz);
   }
+  // Quầng sáng đèn (nhìn rõ xe trong đêm / mưa)
+  for (const side of [-1, 1]) {
+    g.add(glowSprite(0xff2a1f, 0.75, side * w * 0.34, belt - 0.12, hl + 0.08, 0.65));
+    g.add(glowSprite(0xfff1c2, 0.95, side * w * 0.33, belt - 0.22, -hl - 0.08, 0.55));
+  }
   g.add(box(w * 0.96, 0.14, 0.12, trim, 0, sill + 0.1, hl + 0.02));
   g.add(box(w * 0.96, 0.14, 0.12, trim, 0, sill + 0.12, -hl - 0.02));
   g.add(box(w * 0.5, 0.06, 0.04, trim, 0, belt - 0.26, -hl - 0.03)); // lưới tản nhiệt
@@ -281,6 +287,10 @@ export function buildBus(g: THREE.Group, anim: VehicleAnim, w: number, h: number
     hz.visible = false;
     g.add(hz);
     anim.hazard.push(hz);
+  }
+  for (const side of [-1, 1]) {
+    g.add(glowSprite(0xff2a1f, 1.0, side * w * 0.4, floor + 0.45, hl + 0.1, 0.6));
+    g.add(glowSprite(0xfff1c2, 1.1, side * w * 0.34, floor + 0.32, -hl - 0.1, 0.5));
   }
   g.add(box(w * 0.98, 0.22, 0.14, trim, 0, floor + 0.05, hl + 0.04));
   g.add(box(w * 0.98, 0.22, 0.14, trim, 0, floor + 0.05, -hl - 0.04));

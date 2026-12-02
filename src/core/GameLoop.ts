@@ -17,6 +17,7 @@ export class GameLoop {
   private running = false;
   private paused = false;
   private lastTimestamp = 0;
+  private _lastFrameDelta = 1 / 60;
   private accumulator = 0;
 
   // Đo FPS mượt theo chu kỳ 0.5 giây
@@ -48,6 +49,11 @@ export class GameLoop {
 
   get fps(): number {
     return this._fps;
+  }
+
+  /** Thời gian thực của khung hình vừa rồi (giây, đã kẹp) — cho hiệu ứng chạy theo khung hình như mưa */
+  get lastFrameDelta(): number {
+    return this._lastFrameDelta;
   }
 
   start(): void {
@@ -94,6 +100,7 @@ export class GameLoop {
 
     const rawDelta = (timestamp - this.lastTimestamp) / 1000;
     this.lastTimestamp = timestamp;
+    this._lastFrameDelta = Math.min(0.1, Math.max(0, rawDelta));
 
     // Cập nhật chỉ số FPS
     if (rawDelta > 0 && rawDelta < 1) {

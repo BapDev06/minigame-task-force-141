@@ -25,6 +25,7 @@ import { BuffSystem } from '../systems/BuffSystem';
 import { CollisionSystem } from '../systems/CollisionSystem';
 import { CutsceneSystem, type CutsceneContext } from '../systems/CutsceneSystem';
 import { FxSystem } from '../systems/FxSystem';
+import { WeatherSystem } from '../systems/WeatherSystem';
 import { GraphicsSystem, castShadows } from '../systems/GraphicsSystem';
 import { updateOutlines } from '../systems/HighlightOutline';
 import { HazardWarning } from '../systems/HazardWarning';
@@ -76,7 +77,9 @@ export class Game {
   private readonly cutscenes: CutsceneSystem;
   private readonly audio: AudioSystem;
   private readonly fx: FxSystem;
+  private weather!: WeatherSystem;
   private readonly graphics: GraphicsSystem;
+  private readonly hemiLight: THREE.HemisphereLight;
   private readonly crowd: RoadsideCrowd;
   private readonly hazards: HazardWarning;
   private readonly sabotage = new ThiefSabotage();
@@ -279,6 +282,7 @@ export class Game {
       RENDER.HEMI_INTENSITY,
     );
     this.scene.add(hemiLight);
+    this.hemiLight = hemiLight;
 
     const ambientLight = new THREE.AmbientLight(0xdce6ff, RENDER.AMBIENT_INTENSITY);
     this.scene.add(ambientLight);
@@ -312,6 +316,11 @@ export class Game {
     this.road = new Road();
     this.scene.add(this.road.group);
     this.crowd = new RoadsideCrowd(this.scene);
+    this.weather = new WeatherSystem(this.scene, this.hemiLight, {
+      setRain: (a) => this.audio.setRain(a),
+      thunder: () => this.audio.playThunder(),
+      setWet: (wet) => this.road.setWet(wet),
+    });
 
     this.player = new Player(this.isDebug);
     this.player.onLand = (impact) => {
@@ -591,6 +600,7 @@ export class Game {
     this.thief.reset();
     this.road.reset();
     this.crowd.reset();
+    this.weather.randomize(this.rng, Storage.getSettings().quality === 'low');
     this.segments.setSuppressObstacles(false);
     this.segments.reset();
     this.hud.reset();
@@ -1079,6 +1089,7 @@ export class Game {
   }
 
   private render(alpha: number): void {
+    this.weather.update(this.loop.lastFrameDelta, this.camera);
     const renderAlpha = this.state.is('Playing') ? alpha : 1;
     this.player.syncVisual(renderAlpha);
     if (!this.cutscenes.isPlaying) {
@@ -1141,6 +1152,7 @@ export class Game {
     this.audio.dispose();
     this.fx.dispose();
     this.graphics.dispose();
+    this.weather.dispose();
     this.crowd.dispose();
     this.hazards.dispose();
     this.input.dispose();

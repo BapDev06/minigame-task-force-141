@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { OBSTACLES, OVERPASS, ROAD, TRUCK, type ObstacleSpec, type ObstacleType } from '../config';
 import { CharacterFactory, type CharacterInstance, type FoxRole } from '../characters/CharacterFactory';
 import { buildBus, buildCar } from './VehicleMeshes';
+import { glowSprite } from './GlowSprite';
 
 /** Kích thước dùng để dựng hình: lấy từ OBSTACLES (hitbox đã cân bằng), yOffset = yBottom */
 function defOf(type: ObstacleType): ObstacleSpec & { yOffset: number } {
@@ -311,6 +312,7 @@ export function buildObstacleMesh(type: ObstacleType, laneSpan: number): { group
       rider.root.scale.setScalar(1.12);
       rider.root.userData.shared = true;
       late.push(rider.root);
+      late.push(glowSprite(0xff2a1f, 0.9, 0, 0.75, 1.15, 0.7), glowSprite(0xfff1c2, 1.1, 0, 0.95, -1.2, 0.6));
       // Thùng hàng sau xe (ship hàng)
       if (Math.random() < 0.5) g.add(box(0.46, 0.4, 0.42, new THREE.MeshLambertMaterial({ color: 0xea580c }), 0, 1.05, 0.62));
       break;
@@ -383,6 +385,9 @@ export function buildObstacleMesh(type: ObstacleType, laneSpan: number): { group
       lamp.position.set(-totalW / 2 + 0.25, def.height + 0.08, 0);
       g.add(lamp);
       anim.blink.push(lamp);
+      const halo = glowSprite(0xffb300, 1.2, -totalW / 2 + 0.25, def.height + 0.08, 0.05);
+      g.add(halo);
+      anim.blink.push(halo as unknown as THREE.Mesh);
       addShadow(g, totalW, L);
       break;
     }
@@ -610,7 +615,7 @@ function getCornerFacade(): THREE.CanvasTexture {
  * Nhà nằm lùi khỏi lòng đường ngang (rộng = len) nên không che xe lao ra.
  */
 function buildCrossroadCorners(g: THREE.Group, roadW: number, len: number): void {
-  const facade = new THREE.MeshLambertMaterial({ map: getCornerFacade(), emissive: 0xffffff, emissiveMap: getCornerFacade(), emissiveIntensity: 0.45 });
+  const facade = new THREE.MeshLambertMaterial({ map: getCornerFacade(), emissive: 0xffffff, emissiveMap: getCornerFacade(), emissiveIntensity: 0.2 });
   const roof = new THREE.MeshLambertMaterial({ color: 0x3b4466 });
   const swMat = new THREE.MeshLambertMaterial({ color: 0x6a7392 });
   const signs = getSignTextures();

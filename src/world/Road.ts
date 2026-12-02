@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { COLORS, ROAD, type Biome } from '../config';
 import { SignLibrary } from './SignLibrary';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 type RoadBiome = Biome | 'dyke';
 
@@ -46,6 +47,7 @@ export class Road {
 
   // Mặt đường
   private readonly asphalt: THREE.InstancedMesh;
+  private readonly asphaltMat: THREE.MeshPhongMaterial;
   private readonly edgeLine: THREE.InstancedMesh;
   private readonly dash: THREE.InstancedMesh;
   private readonly sidewalk: THREE.InstancedMesh;
@@ -92,7 +94,9 @@ export class Road {
     // ===== Mặt đường =====
     const asphaltGeo = this.g(new THREE.PlaneGeometry(ROAD.WIDTH, L));
     asphaltGeo.rotateX(-Math.PI / 2);
-    this.asphalt = this.im(asphaltGeo, this.m(new THREE.MeshLambertMaterial({ map: this.makeAsphaltTexture() })), T);
+    // Mặt đường Phong để khi mưa có thể bóng loáng phản chiếu đèn
+    this.asphaltMat = this.m(new THREE.MeshPhongMaterial({ map: this.makeAsphaltTexture(), specular: 0x111111, shininess: 12 }));
+    this.asphalt = this.im(asphaltGeo, this.asphaltMat, T);
 
     const edgeGeo = this.g(new THREE.PlaneGeometry(0.12, L));
     edgeGeo.rotateX(-Math.PI / 2);
@@ -115,8 +119,8 @@ export class Road {
     const unitBox = this.g(new THREE.BoxGeometry(1, 1, 1));
     unitBox.translate(0, 0.5, 0);
     const roofMat = this.m(new THREE.MeshLambertMaterial({ color: 0x3b4466 }));
-    const cityFacade = this.m(new THREE.MeshLambertMaterial({ map: this.makeCityFacade(), emissive: 0xffffff, emissiveMap: this.texs[this.texs.length - 1], emissiveIntensity: 0.55 }));
-    const resFacade = this.m(new THREE.MeshLambertMaterial({ map: this.makeHouseFacade(), emissive: 0xffffff, emissiveMap: this.texs[this.texs.length - 1], emissiveIntensity: 0.4 }));
+    const cityFacade = this.m(new THREE.MeshLambertMaterial({ map: this.makeCityFacade(), emissive: 0xffffff, emissiveMap: this.texs[this.texs.length - 1], emissiveIntensity: 0.22 }));
+    const resFacade = this.m(new THREE.MeshLambertMaterial({ map: this.makeHouseFacade(), emissive: 0xffffff, emissiveMap: this.texs[this.texs.length - 1], emissiveIntensity: 0.16 }));
     this.bldgCity = this.im(unitBox, [cityFacade, cityFacade, roofMat, roofMat, cityFacade, cityFacade], T * 2 * SLOTS_PER_SIDE, true);
     this.bldgRes = this.im(unitBox, [resFacade, resFacade, roofMat, roofMat, resFacade, resFacade], T * 2 * SLOTS_PER_SIDE, true);
 
@@ -138,7 +142,7 @@ export class Road {
     const posterGeo = this.g(new THREE.PlaneGeometry(2.6, 1.3));
     for (const tex of SignLibrary.wallTextures()) {
       this.texs.push(tex);
-      const mat = this.m(new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.35, polygonOffset: true, polygonOffsetFactor: -2 }));
+      const mat = this.m(new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.25, polygonOffset: true, polygonOffsetFactor: -2 }));
       this.graffiti.push(this.im(posterGeo, mat, T * 2 * SLOTS_PER_SIDE));
     }
     // Biển hiệu nhà (tự phát sáng nhẹ để đọc được ban đêm)
@@ -159,11 +163,34 @@ export class Road {
     const binGeo = this.g(new THREE.CylinderGeometry(0.3, 0.26, 0.9, 10));
     binGeo.translate(0, 0.45, 0);
     this.bin = this.im(binGeo, this.m(new THREE.MeshLambertMaterial({ color: 0x15803d })), T * 2, false);
-    const trunkGeo = this.g(new THREE.CylinderGeometry(0.12, 0.16, 3.2, 6));
-    trunkGeo.translate(0, 1.6, 0);
+    // Thân cây + 2 cành chạc
+    const stem = new THREE.CylinderGeometry(0.12, 0.17, 3.2, 6);
+    stem.translate(0, 1.6, 0);
+    const br1 = new THREE.CylinderGeometry(0.05, 0.08, 1.3, 5);
+    br1.rotateZ(0.7);
+    br1.translate(0.35, 3.0, 0);
+    const br2 = new THREE.CylinderGeometry(0.05, 0.08, 1.2, 5);
+    br2.rotateZ(-0.6);
+    br2.translate(-0.3, 2.8, 0.1);
+    const trunkGeo = this.g(mergeGeometries([stem, br1, br2]) ?? stem);
+    br1.dispose();
+    br2.dispose();
     this.trunk = this.im(trunkGeo, this.m(new THREE.MeshLambertMaterial({ color: 0x6b4f2a })), T * 2, false);
-    const crownGeo = this.g(new THREE.IcosahedronGeometry(1.4, 1));
-    crownGeo.translate(0, 3.8, 0);
+    // Tán cây gồm nhiều chùm lá lệch nhau + cành (gộp 1 geometry, vẫn 1 draw call)
+    const blobs: THREE.BufferGeometry[] = [];
+    for (const [bx, by, bz, br] of [
+      [0, 3.9, 0, 1.25],
+      [0.8, 3.4, 0.2, 0.9],
+      [-0.75, 3.5, -0.3, 0.95],
+      [0.2, 4.6, -0.2, 0.85],
+      [-0.2, 3.3, 0.7, 0.8],
+    ] as const) {
+      const b = new THREE.IcosahedronGeometry(br, 1);
+      b.translate(bx, by, bz);
+      blobs.push(b);
+    }
+    const crownGeo = this.g(mergeGeometries(blobs) ?? new THREE.IcosahedronGeometry(1.4, 1));
+    for (const b of blobs) b.dispose();
     this.crown = this.im(crownGeo, this.m(new THREE.MeshLambertMaterial({ color: 0x2f7d4a, flatShading: true })), T * 2, true);
     const pbGeo = this.g(new THREE.BoxGeometry(0.4, 0.55, 1.6));
     pbGeo.translate(0, 0.6, 0);
@@ -412,6 +439,13 @@ export class Road {
   addClearZone(zNear: number, zFar: number): void {
     this.clearZones.push([zNear, zFar]);
     this.rewriteAll();
+  }
+
+  /** Đường ướt khi mưa: tối màu hơn và bóng loáng phản chiếu đèn */
+  setWet(wet: boolean): void {
+    this.asphaltMat.color.set(wet ? 0xb8c0d0 : 0xffffff);
+    this.asphaltMat.specular.set(wet ? 0x5a6a88 : 0x111111);
+    this.asphaltMat.shininess = wet ? 90 : 12;
   }
 
   /** Vị trí z có nằm trong vùng ngã tư / cầu vượt (để trống) không */
