@@ -445,6 +445,28 @@ export const OBSTACLES = {
     accentColor: 0x29e3f0,
     multiLane: true,
   },
+  // Biển quảng cáo bị cướp tông sập, gác chéo ngang đường (chui)
+  fallenBillboard: {
+    avoid: 'slide',
+    width: 1.95,
+    height: 0.9,
+    length: 0.5,
+    yBottom: 1.05,
+    color: 0x1f2937,
+    accentColor: 0xff4d9d,
+    multiLane: true,
+  },
+  // Giàn giáo công trình bị cướp húc đổ: ống thép + ván nằm ngang đường (nhảy)
+  scaffoldDebris: {
+    avoid: 'jump',
+    width: 1.85,
+    height: 0.62,
+    length: 1.2,
+    yBottom: 0,
+    color: 0x9ca3af,
+    accentColor: 0x16a34a,
+    multiLane: true,
+  },
   // Xe tải có dốc sau: chạy lên dốc, lướt trên nóc thùng; tông hông / đầu cabin là thua
   rampTruck: {
     avoid: 'ramp',
@@ -535,6 +557,14 @@ export const OBSTACLES = {
   },
 } as const satisfies Record<string, ObstacleSpec>;
 
+/** Biển cảnh báo cách né trên làn (nhảy / chui / né) */
+export const HAZARD = {
+  BLINK_COUNT: 3,
+  BLINK_PERIOD: 0.3,
+  /** Đặt phía trước người chơi bao nhiêu mét */
+  AHEAD: 15,
+} as const;
+
 /** Hiệu ứng hạt */
 export const FX = {
   MAX_HOT: 500,
@@ -594,9 +624,9 @@ export const CROSS = {
 
 /** Cướp thả đồ khi truy đuổi (Phase 1 / Endless Truy đuổi) */
 export const DROP = {
-  START_SEC: 14,
-  INTERVAL_MIN: 8,
-  INTERVAL_MAX: 12,
+  START_SEC: 12,
+  INTERVAL_MIN: 6,
+  INTERVAL_MAX: 9,
   /** Không thả đồ chồng lên vật cản segment trong bán kính này (m) */
   CLEAR_RADIUS: 10,
   /** Thời gian cột điện đổ xuống (giây) */

@@ -2,13 +2,11 @@ import * as THREE from 'three';
 import {
   CAMERA,
   COLLISION,
-  DROP,
   FX,
   PHASE_1,
   PLAYER,
   RENDER,
   type BuffType,
-  type ObstacleType,
 } from '../config';
 import { AnimationLibrary } from '../characters/AnimationLibrary';
 import { EventBus } from './EventBus';
@@ -25,6 +23,8 @@ import { BuffSystem } from '../systems/BuffSystem';
 import { CollisionSystem } from '../systems/CollisionSystem';
 import { CutsceneSystem, type CutsceneContext } from '../systems/CutsceneSystem';
 import { FxSystem } from '../systems/FxSystem';
+import { HazardWarning } from '../systems/HazardWarning';
+import { ThiefSabotage } from '../systems/ThiefSabotage';
 import { CasualMode } from '../modes/CasualMode';
 import { EndlessMode } from '../modes/EndlessMode';
 import type { ModeStrategy } from '../modes/ModeStrategy';
@@ -33,7 +33,6 @@ import { ScoreSystem } from '../systems/ScoreSystem';
 import type { GameMode } from '../systems/UpgradeSystem';
 import { Hud } from '../ui/Hud';
 import { Screens } from '../ui/Screens';
-import type { LaneIndex } from '../world/LaneSystem';
 import { Road } from '../world/Road';
 import { SegmentManager } from '../world/SegmentManager';
 
@@ -71,6 +70,8 @@ export class Game {
   private readonly cutscenes: CutsceneSystem;
   private readonly audio: AudioSystem;
   private readonly fx: FxSystem;
+  private readonly hazards: HazardWarning;
+  private readonly sabotage = new ThiefSabotage();
   private slideSparkTimer = 0;
   private readonly hud: Hud;
   private readonly screens: Screens;
@@ -90,7 +91,6 @@ export class Game {
   private mode: GameMode = 'casual';
   private speed: number = PHASE_1.START_SPEED;
   private blinkClock = 0;
-  private dropTimer: number = DROP.START_SEC;
   private contextLostBanner: HTMLDivElement | null = null;
 
   // Debug (?debug=1)
@@ -293,6 +293,7 @@ export class Game {
 
     // 6. Hiệu ứng hạt, đường 3 làn, Người chơi & Tên cướp
     this.fx = new FxSystem(this.scene);
+    this.hazards = new HazardWarning(this.scene);
     this.road = new Road();
     this.scene.add(this.road.group);
 
@@ -336,7 +337,10 @@ export class Game {
       },
       {
         onCrossroad: (zNear, zFar) => this.road.addClearZone(zNear, zFar),
-        onCrossTrigger: () => this.audio.playHornBrake(),
+        onCrossTrigger: (lanes) => {
+          this.audio.playHornBrake();
+          this.hazards.show(lanes, 'lane');
+        },
         onBiome: (biome, fromZ) => this.road.addBiomeMarker(biome, fromZ),
         onImpact: (x, z) => {
           // Cột điện / biển đổ chạm đất: tia điện + bụi + rung nhẹ
@@ -529,7 +533,8 @@ export class Game {
     this.camera.fov = CAMERA.FOV;
     this.camera.updateProjectionMatrix();
     this.blinkClock = 0;
-    this.dropTimer = DROP.START_SEC;
+    this.sabotage.reset();
+    this.hazards.clear();
     this.fx.clear();
 
     this.modeStrategy = mode === 'casual' ? this.casualMode : this.endlessMode;
@@ -739,27 +744,18 @@ export class Game {
     this.updateDebugOverlay();
   }
 
-  /** Cướp thả cột điện đổ trong giai đoạn truy đuổi (Phase 1 / Endless Truy đuổi) */
-  private updateThiefDrops(dt: number): void {
-    if (this.phase.currentPhase !== 1 || this.phase.isThiefResting || this.buffs.isCsgtActive) {
-      return;
-    }
-    this.dropTimer -= dt;
-    if (this.dropTimer > 0) return;
-
-    this.dropTimer = this.rng.range(DROP.INTERVAL_MIN, DROP.INTERVAL_MAX);
-    const dropZ = this.player.z - Math.max(26, this.speed * 1.45);
-    if (!this.segments.isAreaClear(dropZ, DROP.CLEAR_RADIUS)) return;
-
-    const kind: ObstacleType = this.rng.next() < 0.5 ? 'fallenPole' : 'brokenPole';
-    const lanePairs: readonly (readonly LaneIndex[])[] = [
-      [0, 1],
-      [1, 2],
-      [0, 1, 2],
-    ];
-    const lanes = [...this.rng.pick(lanePairs)];
-    this.segments.spawnDynamicObstacle(kind, lanes, dropZ, true);
+  /** Tên cướp phá công trình khi truy đuổi (Phase 1 / Endless Truy đuổi) */
+  private updateSabotage(dt: number): void {
+    const canAct = this.phase.currentPhase === 1 && !this.phase.isThiefResting && !this.buffs.isCsgtActive;
+    const ev = this.sabotage.update(dt, canAct, this.player.z, this.speed, this.rng, this.segments);
+    if (!ev) return;
+    this.thief.playThrow();
+    this.hazards.show(ev.lanes, ev.hazard);
     this.audio.playPoleCrash();
+    // Mảnh vỡ công trình văng ra ở mép đường nơi cướp tông
+    this.fx.debris(ev.impactX, 2.2, ev.z, 16, 0x9ca3af, 1.1);
+    this.fx.dust(ev.impactX, 1.0, ev.z, 10);
+    this.fx.sparks(ev.impactX, 2.5, ev.z, 12);
   }
 
   private update(dt: number): void {
@@ -844,7 +840,8 @@ export class Game {
       playerZ: this.player.z,
       speed: this.speed,
     });
-    this.updateThiefDrops(dt);
+    this.updateSabotage(dt);
+    this.hazards.update(dt, this.player.z, this.player.y);
     this.thief.update(
       dt,
       this.player.z,
@@ -890,8 +887,9 @@ export class Game {
           invincible: isInvincible,
           tryAbsorbCrash: (source) => this.buffs.tryAbsorbCrash(source),
         },
-        onThrow: (type) => {
+        onThrow: (type, lanes) => {
           this.thief.playThrow();
+          this.hazards.show(lanes, type === 'nails' ? 'jump' : 'lane');
           if (type === 'rocket') this.audio.playRocket();
           else this.audio.playThrow();
         },
@@ -1029,6 +1027,7 @@ export class Game {
 
     this.audio.dispose();
     this.fx.dispose();
+    this.hazards.dispose();
     this.input.dispose();
     this.player.dispose();
     this.thief.dispose();

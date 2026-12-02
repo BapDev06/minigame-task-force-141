@@ -12,6 +12,8 @@ export interface ObstacleActivateOptions {
   falling?: boolean;
   /** Hệ số chạy của xe (TRAFFIC.K_SAME / K_ONCOMING); 0 = đứng yên */
   traffic?: number;
+  /** Phía gốc khi đổ: -1 = lề trái (mặc định), 1 = lề phải */
+  fallSide?: -1 | 1;
 }
 
 /**
@@ -52,6 +54,7 @@ export class Obstacle {
 
   // Cột điện đổ
   private fallT = 1;
+  private fallSide: -1 | 1 = -1;
   /** Vừa đổ chạm đất (để Game phát tia lửa + bụi) */
   fallJustLanded = false;
 
@@ -106,6 +109,9 @@ export class Obstacle {
     this.fallJustLanded = false;
     this.enter = opts.enter ?? null;
     this.fallT = opts.falling ? 0 : 1;
+    this.fallSide = opts.fallSide ?? -1;
+    // Đổ từ lề phải: lật gương hình (gốc cột / khung biển nằm bên phải)
+    this.body.scale.x = -this.fallSide;
     this.designZ = worldZ;
     this.trafficK = this.enter ? 0 : (opts.traffic ?? 0);
     // Xe chưa tới tầm: đứng chờ ở vị trí xa (ẩn trong sương)
@@ -312,8 +318,8 @@ export class Obstacle {
     }
     const e = this.fallT * this.fallT; // rơi nhanh dần như vật đổ thật
     // Bắt đầu dựng đứng (+90°, ngọn cột chĩa lên trời) rồi đổ xuống nằm ngang
-    const angle = (1 - e) * (Math.PI / 2);
-    const pivot = new THREE.Vector3(-this.spanWidth / 2 - 0.9, this.spec.yBottom + this.spec.height / 2, 0);
+    const angle = -this.fallSide * (1 - e) * (Math.PI / 2);
+    const pivot = new THREE.Vector3(this.fallSide * (this.spanWidth / 2 + 0.9), this.spec.yBottom + this.spec.height / 2, 0);
     this.body.rotation.z = angle;
     // Giữ gốc cột cố định: p = pivot - R·pivot
     const c = Math.cos(angle);

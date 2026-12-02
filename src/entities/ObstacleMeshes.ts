@@ -29,6 +29,8 @@ const cache: {
   signTex?: THREE.CanvasTexture[];
   truckSideTex?: THREE.CanvasTexture;
   cornerFacade?: THREE.CanvasTexture;
+  decalJump?: THREE.CanvasTexture;
+  decalDuck?: THREE.CanvasTexture;
   chunkGeo?: THREE.BufferGeometry;
   wheelGeo?: THREE.CylinderGeometry;
 } = {};
@@ -449,6 +451,14 @@ export function buildObstacleMesh(type: ObstacleType, laneSpan: number): { group
     }
     case 'barrels': {
       buildBarrels(g, totalW, def.height, L);
+      break;
+    }
+    case 'fallenBillboard': {
+      buildFallenBillboard(g, totalW, def.yOffset, def.height, anim);
+      break;
+    }
+    case 'scaffoldDebris': {
+      buildScaffold(g, totalW, def.height, L);
       break;
     }
     case 'fallenPole':
@@ -914,7 +924,105 @@ function buildPole(g: THREE.Group, totalW: number, yBottom: number, h: number, a
     anim.blink.push(spark);
   }
   g.add(box(totalW * 0.9, 0.06, 0.02, new THREE.MeshBasicMaterial({ color: 0xfff176, toneMapped: false }), 0, y, h * 0.5));
-  if (yBottom < 0.2) addShadow(g, totalW, 0.9);
+  if (yBottom < 0.2) {
+    addShadow(g, totalW, 0.9);
+  } else {
+    // Cột gãy gác lên khối bê tông vỡ ở lề bên kia → thấy rõ khe hở bên dưới để chui
+    const rubble = new THREE.MeshLambertMaterial({ color: 0x8b8f99 });
+    g.add(box(0.9, yBottom + 0.1, 1.0, rubble, totalW / 2 + 0.9, (yBottom + 0.1) / 2, 0));
+    // Dải sọc đỏ trắng treo dưới cột + viền sáng xanh ở mép dưới = "chui qua đây"
+    g.add(box(totalW * 0.9, 0.05, 0.03, new THREE.MeshBasicMaterial({ color: 0x29e3f0, toneMapped: false }), 0, yBottom + 0.02, h * 0.5));
+  }
+  addAvoidDecal(g, totalW, yBottom < 0.2 ? 'jump' : 'duck');
+}
+
+/** Vạch sơn trên mặt đường trước vật cản: mũi tên vàng = nhảy, xanh = chui */
+function addAvoidDecal(g: THREE.Group, totalW: number, kind: 'jump' | 'duck'): void {
+  const key = kind === 'jump' ? 'decalJump' : 'decalDuck';
+  if (!cache[key]) {
+    cache[key] = canvasTexture(256, 128, (c) => {
+      c.clearRect(0, 0, 256, 128);
+      const col = kind === 'jump' ? '#f5d90a' : '#29e3f0';
+      c.strokeStyle = col;
+      c.lineWidth = 16;
+      c.lineCap = 'round';
+      c.lineJoin = 'round';
+      for (const x of [64, 192]) {
+        c.beginPath();
+        if (kind === 'jump') {
+          c.moveTo(x - 34, 92);
+          c.lineTo(x, 36);
+          c.lineTo(x + 34, 92);
+        } else {
+          c.moveTo(x - 34, 36);
+          c.lineTo(x, 92);
+          c.lineTo(x + 34, 36);
+        }
+        c.stroke();
+      }
+    });
+  }
+  const decal = new THREE.Mesh(
+    new THREE.PlaneGeometry(totalW * 0.9, 1.0),
+    new THREE.MeshBasicMaterial({ map: cache[key], transparent: true, depthWrite: false, toneMapped: false }),
+  );
+  decal.rotation.x = -Math.PI / 2;
+  decal.position.set(0, 0.02, 1.6);
+  decal.renderOrder = 2;
+  g.add(decal);
+}
+
+/** Biển quảng cáo LED bị tông sập: khung thép gãy gác chéo ngang đường, mép dưới cao 1,05 m (chui) */
+function buildFallenBillboard(g: THREE.Group, totalW: number, yBottom: number, h: number, anim: ObstacleAnimRefs): void {
+  const steel = new THREE.MeshLambertMaterial({ color: 0x4b5563 });
+  const tex = getSignTextures()[Math.floor(Math.random() * getSignTextures().length)];
+  const panel = new THREE.Group();
+  panel.add(box(totalW + 1.2, h, 0.18, new THREE.MeshLambertMaterial({ color: 0x1f2937 }), 0.3, 0, 0));
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(totalW + 1.0, h * 0.9), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+  face.position.set(0.3, 0, 0.1);
+  panel.add(face);
+  panel.position.y = yBottom + h / 2;
+  panel.rotation.z = -0.06;
+  g.add(panel);
+  // Khung chân biển gãy ở lề trái + giá đỡ đổ nghiêng
+  g.add(box(0.2, yBottom + h + 1.2, 0.2, steel, -totalW / 2 - 0.9, (yBottom + h + 1.2) / 2, 0));
+  const strut = box(0.14, 2.6, 0.14, steel, totalW / 2 + 0.8, 1.0, 0);
+  strut.rotation.z = 0.5;
+  g.add(strut);
+  // Bóng đèn LED chập chờn
+  for (let i = 0; i < 3; i++) {
+    const led = box(0.16, 0.16, 0.06, new THREE.MeshBasicMaterial({ color: 0xff4d9d, toneMapped: false }), -totalW / 2 + i * (totalW / 2), yBottom + h + 0.05, 0.12);
+    g.add(led);
+    anim.blink.push(led);
+  }
+  g.add(box(totalW * 0.9, 0.05, 0.03, new THREE.MeshBasicMaterial({ color: 0x29e3f0, toneMapped: false }), 0, yBottom + 0.02, 0.15));
+  addAvoidDecal(g, totalW, 'duck');
+}
+
+/** Giàn giáo công trình đổ: ống thép, ván gỗ, lưới xanh nằm ngang đường (nhảy) */
+function buildScaffold(g: THREE.Group, totalW: number, h: number, L: number): void {
+  addShadow(g, totalW, L);
+  const pipe = new THREE.MeshLambertMaterial({ color: 0xb8bcc6 });
+  const plank = new THREE.MeshLambertMaterial({ color: 0xa16207 });
+  for (let i = 0; i < 4; i++) {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, totalW + 0.8, 6), pipe);
+    p.rotation.z = Math.PI / 2;
+    p.rotation.y = (Math.random() - 0.5) * 0.3;
+    p.position.set(0, 0.08 + (i % 2) * h * 0.55, (i - 1.5) * 0.3);
+    g.add(p);
+  }
+  for (let i = 0; i < 3; i++) {
+    const pl = box(totalW * 0.45, 0.06, 0.32, plank, -totalW * 0.3 + i * totalW * 0.3, h * 0.55 + i * 0.04, (i - 1) * 0.25);
+    pl.rotation.z = (Math.random() - 0.5) * 0.4;
+    g.add(pl);
+  }
+  // Lưới an toàn xanh rủ xuống
+  const net = new THREE.Mesh(new THREE.PlaneGeometry(totalW, h), new THREE.MeshLambertMaterial({ color: 0x16a34a, transparent: true, opacity: 0.6, side: THREE.DoubleSide }));
+  net.position.set(0, h / 2, L * 0.45);
+  net.rotation.x = -0.3;
+  g.add(net);
+  g.add(box(totalW * 0.9, 0.06, 0.02, new THREE.MeshBasicMaterial({ color: 0xfff176, toneMapped: false }), 0, h, L * 0.5));
+  addAvoidDecal(g, totalW, 'jump');
 }
 
 /** Trụ cầu vượt bê tông: chân trụ có sọc phản quang vàng đen + gờ chắn va */

@@ -35,6 +35,8 @@ const OBSTACLE_RULES = {
   pedestrian: { avoid: 'lane', length: 0.6, multiLane: false },
   overpassPillar: { avoid: 'lane', length: 1.4, multiLane: false },
   overpass: { avoid: 'none', length: 1.4, multiLane: true },
+  fallenBillboard: { avoid: 'slide', length: 0.5, multiLane: true },
+  scaffoldDebris: { avoid: 'jump', length: 1.2, multiLane: true },
 };
 const OVERPASS_CLEAR_AFTER = 28;
 const TRUCK_CHAIN_GAP = 12;

@@ -548,9 +548,9 @@ export class SegmentManager {
   }
 
   /** Vật cản động do cướp thả (cột điện đổ / thùng phuy) */
-  spawnDynamicObstacle(type: ObstacleType, lanes: LaneIndex[], worldZ: number, falling: boolean): void {
+  spawnDynamicObstacle(type: ObstacleType, lanes: LaneIndex[], worldZ: number, falling: boolean, fallSide: -1 | 1 = -1): void {
     const obs = this.acquireObstacle(type, lanes.length);
-    obs.activate(lanes, worldZ, { falling });
+    obs.activate(lanes, worldZ, { falling, fallSide });
     this.looseObstacles.push(obs);
   }
 
