@@ -105,6 +105,29 @@ export const PHASE_3 = {
   IDLE_GRACE_SEC: 0.38,
 } as const;
 
+export const ENDLESS = {
+  /** Mỗi vòng: Truy đuổi 60s -> Áp sát 30s */
+  CHASE_DURATION: 60,
+  CLOSEUP_DURATION: 30,
+  /** Tốc độ bắt đầu 16 m/s, +2 mỗi vòng, trần 40 m/s (vòng 13+) */
+  START_SPEED: 16,
+  SPEED_PER_ROUND: 2,
+  MAX_SPEED: 40,
+  /** Nhịp ném đồ nhanh hơn 10%/vòng, tối thiểu 1,5s */
+  THROW_BASE_INTERVAL: 4.0,
+  THROW_DECAY_PER_ROUND: 0.9,
+  THROW_MIN_INTERVAL: 1.5,
+  /** Đổi biome mỗi 4 segment */
+  SEGMENTS_PER_BIOME: 4,
+} as const;
+
+export const UPGRADE = {
+  MAX_LEVEL: 10,
+  BASE_PRICE: 500_000,
+  PRICE_MULTIPLIER: 1.5,
+  PRICE_ROUND_UNIT: 1_000,
+} as const;
+
 export const THIEF = {
   WIDTH: 0.9,
   HEIGHT: 1.6,
@@ -157,9 +180,11 @@ export const SCORE = {
 } as const;
 
 export const STORAGE_KEYS = {
-  WALLET: 'cd141.wallet',
-  PLAY_COUNT: 'cd141.playCount',
-  CSGT_INTRO_SEEN: 'cd141.csgtIntroSeen',
+  SAVE: 'cd141.save',
+  // Các key cũ (Phase 5–6) giữ lại để migrate sang cd141.save
+  LEGACY_WALLET: 'cd141.wallet',
+  LEGACY_PLAY_COUNT: 'cd141.playCount',
+  LEGACY_CSGT_INTRO_SEEN: 'cd141.csgtIntroSeen',
 } as const;
 
 export type BuffType = 'csgt' | 'cscd' | 'vacuum';

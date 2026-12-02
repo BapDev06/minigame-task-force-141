@@ -1,4 +1,4 @@
-import { BUFF } from '../config';
+import { Storage } from '../save/Storage';
 
 interface DialogueLine {
   speaker: 'CSGT' | 'CSHS';
@@ -79,19 +79,11 @@ export class Dialogue {
   }
 
   hasSeenCsgtIntro(): boolean {
-    try {
-      return window.localStorage.getItem(BUFF.STORAGE_KEY_CSGT_INTRO) === '1';
-    } catch {
-      return false;
-    }
+    return Storage.hasSeenCsgtIntro();
   }
 
   private markCsgtIntroSeen(): void {
-    try {
-      window.localStorage.setItem(BUFF.STORAGE_KEY_CSGT_INTRO, '1');
-    } catch {
-      // Bỏ qua nếu trình duyệt ở chế độ chặn storage
-    }
+    Storage.markCsgtIntroSeen();
   }
 
   /** Chạy sự kiện thoại EV-CSGT 3 câu trong 10s */

@@ -674,3 +674,152 @@ body,
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
+
+/* Phase 7: Menu Endless & Màn hình Nâng cấp Buff */
+.menu-records {
+  font-size: 12px;
+  font-weight: 700;
+  color: #29e3f0;
+  margin-bottom: 16px;
+}
+
+.endless-btn {
+  margin-top: 10px;
+  background: #29e3f0;
+  color: #121212;
+}
+
+.upgrade-panel {
+  width: min(440px, 94vw);
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 20px 16px;
+  border-radius: 14px;
+  background: #1a2240;
+  border: 3px solid #121212;
+  box-shadow: 5px 5px 0 #121212;
+  color: #f4ebd9;
+}
+
+.upgrade-title {
+  font-size: 28px;
+  font-weight: 900;
+  text-align: center;
+  color: #f5d90a;
+  letter-spacing: 0.04em;
+}
+
+.upgrade-note {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: #29e3f0;
+  margin: 4px 0 12px;
+}
+
+.upgrade-wallet {
+  text-align: center;
+  margin-bottom: 14px;
+}
+
+.upgrade-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.upgrade-card {
+  padding: 12px;
+  border-radius: 10px;
+  background: rgba(11, 16, 32, 0.78);
+  border: 2px solid #121212;
+}
+
+.upgrade-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.upgrade-card-name {
+  font-size: 15px;
+  font-weight: 900;
+}
+
+.card-csgt .upgrade-card-name {
+  color: #f5d90a;
+}
+
+.card-cscd .upgrade-card-name {
+  color: #8cc965;
+}
+
+.card-vacuum .upgrade-card-name {
+  color: #29e3f0;
+}
+
+.upgrade-card-lvl {
+  font-size: 12px;
+  font-weight: 800;
+  color: #d8dce6;
+}
+
+.upgrade-bars {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.upgrade-bar {
+  height: 8px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.card-csgt .upgrade-bar.filled {
+  background: #f5d90a;
+}
+
+.card-cscd .upgrade-bar.filled {
+  background: #6ea84f;
+}
+
+.card-vacuum .upgrade-bar.filled {
+  background: #29e3f0;
+}
+
+.upgrade-card-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.upgrade-card-dur {
+  font-size: 13px;
+  font-weight: 700;
+  color: #d8dce6;
+}
+
+.upgrade-buy-btn {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 2px solid #121212;
+  box-shadow: 2px 2px 0 #121212;
+  background: #f5d90a;
+  color: #121212;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.upgrade-buy-btn:disabled {
+  background: #3b4254;
+  color: #8c95a8;
+  cursor: not-allowed;
+  box-shadow: none;
+}
