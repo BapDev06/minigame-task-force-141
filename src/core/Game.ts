@@ -406,10 +406,12 @@ export class Game {
       }),
       this.events.on('thief:restStart', () => {
         this.thief.setResting(true);
+        this.audio.playVoice('thief_rest');
         this.hud.showThiefBubble('Cướp: "Hộc... hộc... mệt quá!"', PHASE_1.REST_MAX_DURATION);
       }),
       this.events.on('thief:restEnd', ({ burstLane }) => {
         this.thief.setResting(false);
+        this.audio.playVoice('thief_rest_end');
         this.hud.showThiefBubble('Cướp: "Á! 141 tới sát rồi!"', 1.8);
         this.segments.spawnMoneyBurst(burstLane, this.thief.worldZ);
       }),
@@ -459,6 +461,8 @@ export class Game {
         this.shakeTimer = Math.max(this.shakeTimer, dur);
       },
       fx: this.fx,
+      voice: (id) => this.audio.playVoice(id),
+      stopVoice: () => this.audio.stopVoice(),
     };
   }
 

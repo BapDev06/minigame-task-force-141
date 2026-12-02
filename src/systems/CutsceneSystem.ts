@@ -22,6 +22,10 @@ export interface CutsceneContext {
   shake?: (duration: number) => void;
   /** Hiệu ứng hạt (tia lửa, khói, mảnh vỡ) */
   fx?: FxSystem;
+  /** Lồng tiếng thoại theo mã (vd "cs0_1"), có file thì phát, không thì im */
+  voice?: (id: string) => void;
+  /** Dừng thoại đang phát (khi bỏ qua / kết thúc cutscene) */
+  stopVoice?: () => void;
 }
 
 interface Shot {
@@ -232,6 +236,8 @@ export class CutsceneSystem {
     this.speakerEl.textContent = shot.speaker ?? '';
     this.speakerEl.classList.toggle('hidden', !shot.speaker);
     this.textEl.textContent = shot.subtitle;
+    // Mã thoại tự sinh theo cutscene + thứ tự shot: cs0_1, cs0_2, csgt_intro_1...
+    if (this.activeId) this.ctx?.voice?.(`${this.activeId.toLowerCase()}_${this.shotIndex + 1}`);
     shot.onEnter?.();
   }
 
@@ -319,6 +325,7 @@ export class CutsceneSystem {
   }
 
   private finishCurrent(): void {
+    this.ctx?.stopVoice?.();
     const cb = this.onComplete;
     this.finalize?.();
     this.finalize = null;
@@ -332,6 +339,7 @@ export class CutsceneSystem {
   }
 
   cancelAll(): void {
+    this.ctx?.stopVoice?.();
     this.finalize?.();
     this.finalize = null;
     this.hideProps();

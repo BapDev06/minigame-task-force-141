@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "validate:segments": "node scripts/validate-segments.mjs",
     "format": "prettier --write \"src/**/*.{ts,css}\"",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "audio:manifest": "node scripts/audio-manifest.mjs"
   },
   "dependencies": {
     "@fontsource-variable/playpen-sans": "^5.3.0",

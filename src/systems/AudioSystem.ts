@@ -1,3 +1,5 @@
+import { AudioLibrary } from './AudioLibrary';
+
 /**
  * Hệ thống âm thanh Web Audio API tổng hợp nhẹ (zero asset bloat):
  * - Chỉ khởi tạo sau tương tác đầu tiên của người dùng
@@ -22,6 +24,11 @@ export class AudioSystem {
   private noiseBuffer: AudioBuffer | null = null;
   private skidGain: GainNode | null = null;
   private skidSource: AudioBufferSourceNode | null = null;
+
+  // Âm thanh thay thế từ thư mục src/assets/audio (đã giải mã, dùng lại nhiều lần)
+  private readonly fileBuffers = new Map<string, AudioBuffer>();
+  private readonly fileLoading = new Set<string>();
+  private voiceSource: AudioBufferSourceNode | null = null;
 
   setMuted(muted: boolean): void {
     this.muted = muted;
@@ -60,6 +67,9 @@ export class AudioSystem {
 
     this.engineGain = this.ctx.createGain();
     this.engineGain.gain.value = 0;
+
+    // Tải trước toàn bộ file âm thanh thay thế (nếu có)
+    for (const f of AudioLibrary.allPreloadUrls()) this.loadFile(`${f.kind}:${f.key}`, f.url);
 
     this.engineOsc.connect(filter);
     filter.connect(this.engineGain);
@@ -107,15 +117,93 @@ export class AudioSystem {
     osc.stop(now + duration);
   }
 
+
+  // ===== File âm thanh thay thế =====
+  private loadFile(id: string, url: string): void {
+    if (!this.ctx || this.fileBuffers.has(id) || this.fileLoading.has(id)) return;
+    this.fileLoading.add(id);
+    const ctx = this.ctx;
+    fetch(url)
+      .then((r) => r.arrayBuffer())
+      .then((data) => ctx.decodeAudioData(data))
+      .then((buf) => this.fileBuffers.set(id, buf))
+      .catch((err) => console.warn(`[AudioSystem] Không đọc được ${url}:`, err))
+      .finally(() => this.fileLoading.delete(id));
+  }
+
+  /**
+   * Phát file thay thế cho khoá `key` nếu có (src/assets/audio/sfx/<key>.*).
+   * Trả về false khi không có file (hoặc chưa tải xong) để dùng tiếng tổng hợp.
+   */
+  private playFile(key: string, volume = 0.9, rate = 1): boolean {
+    const url = AudioLibrary.sfxUrl(key);
+    if (!url || !this.ctx || !this.masterGain) return false;
+    if (this.muted) return true;
+    const buf = this.fileBuffers.get(`sfx:${key}`);
+    if (!buf) {
+      this.loadFile(`sfx:${key}`, url);
+      return false;
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = rate;
+    const gain = this.ctx.createGain();
+    gain.gain.value = volume;
+    src.connect(gain);
+    gain.connect(this.masterGain);
+    src.start();
+    return true;
+  }
+
+  /** Lồng tiếng thoại `id` (src/assets/audio/voice/<id>.*), nhạc nền tự vặn nhỏ khi đang nói */
+  playVoice(id: string): boolean {
+    const url = AudioLibrary.voiceUrl(id);
+    if (!url || !this.ctx || !this.masterGain || this.muted) return false;
+    const buf = this.fileBuffers.get(`voice:${id}`);
+    if (!buf) {
+      this.loadFile(`voice:${id}`, url);
+      return false;
+    }
+    this.stopVoice();
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    const gain = this.ctx.createGain();
+    gain.gain.value = 1.4;
+    src.connect(gain);
+    gain.connect(this.masterGain);
+    src.start();
+    this.voiceSource = src;
+    this.duckMusic();
+    src.onended = () => {
+      if (this.voiceSource === src) {
+        this.voiceSource = null;
+        this.resumeMusic();
+      }
+    };
+    return true;
+  }
+
+  stopVoice(): void {
+    try {
+      this.voiceSource?.stop();
+    } catch {
+      // đã dừng
+    }
+    this.voiceSource = null;
+  }
+
   playSwipe(): void {
+    if (this.playFile('swipe')) return;
     this.playTone(280, 'sine', 0.09, 0.12, 460);
   }
 
   playJump(): void {
+    if (this.playFile('jump')) return;
     this.playTone(220, 'sine', 0.16, 0.16, 540);
   }
 
   playSlide(): void {
+    if (this.playFile('slide')) return;
     this.playTone(300, 'triangle', 0.12, 0.12, 120);
   }
 
@@ -127,46 +215,55 @@ export class AudioSystem {
       this.coinStreak = 0;
     }
     this.lastCoinTime = now;
+    if (this.playFile('money', 0.8, 1 + this.coinStreak * 0.06)) return;
     const base = 780 + this.coinStreak * 70;
     this.playTone(base, 'sine', 0.1, 0.16, base * 1.25);
   }
 
   playBuffCsgt(): void {
+    if (this.playFile('buff_csgt')) return;
     // Còi CSGT 2 nhịp cao
     this.playTone(1350, 'square', 0.16, 0.12, 1650);
     setTimeout(() => this.playTone(1650, 'square', 0.22, 0.12, 1450), 170);
   }
 
   playBuffGeneric(): void {
+    if (this.playFile('buff')) return;
     this.playTone(520, 'triangle', 0.12, 0.16, 880);
   }
 
   playShieldBreak(): void {
+    if (this.playFile('shield_break')) return;
     this.playTone(620, 'sawtooth', 0.24, 0.22, 140);
   }
 
   playExplosion(): void {
+    if (this.playFile('explosion')) return;
     this.playTone(130, 'sawtooth', 0.35, 0.28, 34);
     this.playNoise(0.6, 0.45, 'lowpass', 2200, 90);
   }
 
   /** Tiếng phóng lựu: "pụp" trầm + xì khói */
   playRocket(): void {
+    if (this.playFile('rocket')) return;
     this.playTone(180, 'square', 0.12, 0.2, 90);
     this.playNoise(0.5, 0.22, 'bandpass', 1800, 600, 2);
   }
 
   playCrash(): void {
+    if (this.playFile('crash')) return;
     this.playTone(160, 'sawtooth', 0.38, 0.32, 42);
     this.playNoise(0.7, 0.45, 'lowpass', 3000, 150);
     setTimeout(() => this.playNoise(0.4, 0.25, 'highpass', 2500, 6000), 80);
   }
 
   playRamTap(): void {
+    if (this.playFile('ram_tap')) return;
     this.playTone(320, 'square', 0.07, 0.14, 580);
   }
 
   playWin(): void {
+    if (this.playFile('win')) return;
     const chord = [523.25, 659.25, 783.99, 1046.5];
     chord.forEach((f, idx) => {
       setTimeout(() => this.playTone(f, 'triangle', 0.28, 0.18), idx * 95);
@@ -241,7 +338,7 @@ export class AudioSystem {
   private ensureMusic(): boolean {
     if (!this.ctx || !this.masterGain) return false;
     if (this.music) return true;
-    const el = new Audio(`${import.meta.env.BASE_URL}music/bg.mp3`);
+    const el = new Audio(AudioLibrary.musicUrl());
     el.loop = true;
     el.preload = 'auto';
     el.crossOrigin = 'anonymous';
@@ -310,25 +407,30 @@ export class AudioSystem {
   }
 
   playWhoosh(): void {
+    if (this.playFile('whoosh')) return;
     this.playNoise(0.35, 0.35, 'bandpass', 600, 3200, 2);
   }
 
   playRev(): void {
+    if (this.playFile('rev')) return;
     this.playTone(70, 'sawtooth', 0.7, 0.22, 240);
     setTimeout(() => this.playTone(120, 'sawtooth', 0.5, 0.16, 300), 180);
   }
 
   playImpact(): void {
+    if (this.playFile('impact')) return;
     this.playTone(90, 'sine', 0.45, 0.4, 30);
     this.playNoise(0.25, 0.3, 'lowpass', 1800, 200);
   }
 
   playSiren(): void {
+    if (this.playFile('siren')) return;
     this.playTone(700, 'square', 0.35, 0.07, 1100);
     setTimeout(() => this.playTone(1100, 'square', 0.35, 0.07, 700), 350);
   }
 
   playLaugh(): void {
+    if (this.playFile('laugh')) return;
     // "Ha-ha-ha" giả lập bằng 3 nhịp formant
     [0, 140, 280].forEach((d, i) => {
       setTimeout(() => this.playTone(230 - i * 15, 'sawtooth', 0.11, 0.1, 180 - i * 10), d);
@@ -336,12 +438,14 @@ export class AudioSystem {
   }
 
   playLand(impact: number): void {
+    if (this.playFile('land', Math.min(1, 0.4 + impact * 0.05))) return;
     const v = Math.min(0.35, 0.08 + impact * 0.02);
     this.playTone(110, 'sine', 0.16, v, 45);
     this.playNoise(0.12, v * 0.6, 'lowpass', 900, 200);
   }
 
   playPoleCrash(): void {
+    if (this.playFile('pole_crash')) return;
     this.playNoise(0.5, 0.4, 'lowpass', 900, 120);
     this.playTone(60, 'sine', 0.6, 0.45, 28);
     // Tia điện xẹt xẹt
@@ -352,12 +456,14 @@ export class AudioSystem {
 
   /** Xe ngã tư lao ra: bóp còi + phanh rít */
   playHornBrake(): void {
+    if (this.playFile('horn_brake')) return;
     this.playTone(392, 'square', 0.35, 0.09, 380);
     this.playTone(494, 'square', 0.35, 0.07, 480);
     setTimeout(() => this.playNoise(0.6, 0.3, 'bandpass', 2600, 1800, 7), 120);
   }
 
   playThrow(): void {
+    if (this.playFile('throw')) return;
     this.playNoise(0.22, 0.2, 'bandpass', 900, 2400, 3);
   }
 
