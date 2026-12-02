@@ -1,0 +1,71 @@
+{
+  "id": "city-oncoming",
+  "biome": "city",
+  "difficulty": 2,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "sedan",
+      "lane": 1,
+      "z": 24,
+      "dir": "oncoming"
+    },
+    {
+      "type": "motorbike",
+      "lane": 0,
+      "z": 24,
+      "dir": "oncoming"
+    },
+    {
+      "type": "lowBarrier",
+      "lane": 2,
+      "z": 48
+    },
+    {
+      "type": "taxi",
+      "lane": 0,
+      "z": 70,
+      "dir": "oncoming"
+    },
+    {
+      "type": "bus",
+      "lane": 2,
+      "z": 72
+    },
+    {
+      "type": "sedan",
+      "lane": 1,
+      "z": 100,
+      "dir": "oncoming"
+    }
+  ],
+  "money": [
+    {
+      "lane": 2,
+      "z": 18,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 2,
+      "z": 48,
+      "kind": "bundle"
+    },
+    {
+      "lane": 1,
+      "z": 72,
+      "kind": "trail",
+      "count": 4
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 1,
+      "z": 48
+    },
+    {
+      "lane": 0,
+      "z": 100
+    }
+  ]
+}

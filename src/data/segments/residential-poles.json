@@ -1,0 +1,71 @@
+{
+  "id": "residential-poles",
+  "biome": "residential",
+  "difficulty": 3,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "fallenPole",
+      "lane": 0,
+      "z": 22,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "type": "brokenPole",
+      "lane": 0,
+      "z": 44,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "type": "cargoTricycle",
+      "lane": 1,
+      "z": 68
+    },
+    {
+      "type": "motorbike",
+      "lane": 2,
+      "z": 68
+    },
+    {
+      "type": "fallenPole",
+      "lane": 0,
+      "z": 92,
+      "lanes": [
+        0,
+        1
+      ]
+    },
+    {
+      "type": "motorbike",
+      "lane": 2,
+      "z": 92
+    }
+  ],
+  "money": [
+    {
+      "lane": 1,
+      "z": 22,
+      "kind": "bundle"
+    },
+    {
+      "lane": 0,
+      "z": 66,
+      "kind": "trail",
+      "count": 3
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 1,
+      "z": 100
+    }
+  ]
+}

@@ -13,7 +13,8 @@ export const LOOP = {
 } as const;
 
 export const ROAD = {
-  LANE_WIDTH: 2.2,
+  /** Làn hẹp hơn (2,2 → 2,0m) để tăng phản xạ */
+  LANE_WIDTH: 2.0,
   LANE_COUNT: 3,
   /** Chiều rộng mặt đường nhựa = 3 làn = 6.6m */
   get WIDTH(): number {
@@ -36,15 +37,16 @@ export const ROAD = {
 
 export const SPEED = {
   /** Tốc độ khởi điểm Casual Phase 1 (m/s) */
-  BASE_SPEED: 14,
+  BASE_SPEED: 16,
 } as const;
 
 export const PHASE_1 = {
   /** Tổng thời lượng Phase 1 (giây) */
   DURATION: 120,
   /** Tốc độ tăng theo bậc mỗi 15s: 14 -> 26 m/s */
-  START_SPEED: 14,
-  END_SPEED: 26,
+  /** Cường hóa: nhanh hơn GDD gốc (14→26) */
+  START_SPEED: 16,
+  END_SPEED: 30,
   SPEED_STEP_INTERVAL: 15,
   /** Khoảng cách logic với tên cướp (mét) */
   GAP_INITIAL: 150,
@@ -68,17 +70,18 @@ export const PHASE_2 = {
   /** Thời lượng Phase 2 — Áp sát (giây) */
   DURATION: 60,
   /** Tốc độ cố định Phase 2 (m/s) */
-  SPEED: 28,
+  SPEED: 31,
   /** Khoảng cách bám sát cướp (mét) */
   GAP_MIN: 12,
   GAP_MAX: 20,
   /** Giảm 50% xe cộ để nhường chỗ cho đồ cướp ném */
   VEHICLE_KEEP_RATIO: 0.5,
   /** Nhịp ném đồ: 0–30s mỗi 4s, 30–60s mỗi 2.5s */
-  THROW_INTERVAL_EARLY: 4.0,
-  THROW_INTERVAL_LATE: 2.5,
+  /** Cường hóa: ném dồn dập hơn (GDD gốc 4s → 2,5s) */
+  THROW_INTERVAL_EARLY: 2.6,
+  THROW_INTERVAL_LATE: 1.7,
   /** 10s cuối có những đợt ném 2 món liên tiếp */
-  DOUBLE_THROW_LAST_SEC: 10,
+  DOUBLE_THROW_LAST_SEC: 25,
   DOUBLE_THROW_DELAY: 0.45,
   /** Thời gian cảnh báo trước khi bom nổ / súng bắn (giây) */
   BOMB_WARN_SEC: 1.2,
@@ -637,12 +640,12 @@ export const DROP = {
 export const ENDLESS = {
   CHASE_SEC: 60,
   CLOSE_SEC: 30,
-  SPEED_BASE: 16,
+  SPEED_BASE: 18,
   SPEED_STEP: 2,
-  SPEED_CAP: 40,
-  THROW_BASE_SEC: 3.6,
+  SPEED_CAP: 44,
+  THROW_BASE_SEC: 2.8,
   THROW_DECAY: 0.9,
-  THROW_MIN_SEC: 1.5,
+  THROW_MIN_SEC: 1.2,
   BIOME_SWITCH_SEGMENTS: 4,
   /** Gap đầu mỗi pha Truy đuổi & tốc độ thu hẹp tự nhiên */
   CHASE_GAP_START: 110,

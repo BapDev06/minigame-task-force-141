@@ -178,7 +178,15 @@ function validateSegment(seg) {
   });
 
   // Gom các vật cản gần nhau thành hàng (row)
-  const sorted = [...spans].sort((a, b) => a.zStart - b.zStart);
+  // Chuỗi xe tải cùng làn (khe hở ≤ 12m) gộp thành 1 khối liền để nhảy nối nóc thùng
+  const truckSpans = spans.filter((s) => s.rule.avoid === 'ramp').sort((a, b) => a.zStart - b.zStart);
+  const merged = [];
+  for (const t of truckSpans) {
+    const prev = merged.find((m) => m.lanes.some((l) => t.lanes.includes(l)) && t.zStart <= m.zEnd + TRUCK_CHAIN_GAP);
+    if (prev) prev.zEnd = Math.max(prev.zEnd, t.zEnd);
+    else merged.push({ ...t, lanes: [...t.lanes] });
+  }
+  const sorted = [...spans.filter((s) => s.rule.avoid !== 'ramp'), ...merged].sort((a, b) => a.zStart - b.zStart);
   const rows = [];
 
   for (const s of spans) {
@@ -191,12 +199,7 @@ function validateSegment(seg) {
 
   for (const entry of sorted) {
     const lastRow = rows[rows.length - 1];
-    const chained =
-      lastRow &&
-      entry.rule.avoid === 'ramp' &&
-      lastRow.entries.some((e) => e.rule.avoid === 'ramp' && e.lanes.some((l) => entry.lanes.includes(l))) &&
-      entry.zStart <= lastRow.zEnd + TRUCK_CHAIN_GAP;
-    if (lastRow && (chained || entry.zStart <= lastRow.zEnd + ROW_MERGE_TOLERANCE)) {
+    if (lastRow && entry.zStart <= lastRow.zEnd + ROW_MERGE_TOLERANCE) {
       lastRow.entries.push(entry);
       lastRow.zEnd = Math.max(lastRow.zEnd, entry.zEnd);
     } else {

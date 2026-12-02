@@ -237,21 +237,24 @@ export function validateSegmentData(
   }
 
   // Gom vật cản chồng/gần nhau theo Z thành các "hàng" (row) để kiểm tra thế bí & khoảng cách 0,6s
-  const sorted = [...spans].sort((a, b) => a.zStart - b.zStart);
-  const rows: { zStart: number; zEnd: number; entries: SpanEntry[] }[] = [];
-  const ROW_MERGE_TOLERANCE = 2.0;
   // Chuỗi xe tải cùng làn cách nhau ≤ 12m tính chung 1 hàng (nhảy nối nóc thùng)
   const TRUCK_CHAIN_GAP = 12;
   const isTruckEntry = (e: SpanEntry): boolean => OBSTACLES[e.item.type].avoid === 'ramp';
+  // Chuỗi xe tải cùng làn (khe hở ≤ 12m) gộp thành 1 khối liền để nhảy nối nóc thùng
+  const truckSpans = spans.filter((e) => isTruckEntry(e)).sort((x, y) => x.zStart - y.zStart);
+  const chains: SpanEntry[] = [];
+  for (const t of truckSpans) {
+    const prev = chains.find((c) => c.lanes.some((l) => t.lanes.includes(l)) && t.zStart <= c.zEnd + TRUCK_CHAIN_GAP);
+    if (prev) prev.zEnd = Math.max(prev.zEnd, t.zEnd);
+    else chains.push({ ...t, lanes: [...t.lanes] });
+  }
+  const sorted = [...spans.filter((e) => !isTruckEntry(e)), ...chains].sort((x, y) => x.zStart - y.zStart);
+  const rows: { zStart: number; zEnd: number; entries: SpanEntry[] }[] = [];
+  const ROW_MERGE_TOLERANCE = 2.0;
 
   for (const entry of sorted) {
     const lastRow = rows[rows.length - 1];
-    const chained =
-      lastRow !== undefined &&
-      isTruckEntry(entry) &&
-      lastRow.entries.some((e) => isTruckEntry(e) && e.lanes.some((l) => entry.lanes.includes(l))) &&
-      entry.zStart <= lastRow.zEnd + TRUCK_CHAIN_GAP;
-    if (lastRow && (chained || entry.zStart <= lastRow.zEnd + ROW_MERGE_TOLERANCE)) {
+    if (lastRow && entry.zStart <= lastRow.zEnd + ROW_MERGE_TOLERANCE) {
       lastRow.entries.push(entry);
       lastRow.zEnd = Math.max(lastRow.zEnd, entry.zEnd);
     } else {

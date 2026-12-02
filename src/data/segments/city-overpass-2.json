@@ -1,0 +1,57 @@
+{
+  "id": "city-overpass-2",
+  "biome": "city",
+  "difficulty": 3,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "coach",
+      "lane": 1,
+      "z": 22
+    },
+    {
+      "type": "overpass",
+      "lane": 0,
+      "z": 46
+    },
+    {
+      "type": "sedan",
+      "lane": 1,
+      "z": 80,
+      "dir": "oncoming"
+    },
+    {
+      "type": "boomGate",
+      "lane": 2,
+      "z": 80,
+      "lanes": [
+        2
+      ]
+    },
+    {
+      "type": "sedan",
+      "lane": 0,
+      "z": 102,
+      "dir": "oncoming"
+    }
+  ],
+  "money": [
+    {
+      "lane": 0,
+      "z": 30,
+      "kind": "trail",
+      "count": 5
+    },
+    {
+      "lane": 2,
+      "z": 80,
+      "kind": "bundle"
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 1,
+      "z": 62
+    }
+  ]
+}

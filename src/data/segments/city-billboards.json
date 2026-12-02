@@ -1,0 +1,81 @@
+{
+  "id": "city-billboards",
+  "biome": "city",
+  "difficulty": 2,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "fallenBillboard",
+      "lane": 0,
+      "z": 24,
+      "lanes": [
+        0,
+        1
+      ]
+    },
+    {
+      "type": "taxi",
+      "lane": 2,
+      "z": 24
+    },
+    {
+      "type": "scaffoldDebris",
+      "lane": 1,
+      "z": 50,
+      "lanes": [
+        1,
+        2
+      ]
+    },
+    {
+      "type": "sedan",
+      "lane": 0,
+      "z": 50
+    },
+    {
+      "type": "fallenPole",
+      "lane": 0,
+      "z": 76,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "type": "brokenPole",
+      "lane": 0,
+      "z": 100,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    }
+  ],
+  "money": [
+    {
+      "lane": 1,
+      "z": 24,
+      "kind": "trail",
+      "count": 2
+    },
+    {
+      "lane": 1,
+      "z": 76,
+      "kind": "bundle"
+    },
+    {
+      "lane": 1,
+      "z": 100,
+      "kind": "trail",
+      "count": 3
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 2,
+      "z": 62
+    }
+  ]
+}
