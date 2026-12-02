@@ -1,0 +1,96 @@
+{
+  "id": "residential-vendor-line",
+  "biome": "residential",
+  "difficulty": 1,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "clothesline",
+      "lane": 1,
+      "z": 12.1,
+      "lanes": [
+        1,
+        2
+      ]
+    },
+    {
+      "type": "taxi",
+      "lane": 0,
+      "z": 14.0
+    },
+    {
+      "type": "clothesline",
+      "lane": 0,
+      "z": 40.4,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "type": "lowBarrier",
+      "lane": 1,
+      "z": 63.6
+    },
+    {
+      "type": "brokenPole",
+      "lane": 0,
+      "z": 63.6
+    },
+    {
+      "type": "motorbike",
+      "lane": 2,
+      "z": 64.3
+    },
+    {
+      "type": "hangingSign",
+      "lane": 0,
+      "z": 88.3,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    }
+  ],
+  "money": [
+    {
+      "lane": 2,
+      "z": 18.0,
+      "kind": "bundle"
+    },
+    {
+      "lane": 2,
+      "z": 42.5,
+      "kind": "bundle"
+    },
+    {
+      "lane": 1,
+      "z": 67.3,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 2,
+      "z": 90.6,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 2,
+      "z": 111,
+      "kind": "stack"
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 2,
+      "z": 28.1
+    },
+    {
+      "lane": 2,
+      "z": 51.9
+    }
+  ]
+}

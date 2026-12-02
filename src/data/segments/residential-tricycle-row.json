@@ -1,0 +1,93 @@
+{
+  "id": "residential-tricycle-row",
+  "biome": "residential",
+  "difficulty": 3,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "barrels",
+      "lane": 1,
+      "z": 12.4
+    },
+    {
+      "type": "brokenPole",
+      "lane": 0,
+      "z": 12.3
+    },
+    {
+      "type": "coach",
+      "lane": 2,
+      "z": 16.2
+    },
+    {
+      "type": "motorbike",
+      "lane": 0,
+      "z": 40.7
+    },
+    {
+      "type": "taxi",
+      "lane": 2,
+      "z": 41.7
+    },
+    {
+      "type": "bus",
+      "lane": 2,
+      "z": 64.3
+    },
+    {
+      "type": "barrels",
+      "lane": 2,
+      "z": 86.2
+    },
+    {
+      "type": "fallenBillboard",
+      "lane": 0,
+      "z": 86.0
+    },
+    {
+      "type": "bus",
+      "lane": 1,
+      "z": 88.8
+    }
+  ],
+  "money": [
+    {
+      "lane": 1,
+      "z": 22.4,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 45.7,
+      "kind": "bundle"
+    },
+    {
+      "lane": 0,
+      "z": 69.4,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 2,
+      "z": 93.9,
+      "kind": "trail",
+      "count": 5
+    },
+    {
+      "lane": 2,
+      "z": 111,
+      "kind": "stack"
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 1,
+      "z": 30.0
+    },
+    {
+      "lane": 0,
+      "z": 76.6
+    }
+  ]
+}

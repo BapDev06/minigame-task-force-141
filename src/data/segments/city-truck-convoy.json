@@ -1,0 +1,212 @@
+{
+  "id": "city-truck-convoy",
+  "biome": "city",
+  "difficulty": 3,
+  "length": 240,
+  "obstacles": [
+    {
+      "type": "pothole",
+      "lane": 1,
+      "z": 12.8
+    },
+    {
+      "type": "boomGate",
+      "lane": 0,
+      "z": 12.2
+    },
+    {
+      "type": "taxi",
+      "lane": 2,
+      "z": 14.0
+    },
+    {
+      "type": "rampTruck",
+      "lane": 0,
+      "z": 41.1
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 55.2
+    },
+    {
+      "type": "rampTruck",
+      "lane": 1,
+      "z": 48.1
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 62.6
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 76.4
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 90.0
+    },
+    {
+      "type": "hangingSign",
+      "lane": 2,
+      "z": 39.8
+    },
+    {
+      "type": "hangingSign",
+      "lane": 2,
+      "z": 54.2
+    },
+    {
+      "type": "hangingSign",
+      "lane": 2,
+      "z": 70.2
+    },
+    {
+      "type": "boomGate",
+      "lane": 2,
+      "z": 86.0
+    },
+    {
+      "type": "barrels",
+      "lane": 1,
+      "z": 114.3
+    },
+    {
+      "type": "boomGate",
+      "lane": 0,
+      "z": 114.0
+    },
+    {
+      "type": "taxi",
+      "lane": 2,
+      "z": 115.8
+    },
+    {
+      "type": "rampTruck",
+      "lane": 0,
+      "z": 142.6
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 157.8
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 171.0
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 185.1
+    },
+    {
+      "type": "rampTruck",
+      "lane": 1,
+      "z": 151.2
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 166.5
+    },
+    {
+      "type": "boomGate",
+      "lane": 2,
+      "z": 142.9
+    },
+    {
+      "type": "barrels",
+      "lane": 2,
+      "z": 159.3
+    },
+    {
+      "type": "barrels",
+      "lane": 2,
+      "z": 175.0
+    },
+    {
+      "type": "motorbike",
+      "lane": 1,
+      "z": 210.8
+    }
+  ],
+  "money": [
+    {
+      "lane": 1,
+      "z": 18.0,
+      "kind": "bundle"
+    },
+    {
+      "lane": 0,
+      "z": 37.3,
+      "kind": "trail",
+      "count": 6
+    },
+    {
+      "lane": 1,
+      "z": 44.3,
+      "kind": "trail",
+      "count": 6
+    },
+    {
+      "lane": 1,
+      "z": 62.9,
+      "kind": "bundle"
+    },
+    {
+      "lane": 2,
+      "z": 28.3,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 1,
+      "z": 119.8,
+      "kind": "trail",
+      "count": 5
+    },
+    {
+      "lane": 0,
+      "z": 138.8,
+      "kind": "trail",
+      "count": 6
+    },
+    {
+      "lane": 0,
+      "z": 157.4,
+      "kind": "bundle"
+    },
+    {
+      "lane": 1,
+      "z": 147.4,
+      "kind": "trail",
+      "count": 6
+    },
+    {
+      "lane": 2,
+      "z": 129.8,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 0,
+      "z": 213.8,
+      "kind": "bundle"
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 1,
+      "z": 126.8
+    },
+    {
+      "lane": 0,
+      "z": 221.4
+    }
+  ]
+}

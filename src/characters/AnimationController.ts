@@ -68,6 +68,21 @@ export class AnimationController {
     this.currentKey = name;
   }
 
+  /**
+   * Dừng mọi clip (kể cả clip one-shot đang kẹp ở khung cuối như nghiêng xe) rồi về ngay `name`.
+   * Dùng khi chơi lại để nhân vật không bị giữ tư thế cũ.
+   */
+  hardReset(name: AnimStateKey | string = 'ride_idle'): void {
+    this.onFinishedCallback = null;
+    this.mixer.stopAllAction();
+    this.currentAction = null;
+    this.currentKey = null;
+    this.play(name, { loop: true, fadeIn: 0 });
+    this.mixer.update(0);
+    for (const b of this.tailBones) b.rotation.z = 0;
+    for (const b of this.earBones) b.rotation.x = 0;
+  }
+
   playOnce(name: AnimStateKey | string, then: AnimStateKey | string = 'ride_idle'): void {
     this.onFinishedCallback = () => this.play(then, { loop: true, fadeIn: 0.15 });
     this.play(name, { loop: false, fadeIn: 0.08 });

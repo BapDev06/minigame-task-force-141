@@ -1,0 +1,88 @@
+{
+  "id": "city-taxi-rank",
+  "biome": "city",
+  "difficulty": 1,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "sedan",
+      "lane": 2,
+      "z": 14.1
+    },
+    {
+      "type": "lowBarrier",
+      "lane": 1,
+      "z": 40.2
+    },
+    {
+      "type": "hangingSign",
+      "lane": 2,
+      "z": 40.2
+    },
+    {
+      "type": "cargoTricycle",
+      "lane": 0,
+      "z": 41.5
+    },
+    {
+      "type": "barrels",
+      "lane": 0,
+      "z": 66.6,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "type": "taxi",
+      "lane": 0,
+      "z": 91.3
+    },
+    {
+      "type": "bus",
+      "lane": 1,
+      "z": 92.4
+    }
+  ],
+  "money": [
+    {
+      "lane": 0,
+      "z": 18.2,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 1,
+      "z": 45.0,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 69.1,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 2,
+      "z": 97.5,
+      "kind": "bundle"
+    },
+    {
+      "lane": 2,
+      "z": 111,
+      "kind": "stack"
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 0,
+      "z": 28.1
+    },
+    {
+      "lane": 1,
+      "z": 54.6
+    }
+  ]
+}

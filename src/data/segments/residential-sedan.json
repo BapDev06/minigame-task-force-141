@@ -1,0 +1,57 @@
+{
+  "id": "residential-sedan",
+  "biome": "residential",
+  "difficulty": 1,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "motorbike",
+      "lane": 1,
+      "z": 22
+    },
+    {
+      "type": "sedan",
+      "lane": 2,
+      "z": 46
+    },
+    {
+      "type": "clothesline",
+      "lane": 0,
+      "z": 46,
+      "lanes": [
+        0,
+        1
+      ]
+    },
+    {
+      "type": "cargoTricycle",
+      "lane": 0,
+      "z": 72
+    },
+    {
+      "type": "motorbike",
+      "lane": 2,
+      "z": 98
+    }
+  ],
+  "money": [
+    {
+      "lane": 0,
+      "z": 14,
+      "kind": "trail",
+      "count": 5
+    },
+    {
+      "lane": 1,
+      "z": 72,
+      "kind": "trail",
+      "count": 4
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 1,
+      "z": 46
+    }
+  ]
+}

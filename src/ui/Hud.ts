@@ -1,6 +1,7 @@
 import { PHASE_1, PHASE_3 } from '../config';
 import type { BuffHudState } from '../systems/BuffSystem';
 import type { CasualPhase } from '../systems/PhaseSystem';
+import { BUFF_COLORS, iconSvg, type IconName } from './icons';
 import { formatVnd } from '../systems/ScoreSystem';
 import type { GameMode } from '../systems/UpgradeSystem';
 
@@ -35,9 +36,10 @@ export class Hud {
   private readonly thiefBubbleEl: HTMLDivElement;
 
   // Góc dưới trái: thẻ buff + đồng hồ đếm lùi
-  private readonly buffCsgtEl: HTMLDivElement;
-  private readonly buffCscdEl: HTMLDivElement;
-  private readonly buffVacuumEl: HTMLDivElement;
+  private readonly buffCsgtEl: BuffBadge;
+  private readonly buffCscdEl: BuffBadge;
+  private readonly buffVacuumEl: BuffBadge;
+  private readonly buffDoubleEl: BuffBadge;
 
   // Thanh húc Phase 3 giữa màn hình
   private readonly mashPanelEl: HTMLDivElement;
@@ -50,9 +52,6 @@ export class Hud {
   private lastScoreText = '';
   private lastGapText = '';
   private lastClosenessPct = -1;
-  private lastCsgtText = '';
-  private lastCscdText = '';
-  private lastVacText = '';
   private bubbleTimer = 0;
 
   constructor(container: HTMLElement) {
@@ -110,16 +109,12 @@ export class Hud {
     const buffsWrap = document.createElement('div');
     buffsWrap.className = 'hud-buffs';
 
-    this.buffCsgtEl = document.createElement('div');
-    this.buffCsgtEl.className = 'hud-buff-pill buff-csgt hidden';
+    this.buffCsgtEl = new BuffBadge('csgt');
+    this.buffCscdEl = new BuffBadge('cscd');
+    this.buffVacuumEl = new BuffBadge('vacuum');
+    this.buffDoubleEl = new BuffBadge('double');
 
-    this.buffCscdEl = document.createElement('div');
-    this.buffCscdEl.className = 'hud-buff-pill buff-cscd hidden';
-
-    this.buffVacuumEl = document.createElement('div');
-    this.buffVacuumEl.className = 'hud-buff-pill buff-vacuum hidden';
-
-    buffsWrap.append(this.buffCsgtEl, this.buffCscdEl, this.buffVacuumEl);
+    buffsWrap.append(this.buffCsgtEl.el, this.buffCscdEl.el, this.buffVacuumEl.el, this.buffDoubleEl.el);
 
     // Thanh húc Phase 3
     this.mashPanelEl = document.createElement('div');
@@ -239,38 +234,22 @@ export class Hud {
       this.mashCountEl.textContent = `${Math.floor(snapshot.mashCount)} / ${PHASE_3.TARGET_TAPS}`;
     }
 
-    // 3 thẻ buff góc dưới trái
+    // 3 huy hiệu buff góc dưới trái: icon SVG + viền tròn thu dần theo thời gian còn lại
     const { buffs } = snapshot;
-    const csgtText =
-      buffs.csgtRemaining > 0
-        ? `CSGT DỌN ĐƯỜNG · ${buffs.csgtRemaining.toFixed(1)}s`
-        : buffs.csgtGraceRemaining > 0
-          ? `AN TOÀN · ${buffs.csgtGraceRemaining.toFixed(1)}s`
-          : '';
-    if (csgtText !== this.lastCsgtText) {
-      this.lastCsgtText = csgtText;
-      this.buffCsgtEl.textContent = csgtText;
-      this.buffCsgtEl.classList.toggle('hidden', csgtText === '');
-    }
+    if (buffs.csgtRemaining > 0) this.buffCsgtEl.set('csgt', buffs.csgtRemaining / Math.max(0.01, buffs.csgtTotal));
+    else if (buffs.csgtGraceRemaining > 0) this.buffCsgtEl.set('invincible', buffs.csgtGraceRemaining);
+    else this.buffCsgtEl.hide();
 
-    const cscdText = buffs.hasShield
-      ? `KHIÊN CSCĐ · ${buffs.shieldRemaining.toFixed(1)}s`
-      : buffs.shieldPostInvincible > 0
-        ? `BẤT TỬ · ${buffs.shieldPostInvincible.toFixed(1)}s`
-        : '';
-    if (cscdText !== this.lastCscdText) {
-      this.lastCscdText = cscdText;
-      this.buffCscdEl.textContent = cscdText;
-      this.buffCscdEl.classList.toggle('hidden', cscdText === '');
-    }
+    if (buffs.hasShield) this.buffCscdEl.set('cscd', buffs.shieldRemaining / Math.max(0.01, buffs.shieldTotal));
+    else if (buffs.shieldPostInvincible > 0) this.buffCscdEl.set('invincible', buffs.shieldPostInvincible / 1.5);
+    else this.buffCscdEl.hide();
 
-    const vacText =
-      buffs.vacuumRemaining > 0 ? `MÁY HÚT BỤI · ${buffs.vacuumRemaining.toFixed(1)}s` : '';
-    if (vacText !== this.lastVacText) {
-      this.lastVacText = vacText;
-      this.buffVacuumEl.textContent = vacText;
-      this.buffVacuumEl.classList.toggle('hidden', vacText === '');
-    }
+    if (buffs.vacuumRemaining > 0) {
+      this.buffVacuumEl.set('vacuum', buffs.vacuumRemaining / Math.max(0.01, buffs.vacuumTotal), buffs.csgtRemaining > 0);
+    } else this.buffVacuumEl.hide();
+
+    if (buffs.doubleRemaining > 0) this.buffDoubleEl.set('double', buffs.doubleRemaining / Math.max(0.01, buffs.doubleTotal));
+    else this.buffDoubleEl.hide();
 
     if (this.bubbleTimer > 0) {
       this.bubbleTimer = Math.max(0, this.bubbleTimer - dt);
@@ -286,18 +265,79 @@ export class Hud {
     this.lastScoreText = '';
     this.lastGapText = '';
     this.lastClosenessPct = -1;
-    this.lastCsgtText = '';
-    this.lastCscdText = '';
-    this.lastVacText = '';
     this.bubbleTimer = 0;
     this.thiefBubbleEl.classList.remove('visible');
     this.mashPanelEl.classList.add('hidden');
-    this.buffCsgtEl.classList.add('hidden');
-    this.buffCscdEl.classList.add('hidden');
-    this.buffVacuumEl.classList.add('hidden');
+    this.buffCsgtEl.hide();
+    this.buffCscdEl.hide();
+    this.buffVacuumEl.hide();
+    this.buffDoubleEl.hide();
   }
 
   dispose(): void {
     this.root.remove();
+  }
+}
+
+const RING_R = 22;
+const RING_C = 2 * Math.PI * RING_R;
+
+/**
+ * Huy hiệu buff: icon SVG ở giữa + viền tròn thu dần (thay cho đồng hồ đếm giây).
+ * Chỉ chạm DOM khi tỉ lệ đổi đủ lớn.
+ */
+class BuffBadge {
+  readonly el: HTMLDivElement;
+  private readonly ring: SVGCircleElement;
+  private readonly iconEl: HTMLDivElement;
+  private icon: IconName | null = null;
+  private lastRatio = -1;
+  private visible = false;
+  private paused = false;
+
+  constructor(icon: IconName) {
+    this.el = document.createElement('div');
+    this.el.className = 'buff-badge hidden';
+    this.el.innerHTML =
+      `<svg class="buff-ring" viewBox="0 0 52 52"><circle class="buff-ring-track" cx="26" cy="26" r="${RING_R}"/>` +
+      `<circle class="buff-ring-fill" cx="26" cy="26" r="${RING_R}" stroke-dasharray="${RING_C.toFixed(2)}" stroke-dashoffset="0"/></svg>` +
+      '<div class="buff-badge-icon"></div>';
+    this.ring = this.el.querySelector('.buff-ring-fill') as SVGCircleElement;
+    this.iconEl = this.el.querySelector('.buff-badge-icon') as HTMLDivElement;
+    this.setIcon(icon);
+  }
+
+  private setIcon(icon: IconName): void {
+    if (this.icon === icon) return;
+    this.icon = icon;
+    const color = BUFF_COLORS[icon];
+    this.iconEl.innerHTML = iconSvg(icon, color);
+    this.el.style.setProperty('--buff-color', color);
+  }
+
+  /** ratio 0..1 = phần thời gian còn lại; paused = đang tạm dừng (mờ đi) */
+  set(icon: IconName, ratio: number, paused = false): void {
+    this.setIcon(icon);
+    if (!this.visible) {
+      this.visible = true;
+      this.el.classList.remove('hidden');
+    }
+    if (paused !== this.paused) {
+      this.paused = paused;
+      this.el.classList.toggle('paused', paused);
+    }
+    const r = Math.max(0, Math.min(1, ratio));
+    if (Math.abs(r - this.lastRatio) < 0.004) return;
+    this.lastRatio = r;
+    this.ring.style.strokeDashoffset = (RING_C * (1 - r)).toFixed(2);
+    // Sắp hết: nhấp nháy
+    this.el.classList.toggle('ending', r < 0.2);
+  }
+
+  hide(): void {
+    if (!this.visible) return;
+    this.visible = false;
+    this.lastRatio = -1;
+    this.el.classList.add('hidden');
   }
 }

@@ -1,0 +1,110 @@
+{
+  "id": "residential-pole-down",
+  "biome": "residential",
+  "difficulty": 2,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "pothole",
+      "lane": 0,
+      "z": 12.8
+    },
+    {
+      "type": "fallenBillboard",
+      "lane": 1,
+      "z": 12.2
+    },
+    {
+      "type": "cargoTricycle",
+      "lane": 2,
+      "z": 13.6
+    },
+    {
+      "type": "boomGate",
+      "lane": 0,
+      "z": 34.8,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "type": "barrels",
+      "lane": 0,
+      "z": 55.2
+    },
+    {
+      "type": "fallenBillboard",
+      "lane": 2,
+      "z": 55.0
+    },
+    {
+      "type": "cargoTricycle",
+      "lane": 1,
+      "z": 56.3
+    },
+    {
+      "type": "boomGate",
+      "lane": 0,
+      "z": 78.4,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "type": "hangingSign",
+      "lane": 1,
+      "z": 97.6,
+      "lanes": [
+        1,
+        2
+      ]
+    },
+    {
+      "type": "motorbike",
+      "lane": 0,
+      "z": 98.3
+    }
+  ],
+  "money": [
+    {
+      "lane": 0,
+      "z": 17.1,
+      "kind": "bundle"
+    },
+    {
+      "lane": 2,
+      "z": 37.0,
+      "kind": "trail",
+      "count": 5
+    },
+    {
+      "lane": 0,
+      "z": 59.9,
+      "kind": "bundle"
+    },
+    {
+      "lane": 2,
+      "z": 80.5,
+      "kind": "bundle"
+    },
+    {
+      "lane": 2,
+      "z": 101.3,
+      "kind": "bundle"
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 0,
+      "z": 68.0
+    },
+    {
+      "lane": 2,
+      "z": 109.4
+    }
+  ]
+}

@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { OBSTACLES, ROAD, TRUCK, type ObstacleSpec, type ObstacleType } from '../config';
-import { CharacterFactory } from '../characters/CharacterFactory';
+import { OBSTACLES, OVERPASS, ROAD, TRUCK, type ObstacleSpec, type ObstacleType } from '../config';
+import { CharacterFactory, type CharacterInstance, type FoxRole } from '../characters/CharacterFactory';
+import { buildBus, buildCar } from './VehicleMeshes';
+import { glowSprite } from './GlowSprite';
 
 /** Kích thước dùng để dựng hình: lấy từ OBSTACLES (hitbox đã cân bằng), yOffset = yBottom */
 function defOf(type: ObstacleType): ObstacleSpec & { yOffset: number } {
@@ -19,6 +21,8 @@ export interface ObstacleAnimRefs {
   blink: THREE.Mesh[]; // đèn nháy
   wheels: THREE.Object3D[]; // bánh xe quay khi xe chạy (xe máy người dân)
   hazard: THREE.Mesh[]; // đèn khẩn cấp: chỉ bật khi xe đỗ
+  characters: CharacterInstance[]; // nhân vật có hoạt ảnh (người đi bộ sang đường)
+  train: THREE.Object3D[]; // tàu metro chạy trên cầu vượt
 }
 
 const cache: {
@@ -26,6 +30,9 @@ const cache: {
   rampTex?: THREE.CanvasTexture;
   signTex?: THREE.CanvasTexture[];
   truckSideTex?: THREE.CanvasTexture;
+  cornerFacade?: THREE.CanvasTexture;
+  decalJump?: THREE.CanvasTexture;
+  decalDuck?: THREE.CanvasTexture;
   chunkGeo?: THREE.BufferGeometry;
   wheelGeo?: THREE.CylinderGeometry;
 } = {};
@@ -286,7 +293,7 @@ function addShadow(g: THREE.Group, w: number, l: number): void {
 export function buildObstacleMesh(type: ObstacleType, laneSpan: number): { group: THREE.Group; anim: ObstacleAnimRefs } {
   const def = defOf(type);
   const g = new THREE.Group();
-  const anim: ObstacleAnimRefs = { sway: [], blink: [], wheels: [], hazard: [] };
+  const anim: ObstacleAnimRefs = { sway: [], blink: [], wheels: [], hazard: [], characters: [], train: [] };
   const late: THREE.Object3D[] = [];
   const totalW = laneSpan > 1 ? (laneSpan - 1) * ROAD.LANE_WIDTH + def.width : def.width;
   const mainMat = new THREE.MeshLambertMaterial({ color: def.color });
@@ -306,47 +313,38 @@ export function buildObstacleMesh(type: ObstacleType, laneSpan: number): { group
       rider.root.scale.setScalar(1.12);
       rider.root.userData.shared = true;
       late.push(rider.root);
+      late.push(glowSprite(0xff2a1f, 0.9, 0, 0.75, 1.15, 0.7), glowSprite(0xfff1c2, 1.1, 0, 0.95, -1.2, 0.6));
       // Thùng hàng sau xe (ship hàng)
       if (Math.random() < 0.5) g.add(box(0.46, 0.4, 0.42, new THREE.MeshLambertMaterial({ color: 0xea580c }), 0, 1.05, 0.62));
       break;
     }
-    case 'taxi': {
-      addShadow(g, totalW, L);
-      addWheels(g, [-totalW * 0.43, totalW * 0.43], [-L * 0.32, L * 0.32], 0.33, 0.24);
-      g.add(box(totalW, 0.62, L, mainMat, 0, 0.6, 0));
-      const cabin = box(totalW * 0.88, 0.55, L * 0.52, mainMat, 0, 1.18, 0.1);
-      g.add(cabin);
-      // Kính sau / kính hông
-      const rear = box(totalW * 0.8, 0.42, 0.05, glassMat, 0, 1.2, L * 0.36 + 0.02);
-      rear.rotation.x = -0.35;
-      g.add(rear);
-      g.add(box(totalW * 0.9, 0.38, L * 0.46, glassMat, 0, 1.2, 0.1));
-      // Đèn mui TAXI
-      const roof = box(0.62, 0.18, 0.3, new THREE.MeshBasicMaterial({ color: 0xfff7c2, toneMapped: false }), 0, 1.55, 0.1);
-      g.add(roof);
-      g.add(box(totalW * 1.002, 0.1, L * 0.7, accentMat, 0, 0.72, 0));
-      for (const sx of [-totalW * 0.36, totalW * 0.36]) g.add(box(0.36, 0.16, 0.06, tailMat, sx, 0.78, L * 0.5 + 0.02));
-      addFrontLights(g, totalW, L, 0.72, anim);
-      g.add(box(0.5, 0.14, 0.04, new THREE.MeshLambertMaterial({ color: 0xf8fafc }), 0, 0.5, L * 0.5 + 0.02));
+    case 'taxi':
+    case 'sedan': {
+      buildCar(g, anim, totalW, def.height, L, type === 'taxi');
       break;
     }
-    case 'bus': {
-      addShadow(g, totalW, L);
-      addWheels(g, [-totalW * 0.42, totalW * 0.42], [-L * 0.33, L * 0.3], 0.48, 0.3);
-      g.add(box(totalW, def.height - 0.35, L, mainMat, 0, 0.35 + (def.height - 0.35) / 2, 0));
-      // Dải cửa sổ sáng đèn 2 bên
-      const winMat = new THREE.MeshBasicMaterial({ color: 0xffe9a8, toneMapped: false });
-      for (const side of [-1, 1]) {
-        for (let i = 0; i < 6; i++) {
-          g.add(box(0.04, 0.72, 1.25, winMat, side * (totalW / 2 + 0.01), 1.85, -L * 0.4 + i * 1.6));
-        }
-      }
-      g.add(box(totalW * 0.86, 0.9, 0.05, glassMat, 0, 1.95, L / 2 + 0.01));
-      // Bảng LED số tuyến
-      g.add(box(1.1, 0.28, 0.05, new THREE.MeshBasicMaterial({ color: 0xff9f1a, toneMapped: false }), 0, 2.6, L / 2 + 0.02));
-      g.add(box(totalW * 1.003, 0.22, L * 1.001, accentMat, 0, 1.12, 0));
-      for (const sx of [-totalW * 0.4, totalW * 0.4]) g.add(box(0.26, 0.42, 0.06, tailMat, sx, 0.75, L / 2 + 0.03));
-      addFrontLights(g, totalW, L, 0.9, anim);
+    case 'bus':
+    case 'coach': {
+      buildBus(g, anim, totalW, def.height, L, type === 'coach');
+      break;
+    }
+    case 'pedestrian': {
+      // Người dân đi bộ sang đường (nhân vật cáo có hoạt ảnh đi bộ)
+      const roles: FoxRole[] = ['civilian', 'shopkeeper', 'vendor', 'mpc'];
+      const ped = CharacterFactory.create(roles[Math.floor(Math.random() * roles.length)], false);
+      ped.root.userData.shared = true;
+      ped.controller?.play('walk', { loop: true });
+      anim.characters.push(ped);
+      late.push(ped.root);
+      addShadow(g, 0.7, 0.7);
+      break;
+    }
+    case 'overpassPillar': {
+      buildOverpassPillar(g, def.width, def.height, anim);
+      break;
+    }
+    case 'overpass': {
+      buildOverpassDeck(g, anim);
       break;
     }
     case 'cargoTricycle': {
@@ -388,6 +386,9 @@ export function buildObstacleMesh(type: ObstacleType, laneSpan: number): { group
       lamp.position.set(-totalW / 2 + 0.25, def.height + 0.08, 0);
       g.add(lamp);
       anim.blink.push(lamp);
+      const halo = glowSprite(0xffb300, 1.2, -totalW / 2 + 0.25, def.height + 0.08, 0.05);
+      g.add(halo);
+      anim.blink.push(halo as unknown as THREE.Mesh);
       addShadow(g, totalW, L);
       break;
     }
@@ -456,6 +457,14 @@ export function buildObstacleMesh(type: ObstacleType, laneSpan: number): { group
     }
     case 'barrels': {
       buildBarrels(g, totalW, def.height, L);
+      break;
+    }
+    case 'fallenBillboard': {
+      buildFallenBillboard(g, totalW, def.yOffset, def.height, anim);
+      break;
+    }
+    case 'scaffoldDebris': {
+      buildScaffold(g, totalW, def.height, L);
       break;
     }
     case 'fallenPole':
@@ -579,6 +588,70 @@ function buildCrossroad(g: THREE.Group, anim: ObstacleAnimRefs): void {
   }
   // Vạch dừng trắng trên đường chính
   g.add(box(roadW, 0.012, 0.35, white, 0, 0.02, len / 2 + 3.1));
+  buildCrossroadCorners(g, roadW, len);
+}
+
+/** Mặt tiền nhà phố có cửa sổ sáng đèn (dùng chung cho nhà góc ngã tư) */
+function getCornerFacade(): THREE.CanvasTexture {
+  if (cache.cornerFacade) return cache.cornerFacade;
+  cache.cornerFacade = canvasTexture(256, 384, (c) => {
+    c.fillStyle = '#4a5378';
+    c.fillRect(0, 0, 256, 384);
+    for (let row = 0; row < 5; row++) {
+      for (let col = 0; col < 3; col++) {
+        c.fillStyle = Math.random() < 0.6 ? '#ffe08a' : '#1f2540';
+        c.fillRect(22 + col * 78, 22 + row * 62, 56, 40);
+      }
+    }
+    c.fillStyle = '#9aa3b8';
+    c.fillRect(10, 330, 236, 54);
+    c.fillStyle = '#fff1b8';
+    c.fillRect(10, 322, 236, 8);
+  });
+  return cache.cornerFacade;
+}
+
+/**
+ * Nhà phố 4 góc ngã tư + dọc 2 bên đường ngang, biển hiệu, cột đèn: để ngã tư không bị trống.
+ * Nhà nằm lùi khỏi lòng đường ngang (rộng = len) nên không che xe lao ra.
+ */
+function buildCrossroadCorners(g: THREE.Group, roadW: number, len: number): void {
+  const facade = new THREE.MeshLambertMaterial({ map: getCornerFacade(), emissive: 0xffffff, emissiveMap: getCornerFacade(), emissiveIntensity: 0.2 });
+  const roof = new THREE.MeshLambertMaterial({ color: 0x3b4466 });
+  const swMat = new THREE.MeshLambertMaterial({ color: 0x6a7392 });
+  const signs = getSignTextures();
+  let k = 0;
+  for (const side of [-1, 1]) {
+    for (const zs of [-1, 1]) {
+      // Vỉa hè dọc đường ngang
+      g.add(box(24, 0.18, 2.4, swMat, side * (roadW / 2 + 13), 0.09, zs * (len / 2 + 1.2)));
+      // 3 căn nhà xếp dọc đường ngang, mặt tiền quay ra đường ngang
+      for (let i = 0; i < 3; i++) {
+        const w = 6.5;
+        const h = 7 + ((i * 7 + k * 3) % 5) * 1.6;
+        const depth = 7;
+        const x = side * (roadW / 2 + 3.2 + w / 2 + i * (w + 0.6));
+        const z = zs * (len / 2 + 2.4 + depth / 2);
+        const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, depth), [facade, facade, roof, roof, facade, facade]);
+        b.position.set(x, h / 2, z);
+        g.add(b);
+        // Biển hiệu trên mặt tiền hướng ra đường ngang
+        if ((i + k) % 2 === 0) {
+          const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.4), new THREE.MeshBasicMaterial({ map: signs[(i + k) % signs.length], toneMapped: false }));
+          sign.position.set(x, 3.4, z - zs * (depth / 2 + 0.05));
+          if (zs < 0) sign.rotation.y = 0;
+          else sign.rotation.y = Math.PI;
+          g.add(sign);
+        }
+      }
+      k++;
+      // Cột đèn góc đường ngang
+      const px = side * (roadW / 2 + 9);
+      const pz = zs * (len / 2 + 1.0);
+      g.add(box(0.12, 5.6, 0.12, darkMat, px, 2.8, pz));
+      g.add(box(0.5, 0.12, 0.3, new THREE.MeshBasicMaterial({ color: 0xffe3a0, toneMapped: false }), px, 5.6, pz - zs * 0.3));
+    }
+  }
 }
 
 function buildPothole(g: THREE.Group, totalW: number, L: number, anim: ObstacleAnimRefs): void {
@@ -857,5 +930,234 @@ function buildPole(g: THREE.Group, totalW: number, yBottom: number, h: number, a
     anim.blink.push(spark);
   }
   g.add(box(totalW * 0.9, 0.06, 0.02, new THREE.MeshBasicMaterial({ color: 0xfff176, toneMapped: false }), 0, y, h * 0.5));
-  if (yBottom < 0.2) addShadow(g, totalW, 0.9);
+  if (yBottom < 0.2) {
+    addShadow(g, totalW, 0.9);
+  } else {
+    // Cột gãy gác lên khối bê tông vỡ ở lề bên kia → thấy rõ khe hở bên dưới để chui
+    const rubble = new THREE.MeshLambertMaterial({ color: 0x8b8f99 });
+    g.add(box(0.9, yBottom + 0.1, 1.0, rubble, totalW / 2 + 0.9, (yBottom + 0.1) / 2, 0));
+    // Dải sọc đỏ trắng treo dưới cột + viền sáng xanh ở mép dưới = "chui qua đây"
+    g.add(box(totalW * 0.9, 0.05, 0.03, new THREE.MeshBasicMaterial({ color: 0x29e3f0, toneMapped: false }), 0, yBottom + 0.02, h * 0.5));
+  }
+  addAvoidDecal(g, totalW, yBottom < 0.2 ? 'jump' : 'duck');
+}
+
+/** Vạch sơn trên mặt đường trước vật cản: mũi tên vàng = nhảy, xanh = chui */
+function addAvoidDecal(g: THREE.Group, totalW: number, kind: 'jump' | 'duck'): void {
+  const key = kind === 'jump' ? 'decalJump' : 'decalDuck';
+  if (!cache[key]) {
+    cache[key] = canvasTexture(256, 128, (c) => {
+      c.clearRect(0, 0, 256, 128);
+      const col = kind === 'jump' ? '#f5d90a' : '#29e3f0';
+      c.strokeStyle = col;
+      c.lineWidth = 16;
+      c.lineCap = 'round';
+      c.lineJoin = 'round';
+      for (const x of [64, 192]) {
+        c.beginPath();
+        if (kind === 'jump') {
+          c.moveTo(x - 34, 92);
+          c.lineTo(x, 36);
+          c.lineTo(x + 34, 92);
+        } else {
+          c.moveTo(x - 34, 36);
+          c.lineTo(x, 92);
+          c.lineTo(x + 34, 36);
+        }
+        c.stroke();
+      }
+    });
+  }
+  const decal = new THREE.Mesh(
+    new THREE.PlaneGeometry(totalW * 0.9, 1.0),
+    new THREE.MeshBasicMaterial({ map: cache[key], transparent: true, depthWrite: false, toneMapped: false }),
+  );
+  decal.rotation.x = -Math.PI / 2;
+  decal.position.set(0, 0.02, 1.6);
+  decal.renderOrder = 2;
+  g.add(decal);
+}
+
+/** Biển quảng cáo LED bị tông sập: khung thép gãy gác chéo ngang đường, mép dưới cao 1,05 m (chui) */
+function buildFallenBillboard(g: THREE.Group, totalW: number, yBottom: number, h: number, anim: ObstacleAnimRefs): void {
+  const steel = new THREE.MeshLambertMaterial({ color: 0x4b5563 });
+  const tex = getSignTextures()[Math.floor(Math.random() * getSignTextures().length)];
+  const panel = new THREE.Group();
+  panel.add(box(totalW + 1.2, h, 0.18, new THREE.MeshLambertMaterial({ color: 0x1f2937 }), 0.3, 0, 0));
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(totalW + 1.0, h * 0.9), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+  face.position.set(0.3, 0, 0.1);
+  panel.add(face);
+  panel.position.y = yBottom + h / 2;
+  panel.rotation.z = -0.06;
+  g.add(panel);
+  // Khung chân biển gãy ở lề trái + giá đỡ đổ nghiêng
+  g.add(box(0.2, yBottom + h + 1.2, 0.2, steel, -totalW / 2 - 0.9, (yBottom + h + 1.2) / 2, 0));
+  const strut = box(0.14, 2.6, 0.14, steel, totalW / 2 + 0.8, 1.0, 0);
+  strut.rotation.z = 0.5;
+  g.add(strut);
+  // Bóng đèn LED chập chờn
+  for (let i = 0; i < 3; i++) {
+    const led = box(0.16, 0.16, 0.06, new THREE.MeshBasicMaterial({ color: 0xff4d9d, toneMapped: false }), -totalW / 2 + i * (totalW / 2), yBottom + h + 0.05, 0.12);
+    g.add(led);
+    anim.blink.push(led);
+  }
+  g.add(box(totalW * 0.9, 0.05, 0.03, new THREE.MeshBasicMaterial({ color: 0x29e3f0, toneMapped: false }), 0, yBottom + 0.02, 0.15));
+  addAvoidDecal(g, totalW, 'duck');
+}
+
+/** Giàn giáo công trình đổ: ống thép, ván gỗ, lưới xanh nằm ngang đường (nhảy) */
+function buildScaffold(g: THREE.Group, totalW: number, h: number, L: number): void {
+  addShadow(g, totalW, L);
+  const pipe = new THREE.MeshLambertMaterial({ color: 0xb8bcc6 });
+  const plank = new THREE.MeshLambertMaterial({ color: 0xa16207 });
+  for (let i = 0; i < 4; i++) {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, totalW + 0.8, 6), pipe);
+    p.rotation.z = Math.PI / 2;
+    p.rotation.y = (Math.random() - 0.5) * 0.3;
+    p.position.set(0, 0.08 + (i % 2) * h * 0.55, (i - 1.5) * 0.3);
+    g.add(p);
+  }
+  for (let i = 0; i < 3; i++) {
+    const pl = box(totalW * 0.45, 0.06, 0.32, plank, -totalW * 0.3 + i * totalW * 0.3, h * 0.55 + i * 0.04, (i - 1) * 0.25);
+    pl.rotation.z = (Math.random() - 0.5) * 0.4;
+    g.add(pl);
+  }
+  // Lưới an toàn xanh rủ xuống
+  const net = new THREE.Mesh(new THREE.PlaneGeometry(totalW, h), new THREE.MeshLambertMaterial({ color: 0x16a34a, transparent: true, opacity: 0.6, side: THREE.DoubleSide }));
+  net.position.set(0, h / 2, L * 0.45);
+  net.rotation.x = -0.3;
+  g.add(net);
+  g.add(box(totalW * 0.9, 0.06, 0.02, new THREE.MeshBasicMaterial({ color: 0xfff176, toneMapped: false }), 0, h, L * 0.5));
+  addAvoidDecal(g, totalW, 'jump');
+}
+
+/** Trụ cầu vượt bê tông: chân trụ có sọc phản quang vàng đen + gờ chắn va */
+function buildOverpassPillar(g: THREE.Group, w: number, h: number, anim: ObstacleAnimRefs): void {
+  const concrete = new THREE.MeshLambertMaterial({ color: 0xb8bcc6 });
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.42, w * 0.48, h, 16), concrete);
+  col.position.y = h / 2;
+  g.add(col);
+  // Đầu trụ loe đỡ dầm
+  const cap = new THREE.Mesh(new THREE.BoxGeometry(w * 1.3, 0.5, w * 1.1), concrete);
+  cap.position.y = h - 0.25;
+  g.add(cap);
+  // Sọc phản quang chân trụ để dễ thấy trong đêm
+  const stripeTex = canvasTexture(64, 64, (c) => {
+    c.fillStyle = '#111';
+    c.fillRect(0, 0, 64, 64);
+    c.fillStyle = '#f5d90a';
+    for (let i = -64; i < 128; i += 22) {
+      c.beginPath();
+      c.moveTo(i, 0);
+      c.lineTo(i + 11, 0);
+      c.lineTo(i - 53, 64);
+      c.lineTo(i - 64, 64);
+      c.closePath();
+      c.fill();
+    }
+  });
+  stripeTex.wrapS = THREE.RepeatWrapping;
+  stripeTex.repeat.set(4, 1);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.5, w * 0.5, 1.0, 16, 1, true), new THREE.MeshBasicMaterial({ map: stripeTex, toneMapped: false }));
+  band.position.y = 0.6;
+  g.add(band);
+  // Gờ bê tông chắn va quanh chân trụ
+  const curb = new THREE.Mesh(new THREE.BoxGeometry(w * 1.25, 0.35, w * 1.4), new THREE.MeshLambertMaterial({ color: 0xe5e7eb }));
+  curb.position.y = 0.175;
+  g.add(curb);
+  const lamp = box(0.16, 0.16, 0.05, new THREE.MeshBasicMaterial({ color: 0xffb300, toneMapped: false }), 0, 1.6, w * 0.5);
+  g.add(lamp);
+  anim.blink.push(lamp);
+  addShadow(g, w * 1.3, w * 1.5);
+}
+
+/** Mặt cầu vượt bắc ngang trên cao: dầm, lan can, đèn cầu, biển tên cầu */
+/** Tàu metro 3 toa (dài theo trục X) chạy trên cầu vượt cao */
+function buildMetroTrain(deckTopY: number): THREE.Group {
+  const t = new THREE.Group();
+  const body = new THREE.MeshLambertMaterial({ color: 0xf1f5f9 });
+  const stripe = new THREE.MeshLambertMaterial({ color: 0x1d4ed8 });
+  const red = new THREE.MeshLambertMaterial({ color: 0xdc2626 });
+  const roof = new THREE.MeshLambertMaterial({ color: 0x94a3b8 });
+  const under = new THREE.MeshLambertMaterial({ color: 0x334155 });
+  const win = new THREE.MeshBasicMaterial({ color: 0xffe7a8, toneMapped: false });
+  const head = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+  const tail = new THREE.MeshBasicMaterial({ color: 0xff3b3b, toneMapped: false });
+  const CAR = 11.5;
+  const GAP = 0.6;
+  const H = 3.0;
+  const W = 2.7;
+  const y0 = deckTopY + 0.35;
+  for (let i = 0; i < 3; i++) {
+    const cx = (i - 1) * (CAR + GAP);
+    t.add(box(CAR, H, W, body, cx, y0 + H / 2, 0));
+    t.add(box(CAR, 0.5, W - 0.3, under, cx, y0 + 0.1, 0));
+    t.add(box(CAR - 0.6, 0.25, W - 0.5, roof, cx, y0 + H + 0.12, 0));
+    for (const s of [-1, 1]) {
+      // sọc xanh + sọc đỏ mảnh, dải cửa sổ sáng ấm
+      t.add(box(CAR - 0.2, 0.28, 0.04, stripe, cx, y0 + 0.75, s * (W / 2 + 0.01)));
+      t.add(box(CAR - 0.2, 0.08, 0.04, red, cx, y0 + 0.55, s * (W / 2 + 0.01)));
+      t.add(box(CAR - 1.2, 0.85, 0.04, win, cx, y0 + 1.9, s * (W / 2 + 0.02)));
+      for (const dx of [-CAR / 4, CAR / 4]) t.add(box(1.0, 2.2, 0.05, stripe, cx + dx, y0 + 1.4, s * (W / 2 + 0.03)));
+    }
+  }
+  // Đầu & đuôi tàu: kính lái + đèn
+  for (const s of [-1, 1]) {
+    const ex = s * (1.5 * CAR + GAP);
+    t.add(box(0.06, 1.0, W - 0.5, new THREE.MeshLambertMaterial({ color: 0x0f172a }), ex + s * 0.01, y0 + 2.0, 0));
+    for (const dz of [-0.85, 0.85]) t.add(box(0.06, 0.18, 0.35, s > 0 ? head : tail, ex + s * 0.02, y0 + 0.9, dz));
+  }
+  t.visible = false;
+  return t;
+}
+
+function buildOverpassDeck(g: THREE.Group, anim: ObstacleAnimRefs): void {
+  // Cầu cạn metro: kéo dài qua khoảng trống giữa 2 dãy nhà
+  const span = ROAD.WIDTH + 60;
+  const y = OVERPASS.DECK_Y;
+  const concrete = new THREE.MeshLambertMaterial({ color: 0xa3a8b4 });
+  const dark = new THREE.MeshLambertMaterial({ color: 0x6b7280 });
+  g.add(box(span, 0.9, 6, concrete, 0, y + 0.45, 0));
+  // Dầm chữ I dưới mặt cầu
+  for (const dz of [-2.2, 0, 2.2]) g.add(box(span, 0.5, 0.5, dark, 0, y - 0.25, dz));
+  // Lan can 2 bên
+  for (const dz of [-2.9, 2.9]) {
+    g.add(box(span, 0.12, 0.12, new THREE.MeshLambertMaterial({ color: 0xe5e7eb }), 0, y + 1.6, dz));
+    for (let x = -span / 2; x <= span / 2; x += 2.5) g.add(box(0.1, 0.7, 0.1, dark, x, y + 1.25, dz));
+  }
+  // Trụ phụ trên vỉa hè 2 bên (ngoài lòng đường)
+  for (const side of [-1, 1]) {
+    const px = side * (ROAD.WIDTH / 2 + 4.5);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.75, y, 12), concrete);
+    col.position.set(px, y / 2, 0);
+    g.add(col);
+  }
+  // Biển tên cầu phát sáng
+  const sign = canvasTexture(512, 96, (c) => {
+    c.fillStyle = '#065f46';
+    c.fillRect(0, 0, 512, 96);
+    c.strokeStyle = '#fff';
+    c.lineWidth = 6;
+    c.strokeRect(6, 6, 500, 84);
+    c.fillStyle = '#fff';
+    c.font = 'bold 50px "Anton SC", Impact, sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText('CẦU VƯỢT 141', 256, 50);
+  });
+  const signMesh = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.8), new THREE.MeshBasicMaterial({ map: sign, toneMapped: false }));
+  signMesh.position.set(0, y + 0.45, 3.02);
+  g.add(signMesh);
+  // Đường ray metro trên mặt cầu + tàu chạy ngang
+  const rail = new THREE.MeshLambertMaterial({ color: 0x475569 });
+  for (const dz of [-0.72, 0.72]) g.add(box(span, 0.12, 0.12, rail, 0, y + 0.96, dz));
+  const train = buildMetroTrain(y + 0.9);
+  g.add(train);
+  anim.train.push(train);
+  // Đèn cầu dọc lan can
+  for (let x = -span / 2 + 3; x < span / 2; x += 6) {
+    const l = box(0.25, 0.12, 0.25, new THREE.MeshBasicMaterial({ color: 0xffe3a0, toneMapped: false }), x, y + 2.2, 2.9);
+    g.add(l);
+    if (Math.abs(x) < 1) anim.blink.push(l);
+  }
 }

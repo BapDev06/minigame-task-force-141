@@ -1,0 +1,132 @@
+{
+  "id": "residential-long-mixed",
+  "biome": "residential",
+  "difficulty": 3,
+  "length": 240,
+  "obstacles": [
+    {
+      "type": "rampTruck",
+      "lane": 1,
+      "z": 26.8
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 42.3
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 61.7
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 76.1
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 90.5
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 110.9
+    },
+    {
+      "type": "motorbike",
+      "lane": 0,
+      "z": 40
+    },
+    {
+      "type": "pothole",
+      "lane": 2,
+      "z": 40
+    },
+    {
+      "type": "motorbike",
+      "lane": 0,
+      "z": 80
+    },
+    {
+      "type": "streetVendor",
+      "lane": 2,
+      "z": 80
+    },
+    {
+      "type": "overpass",
+      "lane": 1,
+      "z": 140
+    },
+    {
+      "type": "clothesline",
+      "lane": 0,
+      "z": 190,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "type": "cargoTricycle",
+      "lane": 2,
+      "z": 216
+    }
+  ],
+  "money": [
+    {
+      "lane": 1,
+      "z": 24.6,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 38.0,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 57.4,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 71.8,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 86.2,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 106.6,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 176,
+      "kind": "trail",
+      "count": 4
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 1,
+      "z": 60
+    },
+    {
+      "lane": 0,
+      "z": 214
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "id": "city-alley-shortcut",
+  "biome": "city",
+  "difficulty": 2,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "lowBarrier",
+      "lane": 0,
+      "z": 12.3
+    },
+    {
+      "type": "brokenPole",
+      "lane": 1,
+      "z": 12.3
+    },
+    {
+      "type": "coach",
+      "lane": 2,
+      "z": 16.2
+    },
+    {
+      "type": "motorbike",
+      "lane": 0,
+      "z": 43.0
+    },
+    {
+      "type": "scaffoldDebris",
+      "lane": 0,
+      "z": 64.9,
+      "lanes": [
+        0,
+        1
+      ]
+    },
+    {
+      "type": "motorbike",
+      "lane": 2,
+      "z": 65.3
+    },
+    {
+      "type": "taxi",
+      "lane": 2,
+      "z": 89.2
+    }
+  ],
+  "money": [
+    {
+      "lane": 0,
+      "z": 22.4,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 1,
+      "z": 46.0,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 0,
+      "z": 68.3,
+      "kind": "trail",
+      "count": 5
+    },
+    {
+      "lane": 0,
+      "z": 93.2,
+      "kind": "bundle"
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 0,
+      "z": 76.7
+    }
+  ]
+}

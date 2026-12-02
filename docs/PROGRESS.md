@@ -247,3 +247,103 @@ Hai bên cùng làm Phase 7. Nền giữ bản của nhánh này (đã có đủ
 - **Phím debug** của đồng đội: `M` (+5.000.000đ vào ví), `N` (Endless: nhảy lên vòng 13, 40 m/s).
 - Bỏ `src/ui/Dialogue.ts` (hộp thoại EV-CSGT 10s đã được thay bằng cutscene camera) và sự kiện `endless:stageChange` không còn ai dùng.
 - Giữ `Storage` có version của nhánh này (cùng key `cd141.save`, có thêm `tutorialSeen`, `settings`), vẫn migrate từ các key `cd141.*` cũ.
+- `vite.config.ts`: `base` đổi sang `'./'` (đường dẫn tương đối) để thư mục `dist` mở được ở mọi server tĩnh lẫn GitHub Pages; model/nhạc vẫn tải qua `import.meta.env.BASE_URL`.
+
+---
+
+## Cường hóa game (nhánh `feat/cuong-hoa-game`, 2026-12-02)
+
+### Đã làm
+- **Sửa lỗi**: NPC trong cutscene không còn đi lùi (hướng mặt theo chiều di chuyển); chơi lại không còn giữ tư thế nghiêng (dừng hẳn mọi clip, `AnimationController.hardReset`); cột điện đổ **từ trên xuống** (trước đó xoay ngược từ dưới đất lên); ngã xe có **slow-motion**.
+- **Bất tử không kèm hút tiền**: trong lúc CSGT Dọn đường, Máy hút bụi tạm dừng (không hút, không trừ thời gian); bộ đếm pity không xếp CSGT và Máy hút bụi sát nhau.
+- **Xe NPC chạy thật** (`TRAFFIC`): công thức "điểm gặp" z = zThiếtKế + k·kẹp(zNgười − zThiếtKế) nên lúc chạy ngang qua xe vẫn đúng vị trí thiết kế. Xe chạy cùng chiều (k = 0,22); **xe ngược chiều** (k = −0,35, quay đầu, đèn pha hướng về người chơi) qua `"dir": "oncoming"` hoặc tự động ở pha Áp sát. Xe nào có quãng chạy cắt vật cản khác cùng làn thì tự đỗ (bật đèn khẩn cấp). Xe tải cũng chạy, tiền/buff trên nóc chạy theo xe.
+- **Mô hình xe dựng lại** (`VehicleMeshes.ts`): thân ô tô đùn theo mặt cắt (vòm bánh, capo, kính lái nghiêng), kính hông, lốp + la-zăng quay, đèn pha/hậu, gương, biển số; xe buýt / **xe khách** bo tròn, dải cửa sổ, bảng LED tuyến. Loại mới: `sedan`, `coach`.
+- **Cầu vượt** (`overpass`): mặt cầu cao 5,6 m + trụ chặn mọi làn trừ 1 cửa; validator bắt buộc trống 28 m sau chân cầu để kịp thấy vật cản phía trước.
+- **Người đi bộ sang đường** (`pedestrian` + `enter`): bước ra từ vỉa hè rồi khựng lại giữa làn.
+- **Ngã tư không còn trống**: nhà phố 4 góc + dọc 2 bên đường ngang, biển hiệu, cột đèn.
+- **Hiệu ứng hạt** (`FxSystem`, 3 draw call): tia lửa, nổ (chớp lửa + khói + mảnh vỡ), bụi, tiền bay, kính khiên vỡ, tia điện; dùng cho bom/phóng lợn, ngã xe, cột đổ, cà gác chân khi chui, tiếp đất.
+- **Cướp phá công trình** (`ThiefSabotage`): tông sập cột điện, biển quảng cáo (`fallenBillboard`, chui), giàn giáo (`scaffoldDebris`, nhảy), hất thùng phuy; vật đổ từ lề trái/phải xuống, mảnh vỡ văng ở mép đường. **Biển cảnh báo trên làn** (`HazardWarning`): mũi tên lên = NHẢY, xuống = CHUI, ! = NÉ; vạch sơn mũi tên vàng/xanh trên mặt đường trước vật cản.
+- **Map**: thêm 18 segment (tổng 31), có đoàn **container 240 m** (nhảy nối 5–11 thùng xe, khe nhỏ tự chạy qua, khe 8–10 m phải nhảy), xe tải 2 làn so le, cầu vượt, xe ngược chiều, người sang đường. Segment dài 120/240/360 m. Validator gộp chuỗi xe tải cùng làn (khe ≤ 12 m) thành 1 khối.
+- **Nhịp nhanh hơn**: làn hẹp 2,2 → 2,0 m; P1 16→30 m/s, P2 31 m/s; Endless 18 m/s +2/vòng, trần 44; Áp sát ném 2,6s → 1,7s, 25s cuối ném đôi; Endless nhịp ném gốc 2,8s, tối thiểu 1,2s.
+- **Buff dạng icon SVG** (bộ Lucide, ISC): HUD là huy hiệu tròn có **viền thu dần** thay đếm giây (nhấp nháy khi sắp hết, mờ khi tạm dừng); icon buff trên đường là sprite tròn màu dễ nhìn.
+- **CSCĐ đổi chỗ**: xe CSCĐ chạy đúng vị trí xe chính cầm khiên (nhảy/lên nóc theo), xe chính lùi ra sau 2,8 m (chỉ hình ảnh, hitbox giữ nguyên).
+- **Đồ họa nâng cao** (`GraphicsSystem`): bóng đổ động theo người chơi, bloom, độ sâu trường ảnh; Cài đặt có Đồ họa Thấp/Vừa/Cao + bật/tắt từng mục (mức Thấp tắt hết hậu kỳ, giảm hạt).
+- **Vỉa hè sống động**: biển hiệu / poster **quét thư mục** `src/assets/signs/building` và `src/assets/signs/wall` (xem README trong đó), NPC đứng xem / đi dạo / vẫy tay cổ vũ, quán cóc ghế nhựa, xe máy đỗ, cây xanh, thùng rác.
+- **Hệ thống thay âm thanh tự động**: thả file vào `src/assets/audio/sfx|voice|music` rồi build là file thật thay tiếng tổng hợp; lồng tiếng cutscene theo mã thoại tự sinh (`cs0_1`, `csgt_intro_2`...). Danh sách khoá + lời thoại: `src/data/audio-manifest.json`; `npm run audio:manifest` sinh `docs/AUDIO.md`.
+- **Link CLB + hồi sinh**: `CLUB.URL` trong `config.ts` hoặc biến build `VITE_CLUB_URL`. Lần đầu ngã xe mời mở trang CLB → bấm mở = hồi sinh ngay (dọn vật cản 60 m, bất tử 2,5s) và giữ quà "1 lần hồi sinh mỗi ván" cho các ván sau; từ chối thì không mời lại.
+
+### Giả định đã chọn
+- "Phase 3 cho cướp xa" hiểu là pha Áp sát (ném đồ) — đã làm ở đợt trước; đợt này tăng nhịp ném theo yêu cầu.
+- Tốc độ / nhịp ném / bề rộng làn đổi khác GDD gốc theo yêu cầu "tăng tốc, tăng phản xạ". Validator vẫn kiểm khoảng cách hàng ở 28 m/s × 0,6s = 16,8 m (ở 31 m/s ≈ 0,54s phản xạ).
+- Pha Áp sát: toàn bộ xe cộ trong segment tự thành **ngược chiều**.
+- `CLUB.URL` để trống = tắt lời mời (khi `?debug=1` dùng link mẫu để thử). Cần điền link thật của CLB.
+- Điện thoại mặc định tắt bóng đổ (mức Vừa), máy tính bật sẵn.
+
+### Cần test trên máy thật
+- FPS điện thoại tầm trung khi bật bóng đổ / bloom / DOF và khi đông NPC + xe chạy.
+- Cảm giác nhảy nối đoàn container ở các tốc độ 16–31 m/s; độ khó xe ngược chiều ở Áp sát.
+- Hiển thị biển hiệu SVG trên Safari iOS.
+
+### Bổ sung: viền vật phẩm + phóng lợn nhanh (2026-12-02)
+- Viền phát sáng (inverted hull, `src/systems/HighlightOutline.ts`, chạy cả ở đồ họa Thấp): đồ nguy hiểm viền **đỏ** nhấp nháy (thùng phuy, bom, phóng lợn, két bia); buff có **quầng viền xanh lá** nhạt quanh icon.
+- Biển cảnh báo nháy 3 lần: ngoài lúc cướp ném / phá công trình / xe ngã tư lao ra, giờ hiện thêm khi tới gần thùng phuy (vật viền đỏ trong segment) ~1,7s trước.
+- Phóng lợn lao nhanh (tương đối 34 m/s, trước là 10 m/s); bù lại cướp ngắm 0,9s, có biển cảnh báo nháy trên làn bị nhắm trước khi phóng.
+
+### Đợt 3: UI mới, cinematic, thời tiết, nhiệm vụ, xếp hạng + feedback tester (2026-12-03)
+
+**Sửa theo feedback**
+- Cutscene không còn bị bỏ qua khi đang vuốt / bấm húc lúc chuyển phase: chỉ bỏ qua bằng nút "Bỏ qua ›" riêng (khoá 1,2s đầu) hoặc Esc / Enter (không dùng Space).
+- Phụ đề cutscene gọn kiểu điện ảnh (letterbox mỏng, thẻ tiêu đề giữa màn, chữ gõ dần), mỗi shot tự kéo dài cho đủ thời gian đọc (`CUTSCENE`).
+- Bom rơi lên nóc xe tải thì nổ trên nóc; đang chạy trên nóc thì bom dưới đường không trúng. Đang lướt nóc / điểm rơi khuất sau thùng xe → cướp chỉ phóng lợn.
+- Vật cản do cướp phá: dấu chấm than nháy 3 lần đúng chỗ ~0,9s trước khi vật đổ.
+- Phóng lợn tương đối 42 m/s (ngắm 0,9s có biển cảnh báo). Âm thanh quăng đồ rõ hơn, còi hụ CSGT lặp trong lúc Dọn đường, rồ ga + còi phanh khi 2 xe CSGT phóng tới, còi phanh ngã tư to hơn.
+- Phase 1 rút còn 90s (nghỉ mệt giây 35 & 70, đổi khu vực giây 45).
+- Đồ họa Thấp nhẹ hơn: tắt đèn đỏ động đuôi xe cướp, bớt người vỉa hè (4), bớt hạt.
+
+**Cảnh & đồ họa**
+- Cảnh tối hơn (exposure 1,0, ánh sáng nền giảm, nhà bớt tự phát sáng); đèn xe / đèn rào có quầng sáng nhẹ (`GlowSprite`). Cây có tán nhiều chùm + cành.
+- Thời tiết ngẫu nhiên mỗi ván (`WeatherSystem`): quang đãng / mưa (đường ướt bóng loáng) / giông có sét / sương mù; tiếng mưa & sấm (thay được bằng `sfx/rain`, `sfx/thunder`).
+
+**UI mới** (`src/ui/`)
+- Menu gọn: thanh trên (tên cán bộ, ví, cài đặt), logo, nút CHƠI to + hàng nút tròn (Xếp hạng, Nhiệm vụ có chấm đỏ, Nâng cấp, Credit). CHƠI → hộp chọn THƯỜNG / ENDLESS.
+- Hộp thoại dùng chung bật nảy (`Modal`), âm thanh UI (pop, tích nảy số, đóng dấu — thay được bằng `sfx/ui_click`, `tick`, `stamp`).
+- Màn kết quả: tiêu đề + sao, ĐIỂM số to chạy dần kèm tiếng nảy số, 3 ô thống kê, hoạt cảnh "KHO BẠC NHÀ NƯỚC — ĐÃ NỘP" (đóng dấu rồi ví chạy số), hạng toàn quốc, nút Chơi lại / Menu / Xếp hạng / Chia sẻ. Phía trên là cảnh 3D: bắt được thì CSHS vui mừng cạnh tên cướp nằm gục, không thì CSHS đứng thở dài.
+- Tạm dừng: nút ❚❚, Esc / P, nút Back điện thoại (history). Chơi tiếp thì thời gian tăng dần 0,1 → 1 (`PAUSE`).
+- Nhiệm vụ hằng ngày (3 nhiệm vụ / ngày, đổi lúc 0h) + 11 thành tựu, bấm Nhận để cộng tiền (`src/data/missions.ts`).
+- Bảng xếp hạng mockapi (`LEADERBOARD` trong config): đặt tên cán bộ (được trùng, id sinh theo timestamp), mỗi cán bộ 1 bản ghi điểm cao nhất trộn Thường + Endless kèm cờ chế độ.
+- Credit chỉnh trong `src/data/credits.ts`. README âm thanh tự sinh trong `src/assets/audio/**` (`npm run audio:manifest`, tự chạy trước `dev` / `build`).
+
+**Cinematic**
+- Menu: phố xuất phát có đồn công an phường (cờ đỏ sao vàng), ông chú hút điếu cày vàng bên bàn trà đá, hội uống trà đá, sinh viên giải code ở gian MPC; máy quay luân phiên các góc (luôn thấy con đường).
+- Cảnh mở đầu nối tiếp đúng góc máy menu: giữ góc, 1 xe máy vụt ngang → 1 trong 5 tình huống bị cướp ngẫu nhiên (ví, balo sinh viên, điếu cày vàng, "cậu Vàng" — chó Shiba, điện thoại) có slow-motion lúc giật → cướp cười bỏ chạy → CSHS từ đồn chạy ra leo lên xe → lấy đà rẽ chữ S ra đường chính.
+- Cảnh kết (Thường, bắt được): húc hông → 2 xe drift tóe lửa (slow-mo) → lao vào, chớp trắng → cướp nằm gục, chi viện ập tới → voucher MPC rơi lả tả (cận cảnh) → CSHS tới gian MPC mua bánh tráng → "NHIỆM VỤ HOÀN THÀNH".
+
+**Giả định / cần làm thêm**
+- Bảng xếp hạng cần tạo resource `leaderboard` trên mockapi (trường: playerId, name, score, mode, updatedAt). Chưa có resource thì bảng hiện trống, gửi điểm báo "chưa sẵn sàng" — game vẫn chạy.
+- Model chó, balo, điếu cày, đồn công an, voucher dựng bằng code (chưa có GLB).
+- Cần test máy thật: FPS khi mưa + bóng đổ, cảm giác tạm dừng / chơi tiếp, bố cục menu & màn kết quả trên các cỡ màn hình.
+
+### Đợt 4: camera, CSCĐ lan sóng, cướp biết né, tự chơi, nhạc theo ngữ cảnh, map dày hơn (2026-12-03)
+- Camera ngẩng lên 3° (`CAMERA.PITCH_UP_DEG`).
+- CSCĐ hộ tống chạy ở vị trí đầu, xe mình lùi sau (`BUFF.CSCD_PLAYER_BACK_Z`) và lặp lại động tác trễ `BUFF.CSCD_FOLLOW_LAG` giây (nhảy / chui / đổi làn kiểu lan sóng).
+- Xe cướp lái như người thật: nhìn trước chọn làn thoáng, nhảy vật thấp, cúi vật treo, leo dốc & chạy trên nóc xe tải.
+- Cài đặt → mẹo "Tự chơi" (`AutoPilot`): bot tự lái, ván không tính điểm, tiền, nhiệm vụ, xếp hạng (màn kết quả ghi "TỰ CHƠI — KHÔNG TÍNH ĐIỂM").
+- Nhạc theo ngữ cảnh, chuyển bài có fade: `menu`, `intro` (cảnh mở đầu), `phase1` / `phase2` / `phase3` (thiếu file thì dùng `bg`), `crash_slowmo` (té xe), `win`, `lose`. Chỉ cần thả file vào `src/assets/audio/music/` đúng tên khoá. Thiếu win/lose thì dùng tiếng tổng hợp; thiếu menu/intro thì im lặng.
+- Map dày hơn: 64 segment (thêm 33). Các đoạn băng thùng xe có 2 làn xe tải song song so le (không còn chỉ 1 hàng), làn còn lại rải vật nhảy/chui; khoảng cách hàng 17–25 m tuỳ độ khó.
+- Segment giãn theo tốc độ (`SEGMENT.STRETCH_*`): trên 24 m/s khoảng trống giữa các hàng nhân theo tốc độ / 24 (tối đa x1,6), bố cục trong mỗi hàng (kể cả chuỗi xe tải) giữ nguyên → thời gian phản xạ không đổi khi chạy nhanh.
+- Sửa 4 segment cũ vi phạm luật (chặn kín 3 làn / 2 hàng quá sát), trước đó game sẽ báo lỗi khi nạp.
+
+**Giả định**: segment mới sinh bằng script theo luật (đã qua cả 2 bộ kiểm tra); độ khó cảm nhận cần chỉnh tay sau khi chơi thử.
+**Cần test máy thật**: độ dày map ở Phase 2 / Endless tốc độ cao, bot Tự chơi, cảm giác CSCĐ lan sóng, chuyển nhạc khi có file thật.
+
+### Đợt 5: phản hồi chơi thử (2026-12-03)
+- Bỏ vòng xanh dưới chân (vòng hút Máy hút bụi). Cảnh mở đầu: nạn nhân đi sát mép vỉa hè, không đè ông chú điếu cày.
+- Chạm nhẹ góc cạnh lúc đổi làn (chồng ngang < 45% bề ngang xe) → bật về làn cũ, choáng 0,5s, tụt tốc rồi hồi (`COLLISION.GRAZE_*`), không thua.
+- Buff mới "Nhân đôi tiền" (15s, x2 tiền nhặt, cọc tiền trên đường tách đôi bật nảy; nâng cấp Endless; debug phím B).
+- Khiên CSCĐ làm lại: tấm polycarbonate cong, viền cao su + viền sáng, chữ CẢNH SÁT / CƠ ĐỘNG + huy hiệu, đọc xuôi từ máy quay.
+- Nút tạm dừng nằm ở ô đầu hàng trên HUD (không đè điểm). Camera ngã xe không lọt vào nhà; camera màn kết quả xa hơn.
+- Cột đổ / công trình do cướp phá: hiện ngay lúc cảnh báo, chao đảo rồi đổ trong 0,85s.
+- Cầu vượt thành cầu cạn metro: tàu 3 toa chạy ngang, qua đúng lúc người chơi chui dưới cầu.
+- Cảnh "cậu Vàng" dùng `public/models/mrgold.glb`; sửa hộp hướng dẫn biến mất ngay trên mobile.
+
+**Cần test máy thật**: cảm giác choáng khi cạ, khiên mới, tàu metro, bố cục nút tạm dừng trên các cỡ màn hình.

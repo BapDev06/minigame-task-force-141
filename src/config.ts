@@ -4,8 +4,8 @@
  */
 
 export const LOOP = {
-  /** Bước cập nhật vật lý/logic cố định: 60Hz */
-  FIXED_STEP: 1 / 60,
+  /** Bước cập nhật vật lý/logic cố định: 120Hz */
+  FIXED_STEP: 1 / 120,
   /** Giới hạn delta mỗi frame (giây) để tránh nhảy vị trí khi chuyển tab */
   MAX_FRAME_DELTA: 0.1,
   /** Số bước update tối đa trong 1 frame để tránh vòng xoáy lag */
@@ -13,7 +13,8 @@ export const LOOP = {
 } as const;
 
 export const ROAD = {
-  LANE_WIDTH: 2.2,
+  /** Làn hẹp hơn (2,2 → 2,0m) để tăng phản xạ */
+  LANE_WIDTH: 2.0,
   LANE_COUNT: 3,
   /** Chiều rộng mặt đường nhựa = 3 làn = 6.6m */
   get WIDTH(): number {
@@ -36,15 +37,17 @@ export const ROAD = {
 
 export const SPEED = {
   /** Tốc độ khởi điểm Casual Phase 1 (m/s) */
-  BASE_SPEED: 14,
+  BASE_SPEED: 16,
 } as const;
 
 export const PHASE_1 = {
   /** Tổng thời lượng Phase 1 (giây) */
-  DURATION: 120,
+  /** Rút còn 90s (bản gốc 120s) cho đỡ dài */
+  DURATION: 90,
   /** Tốc độ tăng theo bậc mỗi 15s: 14 -> 26 m/s */
-  START_SPEED: 14,
-  END_SPEED: 26,
+  /** Cường hóa: nhanh hơn GDD gốc (14→26) */
+  START_SPEED: 16,
+  END_SPEED: 30,
   SPEED_STEP_INTERVAL: 15,
   /** Khoảng cách logic với tên cướp (mét) */
   GAP_INITIAL: 150,
@@ -53,13 +56,13 @@ export const PHASE_1 = {
   /** Tốc độ thu hẹp gap tự nhiên trong lúc truy đuổi bình thường (m/s) */
   GAP_NATURAL_CLOSE_RATE: 0.55,
   /** Mốc thời gian cướp dừng nghỉ mệt (giây) và thời gian nghỉ tối đa */
-  REST_TIMES: [45, 90] as readonly number[],
+  REST_TIMES: [35, 70] as readonly number[],
   REST_MAX_DURATION: 6,
   /** Sau khi nghỉ mệt, cướp rồ ga giãn nhẹ trong thời gian ngắn để không bị dính chặt 30m */
   POST_REST_BOOST_DURATION: 2.2,
   POST_REST_BOOST_RATE: 14,
   /** Mốc chuyển khu vực Thành thị -> Khu dân cư (giây) */
-  BIOME_SWITCH_TIME: 60,
+  BIOME_SWITCH_TIME: 45,
   /** Chiều dài segment cổng chào chuyển khu vực (mét) */
   TRANSITION_GATE_LENGTH: 40,
 } as const;
@@ -68,17 +71,18 @@ export const PHASE_2 = {
   /** Thời lượng Phase 2 — Áp sát (giây) */
   DURATION: 60,
   /** Tốc độ cố định Phase 2 (m/s) */
-  SPEED: 28,
+  SPEED: 31,
   /** Khoảng cách bám sát cướp (mét) */
   GAP_MIN: 12,
   GAP_MAX: 20,
   /** Giảm 50% xe cộ để nhường chỗ cho đồ cướp ném */
   VEHICLE_KEEP_RATIO: 0.5,
   /** Nhịp ném đồ: 0–30s mỗi 4s, 30–60s mỗi 2.5s */
-  THROW_INTERVAL_EARLY: 4.0,
-  THROW_INTERVAL_LATE: 2.5,
+  /** Cường hóa: ném dồn dập hơn (GDD gốc 4s → 2,5s) */
+  THROW_INTERVAL_EARLY: 2.6,
+  THROW_INTERVAL_LATE: 1.7,
   /** 10s cuối có những đợt ném 2 món liên tiếp */
-  DOUBLE_THROW_LAST_SEC: 10,
+  DOUBLE_THROW_LAST_SEC: 25,
   DOUBLE_THROW_DELAY: 0.45,
   /** Thời gian cảnh báo trước khi bom nổ / súng bắn (giây) */
   BOMB_WARN_SEC: 1.2,
@@ -86,7 +90,9 @@ export const PHASE_2 = {
   /** Bom ném vòng cầu từ xe cướp, rơi xuống trước mặt người chơi; nổ khi người chơi chạy tới */
   BOMB_HIT_HALF_LENGTH: 2.4,
   /** Súng phóng lựu: đạn bay chậm từ đúng vị trí xe cướp về phía người chơi (tốc độ tương đối m/s) */
-  ROCKET_REL_SPEED: 10,
+  /** Phóng lợn lao rất nhanh; bù lại cướp ngắm lâu hơn (biển cảnh báo nháy 3 lần trước) */
+  ROCKET_REL_SPEED: 42,
+  ROCKET_WINDUP_SEC: 0.9,
   ROCKET_Y: 1.0,
   ROCKET_HALF_WIDTH: 0.45,
   ROCKET_HALF_HEIGHT: 0.32,
@@ -176,7 +182,7 @@ export const STORAGE_KEYS = {
   CSGT_INTRO_SEEN: 'cd141.csgtIntroSeen',
 } as const;
 
-export type BuffType = 'csgt' | 'cscd' | 'vacuum';
+export type BuffType = 'csgt' | 'cscd' | 'vacuum' | 'double';
 
 export const BUFF = {
   /** CSGT — Dọn đường */
@@ -195,8 +201,13 @@ export const BUFF = {
   CSCD_POST_INVINCIBLE: 1.5,
   /** Khiên có thời hạn ở cả Casual và Endless (Endless +1s/cấp) */
   CSCD_BASE_DURATION: 20,
-  /** Xe CSCĐ chạy phía trước người chơi bao nhiêu mét */
-  CSCD_LEAD_Z: 3.4,
+  /**
+   * Khi có khiên: xe CSCĐ chiếm đúng vị trí xe chính (cầm khiên đỡ đòn),
+   * xe chính lùi lại phía sau bấy nhiêu mét (chỉ là hình ảnh, hitbox giữ nguyên).
+   */
+  CSCD_PLAYER_BACK_Z: 3.2,
+  /** Xe mình làm theo động tác của xe CSCĐ phía trước trễ bấy nhiêu giây (kiểu làn sóng) */
+  CSCD_FOLLOW_LAG: 0.24,
   /** 2 xe CSGT hộ tống: lệch ngang, nhỉnh lên trước, thời gian phóng tới */
   CSGT_ESCORT_SIDE_X: 1.55,
   CSGT_ESCORT_LEAD_Z: 2.4,
@@ -208,6 +219,10 @@ export const BUFF = {
   VACUUM_RADIUS: 15,
   VACUUM_PULL_SPEED: 34,
 
+  /** Nhân đôi tiền: mọi tờ tiền nhặt được x2 (cọc tiền trên đường tách đôi có hoạt ảnh) */
+  DOUBLE_BASE_DURATION: 15,
+  DOUBLE_MULTIPLIER: 2,
+
   /** Chu kỳ pity (giây) để tần suất xuất hiện ổn định & luôn gặp đủ 3 buff trong 120s */
   PITY: {
     CSGT_FIRST_SEC: 22,
@@ -216,6 +231,8 @@ export const BUFF = {
     CSCD_INTERVAL_SEC: 34,
     VACUUM_FIRST_SEC: 16,
     VACUUM_INTERVAL_SEC: 56,
+    DOUBLE_FIRST_SEC: 30,
+    DOUBLE_INTERVAL_SEC: 50,
   },
 
   /** Hitbox nhặt buff trên đường */
@@ -445,6 +462,28 @@ export const OBSTACLES = {
     accentColor: 0x29e3f0,
     multiLane: true,
   },
+  // Biển quảng cáo bị cướp tông sập, gác chéo ngang đường (chui)
+  fallenBillboard: {
+    avoid: 'slide',
+    width: 1.95,
+    height: 0.9,
+    length: 0.5,
+    yBottom: 1.05,
+    color: 0x1f2937,
+    accentColor: 0xff4d9d,
+    multiLane: true,
+  },
+  // Giàn giáo công trình bị cướp húc đổ: ống thép + ván nằm ngang đường (nhảy)
+  scaffoldDebris: {
+    avoid: 'jump',
+    width: 1.85,
+    height: 0.62,
+    length: 1.2,
+    yBottom: 0,
+    color: 0x9ca3af,
+    accentColor: 0x16a34a,
+    multiLane: true,
+  },
   // Xe tải có dốc sau: chạy lên dốc, lướt trên nóc thùng; tông hông / đầu cabin là thua
   rampTruck: {
     avoid: 'ramp',
@@ -478,7 +517,243 @@ export const OBSTACLES = {
     accentColor: 0xf5d90a,
     multiLane: true,
   },
+  // Ô tô con 4 chỗ (đổi làn)
+  sedan: {
+    avoid: 'lane',
+    width: 1.62,
+    height: 1.42,
+    length: 4.2,
+    yBottom: 0,
+    color: 0xe5e7eb,
+    accentColor: 0xff2a1f,
+    multiLane: false,
+  },
+  // Xe khách giường nằm (dài, cao — đổi làn)
+  coach: {
+    avoid: 'lane',
+    width: 1.9,
+    height: 3.0,
+    length: 8.4,
+    yBottom: 0,
+    color: 0xf8fafc,
+    accentColor: 0xdc2626,
+    multiLane: false,
+  },
+  // Người đi bộ sang đường: từ vỉa hè bước ra rồi khựng lại giữa làn (đổi làn)
+  pedestrian: {
+    avoid: 'lane',
+    width: 0.6,
+    height: 1.6,
+    length: 0.6,
+    yBottom: 0,
+    color: 0xf59e0b,
+    accentColor: 0xffffff,
+    multiLane: false,
+  },
+  // Chân cầu vượt (trụ bê tông chặn 1 làn); mặt cầu là cảnh `overpass`
+  overpassPillar: {
+    avoid: 'lane',
+    width: 1.5,
+    height: 5.6,
+    length: 1.4,
+    yBottom: 0,
+    color: 0x9ca3af,
+    accentColor: 0xf5d90a,
+    multiLane: false,
+  },
+  // Mặt cầu vượt bắc ngang trên cao (chỉ là cảnh). Trong segment JSON: { "type": "overpass", "lane": <làn trống> }
+  overpass: {
+    avoid: 'none',
+    width: 6.6,
+    height: 0,
+    length: 6,
+    yBottom: 0,
+    color: 0x9ca3af,
+    accentColor: 0xf5d90a,
+    multiLane: true,
+  },
 } as const satisfies Record<string, ObstacleSpec>;
+
+/** Biển cảnh báo cách né trên làn (nhảy / chui / né) */
+export const HAZARD = {
+  BLINK_COUNT: 3,
+  BLINK_PERIOD: 0.3,
+  /** Đặt phía trước người chơi bao nhiêu mét */
+  AHEAD: 15,
+} as const;
+
+/** Đồ họa nâng cao (bóng đổ, bloom, độ sâu trường ảnh) — bật/tắt trong Cài đặt */
+export const GRAPHICS = {
+  SHADOW_MAP_MEDIUM: 1024,
+  SHADOW_MAP_HIGH: 2048,
+  /** Hộp chiếu bóng quanh người chơi (mét) */
+  SHADOW_HALF_WIDTH: 14,
+  SHADOW_HALF_LENGTH: 34,
+  /** Vị trí đèn trăng so với người chơi */
+  SUN_OFFSET: [10, 26, 8] as const,
+  BLOOM_STRENGTH: 0.55,
+  BLOOM_RADIUS: 0.4,
+  BLOOM_THRESHOLD: 0.82,
+  /** DOF: tiêu điểm (m), khẩu độ & độ nhoè tối đa — nhẹ để không mỏi mắt */
+  DOF_FOCUS: 9,
+  DOF_APERTURE: 0.00025,
+  DOF_MAX_BLUR: 0.006,
+} as const;
+
+/** Người dân trên vỉa hè */
+export const CROWD = {
+  COUNT: 10,
+  SPAWN_MIN_AHEAD: 25,
+  SPAWN_MAX_AHEAD: 130,
+  RECYCLE_BEHIND: 12,
+  CHEER_DIST: 14,
+  ANIMATE_DIST: 60,
+  WALK_SPEED: 1.2,
+} as const;
+
+/**
+ * Link CLB: lần đầu ngã xe sẽ mời mở trang CLB; bấm mở → hồi sinh ngay và từ đó mỗi ván được 1 lần hồi sinh.
+ * Để trống URL = tắt tính năng. Có thể đặt lúc build bằng biến môi trường VITE_CLUB_URL (ưu tiên hơn).
+ */
+export const CLUB = {
+  URL: 'https://www.facebook.com/CLBLapTrinhTrenThietBiDiDong?action=like',
+  NAME: 'CLB Chiến Dịch 141',
+  /** Bất tử sau khi hồi sinh (giây) */
+  REVIVE_INVINCIBLE_SEC: 2.5,
+  /** Dọn vật cản phía trước khi hồi sinh (mét) */
+  REVIVE_CLEAR_AHEAD: 60,
+} as const;
+
+/** Viền phát sáng quanh vật thể (inverted hull) */
+export const OUTLINE = {
+  /** Đỏ: đồ nguy hiểm (thùng phuy, bom, phóng lợn, két bia) */
+  DANGER_COLOR: 0xff2a2a,
+  /** Xanh lá nhạt: vật phẩm buff */
+  BUFF_COLOR: 0x5cff8a,
+  THICKNESS: 0.045,
+  OPACITY: 0.85,
+  PULSE_SPEED: 7,
+  /** Vật cản segment được tô viền đỏ + báo biển cảnh báo khi tới gần */
+  DANGER_OBSTACLES: ['barrels'] as readonly string[],
+  /** Hiện biển cảnh báo khi còn cách vật nguy hiểm bấy nhiêu giây */
+  WARN_LEAD_SEC: 1.7,
+} as const;
+
+/** Nhịp cutscene & phụ đề */
+export const CUTSCENE = {
+  /** Kéo dài mọi shot (cho kịp đọc) */
+  PACE: 1.35,
+  /** Tốc độ đọc tối thiểu & thời gian đệm mỗi câu */
+  READ_CHARS_PER_SEC: 15,
+  READ_PAD_SEC: 1.0,
+  /** Tốc độ gõ chữ phụ đề */
+  TYPE_CHARS_PER_SEC: 45,
+  /** Nút Bỏ qua chỉ hoạt động sau bấy nhiêu giây (tránh lỡ tay khi đang vuốt / bấm húc) */
+  SKIP_ARM_SEC: 1.2,
+} as const;
+
+/** Âm thanh nhịp gameplay */
+export const SFX_TIMING = {
+  /** Còi hụ CSGT lặp lại trong lúc Dọn đường */
+  CSGT_SIREN_INTERVAL: 1.4,
+} as const;
+
+/** Thời tiết ngẫu nhiên mỗi ván */
+export const WEATHER = {
+  /** Trọng số chọn: quang đãng / mưa / giông có sét / sương mù */
+  WEIGHTS: { clear: 45, rain: 30, storm: 10, fog: 15 },
+  MAX_DROPS: 900,
+  FALL_SPEED: 26,
+  WIND: -2.5,
+  /** Vùng mưa quanh camera (mét) */
+  AREA_X: 14,
+  AREA_Y: 14,
+  AREA_Z_FRONT: -45,
+  AREA_Z_BACK: 4,
+  RAIN_SKY: 0x0e1424,
+  FOG_COLOR: 0x2a3248,
+  FOG_NEAR: 18,
+  FOG_FAR: 90,
+  LIGHTNING_MIN: 6,
+  LIGHTNING_MAX: 14,
+} as const;
+
+/**
+ * Bảng xếp hạng (mockapi.io). `:endpoint` được thay bằng ENDPOINT.
+ * Cần tạo resource tên ENDPOINT trên mockapi với các trường: playerId, name, score (number), mode, updatedAt (number).
+ */
+export const LEADERBOARD = {
+  BASE_URL: 'https://6b102056c997849d0c516db2.mockapi.io/:endpoint',
+  ENDPOINT: 'leaderboard',
+  TOP_LIMIT: 30,
+  TIMEOUT_MS: 8000,
+} as const;
+
+/** Nhịp tạm dừng: chơi tiếp thì thời gian chạy chậm 0,1 rồi tăng dần về 1 */
+export const PAUSE = {
+  RESUME_FROM: 0.1,
+  RESUME_RAMP_SEC: 1.4,
+} as const;
+
+/** Phố xuất phát: đồn công an + cảnh đời thường ở menu */
+export const MENU_SCENE = {
+  /** Đồn công an ở lề phải, phía sau vạch xuất phát */
+  STATION_Z: 16,
+  /** Xe CSHS đỗ sát lề trước cửa đồn */
+  BIKE_X: 2.3,
+  /** Mỗi góc máy menu giữ bao lâu & thời gian chuyển góc */
+  SHOT_SEC: 7,
+  BLEND_SEC: 1.8,
+} as const;
+
+/** Chế độ Tự chơi (bot) — không tính điểm */
+export const AUTOPILOT = {
+  /** Nhìn trước bao nhiêu giây đường chạy */
+  LOOK_SEC: 1.3,
+  /** Bắt đầu đổi làn khi vật chặn còn cách ~ giây */
+  LANE_REACT_SEC: 0.75,
+  JUMP_LEAD_SEC: 0.3,
+  SLIDE_LEAD_SEC: 0.26,
+  ACTION_COOLDOWN: 0.13,
+  MASH_INTERVAL: 0.15,
+} as const;
+
+/** Hiệu ứng hạt */
+export const FX = {
+  MAX_HOT: 500,
+  MAX_SOLID: 320,
+  MAX_SMOKE: 220,
+  /** Khoảng thời gian giữa 2 lần bắn tia lửa khi xe chui (cà gác chân xuống đường) */
+  SLIDE_SPARK_INTERVAL: 0.05,
+} as const;
+
+/** Giao thông chạy: xe chạy theo "điểm gặp" để độ công bằng của segment giữ nguyên */
+export const TRAFFIC = {
+  /**
+   * z = zThiếtKế + k·kẹp(zNgườiChơi − zThiếtKế): lúc người chơi chạy ngang qua, xe đúng vị trí thiết kế.
+   * Cùng chiều: k dương (xe chạy bằng ~22% tốc độ người chơi). Ngược chiều: k âm (lao tới).
+   */
+  K_SAME: 0.22,
+  K_ONCOMING: -0.35,
+  /** Xa hơn khoảng này xe đứng chờ (ẩn trong sương) */
+  ENGAGE_DIST: 70,
+  /** Sau khi đã vượt qua, ngừng tính quãng chạy thêm */
+  PASSED_DIST: -40,
+} as const;
+
+/** Người đi bộ sang đường */
+export const PEDESTRIAN = {
+  /** Bắt đầu bước ra khi người chơi còn cách ~2,2 giây */
+  TRIGGER_SEC: 2.2,
+  /** Thời gian bước từ mép vỉa hè vào giữa làn */
+  WALK_SEC: 1.5,
+} as const;
+
+/** Cầu vượt: sau chân cầu phải trống một khoảng để kịp thấy vật cản phía trước */
+export const OVERPASS = {
+  DECK_Y: 5.6,
+  MIN_CLEAR_AFTER: 28,
+} as const;
 
 /** Hình dạng xe tải (mét). Dốc ở đuôi (+Z, phía người chơi), cabin ở đầu (-Z) */
 export const TRUCK = {
@@ -502,25 +777,27 @@ export const CROSS = {
 
 /** Cướp thả đồ khi truy đuổi (Phase 1 / Endless Truy đuổi) */
 export const DROP = {
-  START_SEC: 14,
-  INTERVAL_MIN: 8,
-  INTERVAL_MAX: 12,
+  START_SEC: 12,
+  INTERVAL_MIN: 6,
+  INTERVAL_MAX: 9,
   /** Không thả đồ chồng lên vật cản segment trong bán kính này (m) */
   CLEAR_RADIUS: 10,
   /** Thời gian cột điện đổ xuống (giây) */
-  POLE_FALL_SEC: 0.6,
+  POLE_FALL_SEC: 0.85,
+  /** Dấu chấm than nháy ở chỗ sắp đổ trước khi vật xuất hiện (giây) */
+  WARN_LEAD_SEC: 0.9,
 } as const;
 
 /** Chế độ Endless: vòng = Truy đuổi 60s + Áp sát 30s */
 export const ENDLESS = {
   CHASE_SEC: 60,
   CLOSE_SEC: 30,
-  SPEED_BASE: 16,
+  SPEED_BASE: 18,
   SPEED_STEP: 2,
-  SPEED_CAP: 40,
-  THROW_BASE_SEC: 3.6,
+  SPEED_CAP: 44,
+  THROW_BASE_SEC: 2.8,
   THROW_DECAY: 0.9,
-  THROW_MIN_SEC: 1.5,
+  THROW_MIN_SEC: 1.2,
   BIOME_SWITCH_SEGMENTS: 4,
   /** Gap đầu mỗi pha Truy đuổi & tốc độ thu hẹp tự nhiên */
   CHASE_GAP_START: 110,
@@ -556,6 +833,15 @@ export const SEGMENT = {
   VALIDATE_MAX_SPEED: 28,
   /** Không lặp lại segment trong N lần gần nhất (khi đủ số lượng segment) */
   NO_REPEAT_HISTORY: 3,
+  /**
+   * Giãn segment theo tốc độ: trên STRETCH_REF_SPEED m/s, khoảng cách giữa các hàng vật cản
+   * nhân theo tốc độ / STRETCH_REF_SPEED (tối đa STRETCH_MAX) → thời gian phản xạ giữ nguyên khi chạy nhanh.
+   * Chuỗi xe tải giữ nguyên khoảng nối (vẫn nhảy nối nóc thùng được).
+   */
+  STRETCH_REF_SPEED: 24,
+  STRETCH_MAX: 1.6,
+  /** Làm tròn hệ số giãn theo bước này để dùng lại bản đã giãn (cache) */
+  STRETCH_STEP: 0.05,
 } as const;
 
 export const COLLISION = {
@@ -568,6 +854,14 @@ export const COLLISION = {
   /** Rung điện thoại khi thua (ms) */
   VIBRATE_CRASH_MS: 180,
   CAMERA_SHAKE_INTENSITY: 0.32,
+  /**
+   * Chạm nhẹ góc cạnh: đang đổi làn mà chỉ cạ mép vật cản (phần chồng ngang < GRAZE_X_RATIO bề ngang xe)
+   * → không thua, bật về làn cũ, choáng GRAZE_STUN_SEC giây (không nhận lệnh, tốc độ tụt còn GRAZE_SPEED_FACTOR rồi hồi dần)
+   */
+  GRAZE_X_RATIO: 0.45,
+  GRAZE_STUN_SEC: 0.5,
+  GRAZE_SPEED_FACTOR: 0.7,
+  VIBRATE_GRAZE_MS: 50,
 } as const;
 
 export const CAMERA = {
@@ -587,6 +881,8 @@ export const CAMERA = {
   FOLLOW_LERP: 10,
   /** Góc nghiêng nhẹ (roll, rad) của camera khi đổi làn */
   ROLL_MAX: 0.045,
+  /** Ngẩng máy quay lên thêm (độ) để thấy xa hơn */
+  PITCH_UP_DEG: 3,
   ROLL_LERP: 10,
   /** Camera kéo gần hơn ở Phase 2 (Áp sát) và Phase 3 (Đường đê) */
   PHASE2_OFFSET_Y: 3.6,
@@ -600,17 +896,17 @@ export const CAMERA = {
 export const RENDER = {
   MAX_PIXEL_RATIO: 2,
   /** Màu nền đêm xanh than theo tokens.css */
-  SKY_COLOR: 0x1c2a4f,
-  FOG_COLOR: 0x24345e,
+  SKY_COLOR: 0x111a33,
+  FOG_COLOR: 0x18223f,
   FOG_NEAR: 45,
   FOG_FAR: 165,
-  EXPOSURE: 1.25,
+  EXPOSURE: 1.0,
   HEMI_SKY: 0x9fb4ff,
   HEMI_GROUND: 0x3a3550,
-  HEMI_INTENSITY: 1.55,
-  AMBIENT_INTENSITY: 0.55,
+  HEMI_INTENSITY: 1.0,
+  AMBIENT_INTENSITY: 0.3,
   MOON_COLOR: 0xc7d4ff,
-  MOON_INTENSITY: 1.35,
+  MOON_INTENSITY: 0.95,
   /** Đèn pha xe máy phía trước (vàng ấm) */
   HEADLIGHT_COLOR: 0xffe49e,
   HEADLIGHT_INTENSITY: 26,

@@ -1,0 +1,97 @@
+{
+  "id": "residential-laundry-row",
+  "biome": "residential",
+  "difficulty": 2,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "clothesline",
+      "lane": 1,
+      "z": 12.1,
+      "lanes": [
+        1,
+        2
+      ]
+    },
+    {
+      "type": "sedan",
+      "lane": 0,
+      "z": 14.1
+    },
+    {
+      "type": "fallenBillboard",
+      "lane": 1,
+      "z": 36.5,
+      "lanes": [
+        1,
+        2
+      ]
+    },
+    {
+      "type": "bus",
+      "lane": 0,
+      "z": 39.3
+    },
+    {
+      "type": "lowBarrier",
+      "lane": 2,
+      "z": 62.1
+    },
+    {
+      "type": "brokenPole",
+      "lane": 1,
+      "z": 62.1
+    },
+    {
+      "type": "coach",
+      "lane": 0,
+      "z": 66.1
+    },
+    {
+      "type": "scaffoldDebris",
+      "lane": 0,
+      "z": 89.4,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    }
+  ],
+  "money": [
+    {
+      "lane": 2,
+      "z": 18.2,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 2,
+      "z": 44.4,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 2,
+      "z": 72.3,
+      "kind": "bundle"
+    },
+    {
+      "lane": 0,
+      "z": 92.0,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 111,
+      "kind": "stack"
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 0,
+      "z": 100.6
+    }
+  ]
+}

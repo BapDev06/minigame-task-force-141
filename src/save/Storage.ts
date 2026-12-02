@@ -1,11 +1,33 @@
 import { BUFF, STORAGE_KEYS, UPGRADE, type BuffType } from '../config';
 
-export type GraphicsQuality = 'high' | 'low';
+export type GraphicsQuality = 'low' | 'medium' | 'high';
 
 export interface SaveSettings {
   muted: boolean;
   vibrate: boolean;
   quality: GraphicsQuality;
+  /** Bóng đổ động */
+  shadows: boolean;
+  /** Toả sáng đèn neon / đèn xe */
+  bloom: boolean;
+  /** Độ sâu trường ảnh (xa mờ) */
+  dof: boolean;
+  /** Mẹo: game tự chơi (không tính điểm) */
+  autoPlay: boolean;
+}
+
+/** Hồ sơ cán bộ cho bảng xếp hạng: tên có thể trùng, id sinh theo timestamp */
+export interface SaveProfile {
+  playerId: string;
+  name: string;
+}
+
+/** Tiến độ nhiệm vụ hằng ngày */
+export interface SaveDaily {
+  date: string;
+  ids: string[];
+  progress: Record<string, number>;
+  claimed: string[];
 }
 
 export interface SaveData {
@@ -16,21 +38,48 @@ export interface SaveData {
   bestDistance: number;
   csgtIntroSeen: boolean;
   tutorialSeen: boolean;
+  /** Đã mở trang CLB → mỗi ván được 1 lần hồi sinh miễn phí */
+  clubPerk: boolean;
+  /** Đã hiện lời mời CLB (chỉ mời 1 lần) */
+  clubPromptShown: boolean;
   playCount: number;
   settings: SaveSettings;
+  profile: SaveProfile;
+  /** Điểm cao nhất mọi chế độ (để đẩy lên bảng xếp hạng) */
+  bestOverall: { score: number; mode: string };
+  /** Thống kê tích lũy (thành tựu) */
+  stats: Record<string, number>;
+  daily: SaveDaily;
+  achievementsClaimed: string[];
+}
+
+function isTouchDevice(): boolean {
+  try {
+    return window.matchMedia?.('(pointer: coarse)').matches ?? false;
+  } catch {
+    return false;
+  }
 }
 
 function defaultSave(): SaveData {
   return {
     version: STORAGE_KEYS.SAVE_VERSION,
     wallet: 0,
-    upgrades: { csgt: 0, cscd: 0, vacuum: 0 },
+    upgrades: { csgt: 0, cscd: 0, vacuum: 0, double: 0 },
     bestScoreCasual: 0,
     bestDistance: 0,
     csgtIntroSeen: false,
     tutorialSeen: false,
+    clubPerk: false,
+    clubPromptShown: false,
     playCount: 0,
-    settings: { muted: false, vibrate: true, quality: 'high' },
+    // Điện thoại (cảm ứng): mặc định tắt bóng đổ để giữ 60fps; máy tính bật sẵn
+    settings: { muted: false, vibrate: true, quality: 'medium', shadows: !isTouchDevice(), bloom: true, dof: false, autoPlay: false },
+    profile: { playerId: '', name: '' },
+    bestOverall: { score: 0, mode: '' },
+    stats: {},
+    daily: { date: '', ids: [], progress: {}, claimed: [] },
+    achievementsClaimed: [],
   };
 }
 
@@ -49,6 +98,18 @@ function safeInt(value: unknown, min = 0, max = Number.MAX_SAFE_INTEGER): number
   return Math.max(min, Math.min(max, Math.floor(n)));
 }
 
+function numberRecord(v: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (v && typeof v === 'object') {
+    for (const [k, n] of Object.entries(v as Record<string, unknown>)) if (typeof n === 'number' && Number.isFinite(n)) out[k] = n;
+  }
+  return out;
+}
+
+function stringList(v: unknown): string[] {
+  return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+}
+
 /** Chuẩn hóa dữ liệu đọc được (thiếu trường / sai kiểu → dùng mặc định) */
 function sanitize(raw: Partial<SaveData>): SaveData {
   const d = defaultSave();
@@ -61,17 +122,40 @@ function sanitize(raw: Partial<SaveData>): SaveData {
       csgt: safeInt(up.csgt, 0, UPGRADE.MAX_LEVEL),
       cscd: safeInt(up.cscd, 0, UPGRADE.MAX_LEVEL),
       vacuum: safeInt(up.vacuum, 0, UPGRADE.MAX_LEVEL),
+      double: safeInt(up.double, 0, UPGRADE.MAX_LEVEL),
     },
     bestScoreCasual: safeInt(raw.bestScoreCasual),
     bestDistance: safeInt(raw.bestDistance),
     csgtIntroSeen: raw.csgtIntroSeen === true,
     tutorialSeen: raw.tutorialSeen === true,
+    clubPerk: raw.clubPerk === true,
+    clubPromptShown: raw.clubPromptShown === true,
     playCount: safeInt(raw.playCount),
     settings: {
       muted: st.muted === true,
       vibrate: st.vibrate !== false,
-      quality: st.quality === 'low' ? 'low' : d.settings.quality,
+      quality: st.quality === 'low' || st.quality === 'medium' || st.quality === 'high' ? st.quality : d.settings.quality,
+      shadows: typeof st.shadows === 'boolean' ? st.shadows : d.settings.shadows,
+      bloom: typeof st.bloom === 'boolean' ? st.bloom : d.settings.bloom,
+      dof: typeof st.dof === 'boolean' ? st.dof : d.settings.dof,
+      autoPlay: st.autoPlay === true,
     },
+    profile: {
+      playerId: typeof raw.profile?.playerId === 'string' ? raw.profile.playerId : '',
+      name: typeof raw.profile?.name === 'string' ? raw.profile.name.slice(0, 24) : '',
+    },
+    bestOverall: {
+      score: safeInt(raw.bestOverall?.score),
+      mode: typeof raw.bestOverall?.mode === 'string' ? raw.bestOverall.mode : '',
+    },
+    stats: numberRecord(raw.stats),
+    daily: {
+      date: typeof raw.daily?.date === 'string' ? raw.daily.date : '',
+      ids: stringList(raw.daily?.ids),
+      progress: numberRecord(raw.daily?.progress),
+      claimed: stringList(raw.daily?.claimed),
+    },
+    achievementsClaimed: stringList(raw.achievementsClaimed),
   };
 }
 
@@ -126,7 +210,8 @@ export const Storage = {
     load();
   },
 
-  get data(): Readonly<SaveData> {
+  /** Dữ liệu save (các hệ thống nội bộ có thể sửa rồi gọi save()) */
+  get data(): SaveData {
     return load();
   },
 
@@ -184,6 +269,27 @@ export const Storage = {
     persist();
   },
 
+  hasClubPerk(): boolean {
+    return load().clubPerk;
+  },
+
+  /** Bấm mở trang CLB: nhận quà hồi sinh và không mời lại nữa */
+  grantClubPerk(): void {
+    const s = load();
+    s.clubPerk = true;
+    s.clubPromptShown = true;
+    persist();
+  },
+
+  hasShownClubPrompt(): boolean {
+    return load().clubPromptShown;
+  },
+
+  markClubPromptShown(): void {
+    load().clubPromptShown = true;
+    persist();
+  },
+
   hasSeenTutorial(): boolean {
     return load().tutorialSeen;
   },
@@ -206,6 +312,36 @@ export const Storage = {
     const s = load();
     if (meters <= s.bestDistance) return false;
     s.bestDistance = Math.floor(meters);
+    persist();
+    return true;
+  },
+
+  /** Ghi lại sau khi các hệ thống (nhiệm vụ, thành tựu) sửa trực tiếp vào data */
+  save(): void {
+    persist();
+  },
+
+  /** Hồ sơ cán bộ; tự sinh id theo timestamp lần đầu */
+  getProfile(): Readonly<SaveProfile> {
+    const s = load();
+    if (!s.profile.playerId) {
+      s.profile.playerId = `cb-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e6).toString(36)}`;
+      persist();
+    }
+    return s.profile;
+  },
+
+  setProfileName(name: string): void {
+    this.getProfile();
+    load().profile.name = name.trim().slice(0, 24);
+    persist();
+  },
+
+  /** Ghi điểm cao nhất mọi chế độ; trả về true nếu là kỷ lục mới */
+  submitOverall(score: number, mode: string): boolean {
+    const s = load();
+    if (score <= s.bestOverall.score) return false;
+    s.bestOverall = { score: Math.floor(score), mode };
     persist();
     return true;
   },

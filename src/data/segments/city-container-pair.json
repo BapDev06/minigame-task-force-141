@@ -1,0 +1,240 @@
+{
+  "id": "city-container-pair",
+  "biome": "city",
+  "difficulty": 3,
+  "length": 240,
+  "obstacles": [
+    {
+      "type": "rampTruck",
+      "lane": 1,
+      "z": 18.8
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 34.1
+    },
+    {
+      "type": "rampTruck",
+      "lane": 2,
+      "z": 24.0
+    },
+    {
+      "type": "containerTruck",
+      "lane": 2,
+      "z": 39.3
+    },
+    {
+      "type": "containerTruck",
+      "lane": 2,
+      "z": 53.7
+    },
+    {
+      "type": "containerTruck",
+      "lane": 2,
+      "z": 66.9
+    },
+    {
+      "type": "streetVendor",
+      "lane": 0,
+      "z": 21.2
+    },
+    {
+      "type": "barrels",
+      "lane": 0,
+      "z": 38.1
+    },
+    {
+      "type": "boomGate",
+      "lane": 0,
+      "z": 52.0
+    },
+    {
+      "type": "hangingSign",
+      "lane": 0,
+      "z": 69.0
+    },
+    {
+      "type": "rampTruck",
+      "lane": 0,
+      "z": 98.9
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 114.0
+    },
+    {
+      "type": "rampTruck",
+      "lane": 1,
+      "z": 104.4
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 119.9
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 134.0
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 147.2
+    },
+    {
+      "type": "streetVendor",
+      "lane": 2,
+      "z": 99.9
+    },
+    {
+      "type": "boomGate",
+      "lane": 2,
+      "z": 113.7
+    },
+    {
+      "type": "barrels",
+      "lane": 2,
+      "z": 130.4
+    },
+    {
+      "type": "pothole",
+      "lane": 2,
+      "z": 145.1
+    },
+    {
+      "type": "rampTruck",
+      "lane": 0,
+      "z": 176.9
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 192.1
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 206.3
+    },
+    {
+      "type": "rampTruck",
+      "lane": 2,
+      "z": 188.2
+    },
+    {
+      "type": "containerTruck",
+      "lane": 2,
+      "z": 203.0
+    },
+    {
+      "type": "containerTruck",
+      "lane": 2,
+      "z": 217.0
+    },
+    {
+      "type": "lowBarrier",
+      "lane": 1,
+      "z": 176.0
+    },
+    {
+      "type": "streetVendor",
+      "lane": 1,
+      "z": 193.4
+    },
+    {
+      "type": "hangingSign",
+      "lane": 1,
+      "z": 207.4
+    }
+  ],
+  "money": [
+    {
+      "lane": 1,
+      "z": 15.0,
+      "kind": "trail",
+      "count": 6
+    },
+    {
+      "lane": 2,
+      "z": 20.2,
+      "kind": "trail",
+      "count": 6
+    },
+    {
+      "lane": 2,
+      "z": 38.8,
+      "kind": "bundle"
+    },
+    {
+      "lane": 0,
+      "z": 6.0,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 0,
+      "z": 95.1,
+      "kind": "trail",
+      "count": 6
+    },
+    {
+      "lane": 1,
+      "z": 100.6,
+      "kind": "trail",
+      "count": 6
+    },
+    {
+      "lane": 1,
+      "z": 119.2,
+      "kind": "bundle"
+    },
+    {
+      "lane": 2,
+      "z": 86.1,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 0,
+      "z": 173.1,
+      "kind": "trail",
+      "count": 6
+    },
+    {
+      "lane": 0,
+      "z": 191.7,
+      "kind": "bundle"
+    },
+    {
+      "lane": 2,
+      "z": 184.4,
+      "kind": "trail",
+      "count": 6
+    },
+    {
+      "lane": 2,
+      "z": 203.0,
+      "kind": "bundle"
+    },
+    {
+      "lane": 1,
+      "z": 164.1,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 1,
+      "z": 231,
+      "kind": "stack"
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 2,
+      "z": 161.5
+    }
+  ]
+}

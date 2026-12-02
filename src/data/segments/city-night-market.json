@@ -1,0 +1,107 @@
+{
+  "id": "city-night-market",
+  "biome": "city",
+  "difficulty": 2,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "barrels",
+      "lane": 1,
+      "z": 12.4,
+      "lanes": [
+        1,
+        2
+      ]
+    },
+    {
+      "type": "motorbike",
+      "lane": 0,
+      "z": 13.0
+    },
+    {
+      "type": "pothole",
+      "lane": 0,
+      "z": 36.6
+    },
+    {
+      "type": "fallenBillboard",
+      "lane": 1,
+      "z": 36.0
+    },
+    {
+      "type": "motorbike",
+      "lane": 2,
+      "z": 36.8
+    },
+    {
+      "type": "barrels",
+      "lane": 1,
+      "z": 59.2
+    },
+    {
+      "type": "brokenPole",
+      "lane": 0,
+      "z": 59.0
+    },
+    {
+      "type": "taxi",
+      "lane": 2,
+      "z": 60.7
+    },
+    {
+      "type": "taxi",
+      "lane": 2,
+      "z": 86.6
+    },
+    {
+      "type": "bus",
+      "lane": 0,
+      "z": 87.7
+    },
+    {
+      "type": "pothole",
+      "lane": 1,
+      "z": 85.4
+    }
+  ],
+  "money": [
+    {
+      "lane": 1,
+      "z": 16.0,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 0,
+      "z": 39.8,
+      "kind": "trail",
+      "count": 5
+    },
+    {
+      "lane": 1,
+      "z": 64.7,
+      "kind": "trail",
+      "count": 5
+    },
+    {
+      "lane": 1,
+      "z": 92.8,
+      "kind": "bundle"
+    },
+    {
+      "lane": 1,
+      "z": 111,
+      "kind": "stack"
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 0,
+      "z": 48.2
+    },
+    {
+      "lane": 1,
+      "z": 100.8
+    }
+  ]
+}

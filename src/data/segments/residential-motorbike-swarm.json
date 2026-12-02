@@ -1,0 +1,93 @@
+{
+  "id": "residential-motorbike-swarm",
+  "biome": "residential",
+  "difficulty": 3,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "fallenBillboard",
+      "lane": 0,
+      "z": 12.2,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "type": "sedan",
+      "lane": 2,
+      "z": 32.4
+    },
+    {
+      "type": "bus",
+      "lane": 1,
+      "z": 33.4
+    },
+    {
+      "type": "sedan",
+      "lane": 1,
+      "z": 56.1
+    },
+    {
+      "type": "bus",
+      "lane": 2,
+      "z": 57.1
+    },
+    {
+      "type": "cargoTricycle",
+      "lane": 0,
+      "z": 79.9
+    },
+    {
+      "type": "taxi",
+      "lane": 2,
+      "z": 80.3
+    },
+    {
+      "type": "streetVendor",
+      "lane": 1,
+      "z": 79.0
+    }
+  ],
+  "money": [
+    {
+      "lane": 2,
+      "z": 14.5,
+      "kind": "bundle"
+    },
+    {
+      "lane": 0,
+      "z": 38.5,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 62.2,
+      "kind": "trail",
+      "count": 5
+    },
+    {
+      "lane": 1,
+      "z": 84.3,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 111,
+      "kind": "stack"
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 2,
+      "z": 21.4
+    },
+    {
+      "lane": 0,
+      "z": 45.2
+    }
+  ]
+}

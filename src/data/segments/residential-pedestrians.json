@@ -1,0 +1,65 @@
+{
+  "id": "residential-pedestrians",
+  "biome": "residential",
+  "difficulty": 2,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "pedestrian",
+      "lane": 1,
+      "z": 24,
+      "enter": "left"
+    },
+    {
+      "type": "pothole",
+      "lane": 2,
+      "z": 24
+    },
+    {
+      "type": "streetVendor",
+      "lane": 0,
+      "z": 50
+    },
+    {
+      "type": "pedestrian",
+      "lane": 1,
+      "z": 74,
+      "enter": "right"
+    },
+    {
+      "type": "clothesline",
+      "lane": 0,
+      "z": 100,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    }
+  ],
+  "money": [
+    {
+      "lane": 0,
+      "z": 50,
+      "kind": "bundle"
+    },
+    {
+      "lane": 0,
+      "z": 70,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 100,
+      "kind": "trail",
+      "count": 3
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 2,
+      "z": 60
+    }
+  ]
+}

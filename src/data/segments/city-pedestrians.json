@@ -1,0 +1,50 @@
+{
+  "id": "city-pedestrians",
+  "biome": "city",
+  "difficulty": 1,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "pedestrian",
+      "lane": 0,
+      "z": 26,
+      "enter": "left"
+    },
+    {
+      "type": "sedan",
+      "lane": 2,
+      "z": 50
+    },
+    {
+      "type": "pedestrian",
+      "lane": 2,
+      "z": 76,
+      "enter": "right"
+    },
+    {
+      "type": "pothole",
+      "lane": 1,
+      "z": 100
+    }
+  ],
+  "money": [
+    {
+      "lane": 1,
+      "z": 20,
+      "kind": "trail",
+      "count": 5
+    },
+    {
+      "lane": 0,
+      "z": 76,
+      "kind": "trail",
+      "count": 4
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 1,
+      "z": 52
+    }
+  ]
+}

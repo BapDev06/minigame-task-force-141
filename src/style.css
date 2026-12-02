@@ -37,10 +37,11 @@ body,
 
 .hud-topbar {
   display: grid;
-  grid-template-columns: 1fr auto;
+  /* Cột đầu chừa chỗ cho nút tạm dừng (nút fixed nằm đúng ô này, không đè điểm / đồng hồ) */
+  grid-template-columns: 38px 1fr auto;
   grid-template-areas:
-    'gap gap'
-    'clock stats';
+    'pause gap gap'
+    'clock clock stats';
   align-items: center;
   gap: 6px 8px;
   padding: max(10px, env(safe-area-inset-top)) 10px 0;
@@ -873,4 +874,201 @@ body,
   font-size: 0.8rem;
   opacity: 0.75;
   text-align: center;
+}
+
+/* ===== Huy hiệu buff: icon SVG + viền tròn đếm lùi ===== */
+.buff-badge {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: rgba(11, 16, 32, 0.72);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5), 0 0 14px color-mix(in srgb, var(--buff-color, #fff) 45%, transparent);
+  transition: opacity 0.2s;
+}
+.buff-badge.hidden {
+  display: none;
+}
+.buff-badge.paused {
+  opacity: 0.4;
+}
+.buff-badge.ending {
+  animation: buff-blink 0.4s steps(2) infinite;
+}
+@keyframes buff-blink {
+  50% {
+    opacity: 0.45;
+  }
+}
+.buff-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.buff-ring-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.15);
+  stroke-width: 4;
+}
+.buff-ring-fill {
+  fill: none;
+  stroke: var(--buff-color, #fff);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.buff-badge-icon {
+  position: absolute;
+  inset: 14px;
+}
+.buff-badge-icon svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Hộp mời hồi sinh / ghé CLB */
+.revive-card {
+  max-width: 360px;
+  text-align: center;
+}
+.revive-overlay {
+  z-index: 60;
+}
+
+/* ===== Cutscene điện ảnh: letterbox mỏng, thẻ tiêu đề, phụ đề gọn ===== */
+.cine-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  pointer-events: none;
+}
+.cine-overlay.hidden {
+  display: none;
+}
+.cine-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 9vh;
+  background: #000;
+  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.cine-bar.top {
+  top: 0;
+  transform: translateY(-100%);
+}
+.cine-bar.bottom {
+  bottom: 0;
+  transform: translateY(100%);
+}
+.cine-overlay.show .cine-bar {
+  transform: translateY(0);
+}
+.cine-title {
+  position: absolute;
+  top: 42%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: 'Anton SC', Impact, sans-serif;
+  font-size: clamp(30px, 9vw, 64px);
+  letter-spacing: 0.06em;
+  color: #fff;
+  text-shadow: 0 0 18px rgba(245, 217, 10, 0.6), 0 3px 0 #000;
+  opacity: 0;
+}
+.cine-title.pop {
+  animation: cine-title 2.4s ease-out forwards;
+}
+@keyframes cine-title {
+  0% {
+    opacity: 0;
+    transform: scale(1.25);
+    letter-spacing: 0.3em;
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1);
+    letter-spacing: 0.06em;
+  }
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+.cine-sub {
+  position: absolute;
+  left: 50%;
+  bottom: calc(9vh + 14px);
+  transform: translateX(-50%);
+  width: min(88vw, 620px);
+  text-align: center;
+}
+.cine-speaker {
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 2px 10px;
+  border-radius: 4px;
+  background: #e23b2e;
+  color: #fff;
+  font-family: 'Anton SC', Impact, sans-serif;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.cine-speaker.hidden {
+  display: none;
+}
+.cine-line {
+  color: #fff;
+  font-size: clamp(14px, 3.8vw, 18px);
+  font-weight: 600;
+  line-height: 1.35;
+  text-shadow: 0 2px 6px #000, 0 0 2px #000;
+  min-height: 1.35em;
+}
+.cine-skip {
+  position: absolute;
+  top: calc(9vh + 10px);
+  right: 12px;
+  pointer-events: auto;
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  color: rgba(255, 255, 255, 0.45);
+  font: inherit;
+  font-size: 12px;
+  transition: color 0.3s, border-color 0.3s;
+}
+.cine-skip.armed {
+  color: #fff;
+  border-color: #fff;
+}
+.cine-skip.hidden {
+  display: none;
+}
+
+.cine-flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+  pointer-events: none;
+}
+.cine-flash.go {
+  animation: cine-flash 0.7s ease-out;
+}
+@keyframes cine-flash {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }

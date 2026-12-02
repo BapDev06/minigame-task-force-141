@@ -1,0 +1,288 @@
+import type { BuffType } from '../config';
+import { CREDITS } from '../data/credits';
+import { Storage, type SaveSettings } from '../save/Storage';
+import { LeaderboardApi, LeaderboardError } from '../services/LeaderboardApi';
+import { MissionSystem, type MissionView } from '../systems/MissionSystem';
+import { UpgradeSystem, type GameMode } from '../systems/UpgradeSystem';
+import { BUFF_COLORS, iconSvg } from './icons';
+import { button, el, num, UiSound, vnd } from './kit';
+import type { Modal } from './Modal';
+import { uiIcon } from './uiIcons';
+
+/** Nội dung các hộp thoại của menu (mỗi hàm dựng 1 thân hộp thoại) */
+
+const BUFF_META: ReadonlyArray<{ id: BuffType; name: string; desc: string }> = [
+  { id: 'csgt', name: 'CSGT Dọn đường', desc: 'Tăng tốc, bất tử, đẩy vật cản dạt lề' },
+  { id: 'cscd', name: 'Khiên CSCĐ', desc: 'Xe CSCĐ cầm khiên đỡ 1 va chạm' },
+  { id: 'vacuum', name: 'Máy hút bụi', desc: 'Hút tiền 3 làn bán kính 15 m' },
+  { id: 'double', name: 'Nhân đôi tiền', desc: 'Mọi tờ tiền nhặt được x2' },
+];
+
+// ===== Chọn chế độ =====
+export function playModePanel(onPick: (mode: GameMode) => void): HTMLElement {
+  const wrap = el('div', 'mode-grid');
+  const data = Storage.data;
+  const card = (mode: GameMode, title: string, sub: string, best: string, icon: 'flag' | 'infinity'): HTMLElement => {
+    const c = el('button', `mode-card mode-${mode}`);
+    c.type = 'button';
+    c.innerHTML =
+      `<div class="mode-ico">${uiIcon(icon, 34)}</div><div class="mode-name">${title}</div>` +
+      `<div class="mode-sub">${sub}</div><div class="mode-best">${best}</div>`;
+    c.addEventListener('click', () => {
+      UiSound.click();
+      onPick(mode);
+    });
+    return c;
+  };
+  wrap.append(
+    card('casual', 'THƯỜNG', 'Truy đuổi theo cốt truyện, bắt gọn tên cướp', `Kỷ lục ${num(data.bestScoreCasual)} điểm`, 'flag'),
+    card('endless', 'ENDLESS', 'Chạy vô tận, áp dụng nâng cấp buff', `Kỷ lục ${num(data.bestDistance)} m`, 'infinity'),
+  );
+  return wrap;
+}
+
+// ===== Cài đặt =====
+export function settingsPanel(onChange: (s: Readonly<SaveSettings>) => void): HTMLElement {
+  const wrap = el('div', 'settings-list');
+  const render = (): void => {
+    const s = Storage.getSettings();
+    wrap.replaceChildren();
+    const row = (label: string, value: string, act: () => void, disabled = false): void => {
+      const r = el('button', `set-row${disabled ? ' disabled' : ''}`);
+      r.type = 'button';
+      r.innerHTML = `<span>${label}</span><b>${value}</b>`;
+      r.disabled = disabled;
+      r.addEventListener('click', () => {
+        UiSound.click();
+        act();
+        onChange(Storage.getSettings());
+        render();
+      });
+      wrap.appendChild(r);
+    };
+    const low = s.quality === 'low';
+    const qLabel = { low: 'THẤP', medium: 'VỪA', high: 'CAO' } as const;
+    const order = ['low', 'medium', 'high'] as const;
+    row('Âm thanh', s.muted ? 'TẮT' : 'BẬT', () => Storage.updateSettings({ muted: !s.muted }));
+    row('Rung phản hồi', s.vibrate ? 'BẬT' : 'TẮT', () => Storage.updateSettings({ vibrate: !s.vibrate }));
+    row('Đồ họa', qLabel[s.quality], () => Storage.updateSettings({ quality: order[(order.indexOf(s.quality) + 1) % 3] }));
+    row('Bóng đổ', low ? '—' : s.shadows ? 'BẬT' : 'TẮT', () => Storage.updateSettings({ shadows: !s.shadows }), low);
+    row('Toả sáng', low ? '—' : s.bloom ? 'BẬT' : 'TẮT', () => Storage.updateSettings({ bloom: !s.bloom }), low);
+    row('Độ sâu trường ảnh', low ? '—' : s.dof ? 'BẬT' : 'TẮT', () => Storage.updateSettings({ dof: !s.dof }), low);
+    row('Mẹo: Tự chơi (không tính điểm)', s.autoPlay ? 'BẬT' : 'TẮT', () => Storage.updateSettings({ autoPlay: !s.autoPlay }));
+  };
+  render();
+  return wrap;
+}
+
+// ===== Nâng cấp =====
+export function upgradePanel(onWalletChange: () => void): HTMLElement {
+  const wrap = el('div', 'upg-list');
+  const render = (): void => {
+    wrap.replaceChildren(el('div', 'upg-wallet', `${uiIcon('coins', 18)} ${vnd(Storage.getWallet())}`), el('p', 'upg-note', 'Chỉ áp dụng trong Endless — Thường luôn dùng mức gốc.'));
+    for (const c of UpgradeSystem.getCards()) {
+      const meta = BUFF_META.find((m) => m.id === c.buff);
+      if (!meta) continue;
+      const color = BUFF_COLORS[c.buff];
+      const item = el('div', 'upg-item');
+      item.style.setProperty('--c', color);
+      const pips = Array.from({ length: c.maxLevel }, (_, i) => `<i class="${i < c.level ? 'on' : ''}"></i>`).join('');
+      const dur = c.nextDurationSec === null ? `${c.currentDurationSec}s · tối đa` : `${c.currentDurationSec}s → <b>${c.nextDurationSec}s</b>`;
+      item.innerHTML =
+        `<div class="upg-ico">${iconSvg(c.buff, color)}</div>` +
+        `<div class="upg-info"><div class="upg-name">${meta.name} <small>Cấp ${c.level}</small></div>` +
+        `<div class="upg-pips">${pips}</div><div class="upg-desc">${meta.desc} · ${dur}</div></div>`;
+      const buy = el('button', 'ui-btn ui-btn-primary upg-buy');
+      buy.type = 'button';
+      buy.textContent = c.nextCost === null ? 'MAX' : vnd(c.nextCost);
+      buy.disabled = c.nextCost === null || !c.canAfford;
+      buy.addEventListener('click', () => {
+        if (UpgradeSystem.buy(c.buff)) {
+          UiSound.coin();
+          onWalletChange();
+          render();
+        }
+      });
+      item.appendChild(buy);
+      wrap.appendChild(item);
+    }
+  };
+  render();
+  return wrap;
+}
+
+// ===== Nhiệm vụ & thành tựu =====
+export function missionsPanel(onWalletChange: () => void): HTMLElement {
+  const wrap = el('div', 'mis-wrap');
+  let tab: 'daily' | 'ach' = 'daily';
+  const render = (): void => {
+    wrap.replaceChildren();
+    const tabs = el('div', 'ui-tabs');
+    for (const [id, label] of [
+      ['daily', 'Hằng ngày'],
+      ['ach', 'Thành tựu'],
+    ] as const) {
+      const t = el('button', `ui-tab${tab === id ? ' active' : ''}`, label);
+      t.type = 'button';
+      t.addEventListener('click', () => {
+        UiSound.click();
+        tab = id;
+        render();
+      });
+      tabs.appendChild(t);
+    }
+    wrap.appendChild(tabs);
+    const list: MissionView[] = tab === 'daily' ? MissionSystem.daily() : MissionSystem.achievements();
+    if (tab === 'daily') wrap.appendChild(el('p', 'mis-hint', 'Làm mới lúc 0h mỗi ngày'));
+    for (const m of list) {
+      const row = el('div', `mis-row${m.claimed ? ' claimed' : m.done ? ' done' : ''}`);
+      const pct = Math.round((m.progress / m.target) * 100);
+      row.innerHTML =
+        `<div class="mis-ico">${uiIcon(tab === 'daily' ? 'missions' : 'award', 22)}</div>` +
+        `<div class="mis-info"><div class="mis-text">${m.text}</div>` +
+        `<div class="mis-bar"><i style="width:${pct}%"></i></div>` +
+        `<div class="mis-prog">${num(m.progress)} / ${num(m.target)}</div></div>`;
+      const btn = el('button', 'ui-btn ui-btn-primary mis-claim');
+      btn.type = 'button';
+      btn.innerHTML = m.claimed ? 'ĐÃ NHẬN' : `${uiIcon('gift', 16)} ${vnd(m.reward)}`;
+      btn.disabled = !m.done || m.claimed;
+      btn.addEventListener('click', () => {
+        const got = MissionSystem.claim(m.id);
+        if (got > 0) {
+          UiSound.stamp();
+          UiSound.coin();
+          onWalletChange();
+          render();
+        }
+      });
+      row.appendChild(btn);
+      wrap.appendChild(row);
+    }
+  };
+  render();
+  return wrap;
+}
+
+// ===== Bảng xếp hạng =====
+export function leaderboardPanel(onRename: () => void): HTMLElement {
+  const wrap = el('div', 'lb-wrap');
+  const me = Storage.getProfile();
+  const best = Storage.data.bestOverall;
+  const mine = el('div', 'lb-me');
+  mine.innerHTML =
+    `<div>${uiIcon('user', 18)} <b>${me.name || 'Chưa đặt tên'}</b></div>` +
+    `<div>Kỷ lục: <b>${num(best.score)}</b> ${best.mode ? `<span class="lb-mode ${best.mode}">${best.mode === 'endless' ? 'ENDLESS' : 'THƯỜNG'}</span>` : ''}</div>`;
+  const rename = button('Đổi tên', onRename, 'ghost', 'pencil');
+  mine.appendChild(rename);
+  const list = el('div', 'lb-list', '<div class="lb-loading">Đang tải bảng xếp hạng...</div>');
+  wrap.append(mine, list);
+
+  void (async () => {
+    try {
+      // Đẩy điểm mới nhất (nếu có) trước khi tải danh sách
+      if (me.name && best.score > 0) await LeaderboardApi.submitBest().catch(() => null);
+      const top = await LeaderboardApi.top();
+      if (top.length === 0) {
+        list.innerHTML = '<div class="lb-loading">Chưa có ai trên bảng. Hãy là người đầu tiên!</div>';
+        return;
+      }
+      list.replaceChildren(
+        ...top.map((e, i) => {
+          const r = el('div', `lb-row${e.playerId === me.playerId ? ' me' : ''}${i < 3 ? ` top${i + 1}` : ''}`);
+          r.innerHTML =
+            `<span class="lb-rank">${i + 1}</span><span class="lb-name">${escapeHtml(e.name)}</span>` +
+            `<span class="lb-mode ${e.mode}">${e.mode === 'endless' ? 'E' : 'T'}</span><span class="lb-score">${num(e.score)}</span>`;
+          return r;
+        }),
+      );
+    } catch (err) {
+      list.innerHTML = `<div class="lb-loading">${err instanceof LeaderboardError ? err.message : 'Không tải được bảng xếp hạng'}</div>`;
+    }
+  })();
+  return wrap;
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c);
+}
+
+// ===== Đặt tên cán bộ =====
+const NAME_PARTS = {
+  first: ['Thượng úy', 'Trung úy', 'Đại úy', 'Thiếu tá', 'Chiến sĩ', 'Cán bộ'],
+  last: ['Hùng', 'Dũng', 'Tuấn', 'Lan', 'Mai', 'Nam', 'Hải', 'Linh', 'Quân', 'Bảo', 'Cáo Vàng', 'Phong'],
+};
+
+export function namePanel(onDone: (name: string) => void): HTMLElement {
+  const wrap = el('div', 'name-wrap');
+  wrap.appendChild(el('p', 'name-hint', 'Tên hiển thị trên bảng xếp hạng (được trùng tên, mỗi máy là 1 cán bộ riêng).'));
+  const row = el('div', 'name-row');
+  const input = el('input', 'name-input');
+  input.maxLength = 24;
+  input.placeholder = 'VD: Thượng úy Hùng';
+  input.value = Storage.getProfile().name;
+  const dice = el('button', 'ui-icon-btn', uiIcon('dice', 20));
+  dice.type = 'button';
+  dice.title = 'Tên ngẫu nhiên';
+  dice.addEventListener('click', () => {
+    UiSound.click();
+    const pick = <T>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
+    input.value = `${pick(NAME_PARTS.first)} ${pick(NAME_PARTS.last)}`;
+  });
+  row.append(input, dice);
+  const ok = button('XÁC NHẬN', () => {
+    const v = input.value.trim();
+    if (!v) {
+      input.classList.add('shake');
+      setTimeout(() => input.classList.remove('shake'), 400);
+      return;
+    }
+    Storage.setProfileName(v);
+    onDone(v);
+  });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') ok.click();
+  });
+  wrap.append(row, ok);
+  setTimeout(() => input.focus(), 50);
+  return wrap;
+}
+
+// ===== Credit =====
+export function creditsPanel(): HTMLElement {
+  const wrap = el('div', 'credits');
+  for (const g of CREDITS) {
+    const sec = el('div', 'credit-sec');
+    sec.innerHTML = `<h4>${g.title}</h4>${g.lines.map((l) => `<p>${l}</p>`).join('')}`;
+    wrap.appendChild(sec);
+  }
+  return wrap;
+}
+
+// ===== Hướng dẫn =====
+export function tutorialPanel(onDone: () => void): HTMLElement {
+  const wrap = el('div', 'tut');
+  wrap.innerHTML =
+    '<div class="tut-row"><b>← →</b><span>Vuốt ngang / phím mũi tên: đổi làn né xe</span></div>' +
+    '<div class="tut-row"><b>↑</b><span>Vuốt lên / Space: nhảy qua ổ gà, thùng phuy, lên nóc xe tải</span></div>' +
+    '<div class="tut-row"><b>↓</b><span>Vuốt xuống: chui gầm biển treo, barie, cột gãy</span></div>' +
+    '<div class="tut-row"><b>!</b><span>Biển nháy trên làn: mũi tên lên = NHẢY, xuống = CHUI</span></div>' +
+    '<div class="tut-row"><b>❚❚</b><span>Nút tạm dừng góc trên / phím Esc / nút Back</span></div>';
+  wrap.appendChild(button('ĐÃ HIỂU — XUẤT PHÁT!', onDone));
+  return wrap;
+}
+
+/** Mở hộp đặt tên nếu chưa có tên; gọi `then` khi đã có tên */
+export function ensureName(modal: Modal, then: () => void): void {
+  if (Storage.getProfile().name) {
+    then();
+    return;
+  }
+  modal.open(
+    'ĐẶT TÊN CÁN BỘ',
+    namePanel(() => {
+      modal.close();
+      then();
+    }),
+    { dismissible: false },
+  );
+}

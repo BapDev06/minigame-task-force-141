@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { COLORS, ROAD, type Biome } from '../config';
+import { SignLibrary } from './SignLibrary';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 type RoadBiome = Biome | 'dyke';
 
@@ -45,6 +47,7 @@ export class Road {
 
   // Mặt đường
   private readonly asphalt: THREE.InstancedMesh;
+  private readonly asphaltMat: THREE.MeshPhongMaterial;
   private readonly edgeLine: THREE.InstancedMesh;
   private readonly dash: THREE.InstancedMesh;
   private readonly sidewalk: THREE.InstancedMesh;
@@ -57,6 +60,16 @@ export class Road {
   private readonly neon: THREE.InstancedMesh;
   private readonly awning: THREE.InstancedMesh;
   private readonly graffiti: THREE.InstancedMesh[] = [];
+  /** Biển hiệu nhà quét từ src/assets/signs/building */
+  private readonly shopSigns: THREE.InstancedMesh[] = [];
+  // Đồ vật vỉa hè
+  private readonly stool: THREE.InstancedMesh;
+  private readonly table: THREE.InstancedMesh;
+  private readonly bin: THREE.InstancedMesh;
+  private readonly trunk: THREE.InstancedMesh;
+  private readonly crown: THREE.InstancedMesh;
+  private readonly parkedBody: THREE.InstancedMesh;
+  private readonly parkedWheel: THREE.InstancedMesh;
   private readonly pole: THREE.InstancedMesh;
   private readonly arm: THREE.InstancedMesh;
   private readonly bulbCool: THREE.InstancedMesh;
@@ -81,7 +94,9 @@ export class Road {
     // ===== Mặt đường =====
     const asphaltGeo = this.g(new THREE.PlaneGeometry(ROAD.WIDTH, L));
     asphaltGeo.rotateX(-Math.PI / 2);
-    this.asphalt = this.im(asphaltGeo, this.m(new THREE.MeshLambertMaterial({ map: this.makeAsphaltTexture() })), T);
+    // Mặt đường Phong để khi mưa có thể bóng loáng phản chiếu đèn
+    this.asphaltMat = this.m(new THREE.MeshPhongMaterial({ map: this.makeAsphaltTexture(), specular: 0x111111, shininess: 12 }));
+    this.asphalt = this.im(asphaltGeo, this.asphaltMat, T);
 
     const edgeGeo = this.g(new THREE.PlaneGeometry(0.12, L));
     edgeGeo.rotateX(-Math.PI / 2);
@@ -94,6 +109,8 @@ export class Road {
 
     const swGeo = this.g(new THREE.BoxGeometry(ROAD.SIDEWALK_WIDTH, ROAD.SIDEWALK_HEIGHT, L));
     this.sidewalk = this.im(swGeo, this.m(new THREE.MeshLambertMaterial({ map: this.makeTileTexture() })), T * 2);
+    this.asphalt.receiveShadow = true;
+    this.sidewalk.receiveShadow = true;
 
     const curbGeo = this.g(new THREE.BoxGeometry(ROAD.CURB_WIDTH, ROAD.SIDEWALK_HEIGHT + 0.03, L));
     this.curb = this.im(curbGeo, this.m(new THREE.MeshLambertMaterial({ map: this.makeCurbTexture() })), T * 2);
@@ -102,8 +119,8 @@ export class Road {
     const unitBox = this.g(new THREE.BoxGeometry(1, 1, 1));
     unitBox.translate(0, 0.5, 0);
     const roofMat = this.m(new THREE.MeshLambertMaterial({ color: 0x3b4466 }));
-    const cityFacade = this.m(new THREE.MeshLambertMaterial({ map: this.makeCityFacade(), emissive: 0xffffff, emissiveMap: this.texs[this.texs.length - 1], emissiveIntensity: 0.55 }));
-    const resFacade = this.m(new THREE.MeshLambertMaterial({ map: this.makeHouseFacade(), emissive: 0xffffff, emissiveMap: this.texs[this.texs.length - 1], emissiveIntensity: 0.4 }));
+    const cityFacade = this.m(new THREE.MeshLambertMaterial({ map: this.makeCityFacade(), emissive: 0xffffff, emissiveMap: this.texs[this.texs.length - 1], emissiveIntensity: 0.22 }));
+    const resFacade = this.m(new THREE.MeshLambertMaterial({ map: this.makeHouseFacade(), emissive: 0xffffff, emissiveMap: this.texs[this.texs.length - 1], emissiveIntensity: 0.16 }));
     this.bldgCity = this.im(unitBox, [cityFacade, cityFacade, roofMat, roofMat, cityFacade, cityFacade], T * 2 * SLOTS_PER_SIDE, true);
     this.bldgRes = this.im(unitBox, [resFacade, resFacade, roofMat, roofMat, resFacade, resFacade], T * 2 * SLOTS_PER_SIDE, true);
 
@@ -120,6 +137,68 @@ export class Road {
       );
       this.graffiti.push(this.im(grafGeo, mat, T * 2 * SLOTS_PER_SIDE));
     }
+
+    // Poster / tranh tường quét từ src/assets/signs/wall: trộn chung với graffiti
+    const posterGeo = this.g(new THREE.PlaneGeometry(2.6, 1.3));
+    for (const tex of SignLibrary.wallTextures()) {
+      this.texs.push(tex);
+      const mat = this.m(new THREE.MeshLambertMaterial({ map: tex, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.25, polygonOffset: true, polygonOffsetFactor: -2 }));
+      this.graffiti.push(this.im(posterGeo, mat, T * 2 * SLOTS_PER_SIDE));
+    }
+    // Biển hiệu nhà (tự phát sáng nhẹ để đọc được ban đêm)
+    const shopGeo = this.g(new THREE.PlaneGeometry(4.2, 1.4));
+    for (const tex of SignLibrary.buildingTextures()) {
+      this.texs.push(tex);
+      const mat = this.m(new THREE.MeshBasicMaterial({ map: tex, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3 }));
+      this.shopSigns.push(this.im(shopGeo, mat, T * 2 * SLOTS_PER_SIDE));
+    }
+
+    // ===== Đồ vật vỉa hè: ghế nhựa + bàn quán cóc, thùng rác, cây, xe máy đỗ =====
+    const stoolGeo = this.g(new THREE.CylinderGeometry(0.17, 0.2, 0.42, 8));
+    stoolGeo.translate(0, 0.21, 0);
+    this.stool = this.im(stoolGeo, this.m(new THREE.MeshLambertMaterial({ color: 0xffffff })), T * 2 * 4, true);
+    const tableGeo = this.g(new THREE.BoxGeometry(0.7, 0.5, 0.7));
+    tableGeo.translate(0, 0.25, 0);
+    this.table = this.im(tableGeo, this.m(new THREE.MeshLambertMaterial({ color: 0xe5e7eb })), T * 2, false);
+    const binGeo = this.g(new THREE.CylinderGeometry(0.3, 0.26, 0.9, 10));
+    binGeo.translate(0, 0.45, 0);
+    this.bin = this.im(binGeo, this.m(new THREE.MeshLambertMaterial({ color: 0x15803d })), T * 2, false);
+    // Thân cây + 2 cành chạc
+    const stem = new THREE.CylinderGeometry(0.12, 0.17, 3.2, 6);
+    stem.translate(0, 1.6, 0);
+    const br1 = new THREE.CylinderGeometry(0.05, 0.08, 1.3, 5);
+    br1.rotateZ(0.7);
+    br1.translate(0.35, 3.0, 0);
+    const br2 = new THREE.CylinderGeometry(0.05, 0.08, 1.2, 5);
+    br2.rotateZ(-0.6);
+    br2.translate(-0.3, 2.8, 0.1);
+    const trunkGeo = this.g(mergeGeometries([stem, br1, br2]) ?? stem);
+    br1.dispose();
+    br2.dispose();
+    this.trunk = this.im(trunkGeo, this.m(new THREE.MeshLambertMaterial({ color: 0x6b4f2a })), T * 2, false);
+    // Tán cây gồm nhiều chùm lá lệch nhau + cành (gộp 1 geometry, vẫn 1 draw call)
+    const blobs: THREE.BufferGeometry[] = [];
+    for (const [bx, by, bz, br] of [
+      [0, 3.9, 0, 1.25],
+      [0.8, 3.4, 0.2, 0.9],
+      [-0.75, 3.5, -0.3, 0.95],
+      [0.2, 4.6, -0.2, 0.85],
+      [-0.2, 3.3, 0.7, 0.8],
+    ] as const) {
+      const b = new THREE.IcosahedronGeometry(br, 1);
+      b.translate(bx, by, bz);
+      blobs.push(b);
+    }
+    const crownGeo = this.g(mergeGeometries(blobs) ?? new THREE.IcosahedronGeometry(1.4, 1));
+    for (const b of blobs) b.dispose();
+    this.crown = this.im(crownGeo, this.m(new THREE.MeshLambertMaterial({ color: 0x2f7d4a, flatShading: true })), T * 2, true);
+    const pbGeo = this.g(new THREE.BoxGeometry(0.4, 0.55, 1.6));
+    pbGeo.translate(0, 0.6, 0);
+    this.parkedBody = this.im(pbGeo, this.m(new THREE.MeshLambertMaterial({ color: 0xffffff })), T * 2 * 3, true);
+    const pwGeo = this.g(new THREE.CylinderGeometry(0.28, 0.28, 0.12, 10));
+    pwGeo.rotateZ(Math.PI / 2);
+    pwGeo.translate(0, 0.28, 0);
+    this.parkedWheel = this.im(pwGeo, this.m(new THREE.MeshLambertMaterial({ color: 0x111318 })), T * 2 * 3 * 2, false);
 
     // ===== Cột đèn đường + quầng sáng hắt xuống mặt đường =====
     const poleGeo = this.g(new THREE.CylinderGeometry(0.08, 0.11, 6.2, 6));
@@ -362,6 +441,18 @@ export class Road {
     this.rewriteAll();
   }
 
+  /** Đường ướt khi mưa: tối màu hơn và bóng loáng phản chiếu đèn */
+  setWet(wet: boolean): void {
+    this.asphaltMat.color.set(wet ? 0xb8c0d0 : 0xffffff);
+    this.asphaltMat.specular.set(wet ? 0x5a6a88 : 0x111111);
+    this.asphaltMat.shininess = wet ? 90 : 12;
+  }
+
+  /** Vị trí z có nằm trong vùng ngã tư / cầu vượt (để trống) không */
+  isClearAt(z: number): boolean {
+    return this.inClearZone(z, 1);
+  }
+
   private inClearZone(z: number, half: number): boolean {
     for (const [zn, zf] of this.clearZones) {
       if (z - half <= zn + 2 && z + half >= zf - 2) return true;
@@ -445,6 +536,56 @@ export class Road {
       else this.hide(this.wire, idx);
     }
 
+    // Đồ vật vỉa hè (mỗi bên 1 cụm / tile): quán cóc ghế nhựa, xe máy đỗ, thùng rác, cây
+    for (let s = 0; s < 2; s++) {
+      const side = s === 0 ? -1 : 1;
+      const pi = i * 2 + s;
+      const rr = this.hash(seed * 2.3 + s * 11.1);
+      const pz = tileZ - L * (0.35 + rr * 0.3);
+      const px = side * (halfRoad + ROAD.CURB_WIDTH + 1.0);
+      const off = biome === 'dyke' || this.inClearZone(pz, 3);
+      for (let k = 0; k < 4; k++) this.hide(this.stool, pi * 4 + k);
+      this.hide(this.table, pi);
+      this.hide(this.bin, pi);
+      this.hide(this.trunk, pi);
+      this.hide(this.crown, pi);
+      for (let k = 0; k < 3; k++) {
+        this.hide(this.parkedBody, pi * 3 + k);
+        this.hide(this.parkedWheel, (pi * 3 + k) * 2);
+        this.hide(this.parkedWheel, (pi * 3 + k) * 2 + 1);
+      }
+      if (off) continue;
+      const baseY = ROAD.SIDEWALK_HEIGHT;
+      if (biome === 'residential' && rr < 0.6) {
+        // Quán cóc: bàn thấp + 4 ghế nhựa đỏ/xanh
+        this.put(this.table, pi, px + side * 0.4, baseY, pz);
+        for (let k = 0; k < 4; k++) {
+          const a2 = (k / 4) * Math.PI * 2 + rr;
+          this.put(this.stool, pi * 4 + k, px + side * 0.4 + Math.cos(a2) * 0.7, baseY, pz + Math.sin(a2) * 0.7);
+          this.stool.setColorAt(pi * 4 + k, this.color.set(k % 2 === 0 ? 0xdc2626 : 0x2563eb));
+        }
+      } else {
+        // Hàng xe máy đỗ trên vỉa hè
+        for (let k = 0; k < 3; k++) {
+          const bz = pz + k * 1.0;
+          this.put(this.parkedBody, pi * 3 + k, px + side * 0.6, baseY, bz, 1, 1, 1, side * 0.5);
+          this.parkedBody.setColorAt(pi * 3 + k, this.color.setHSL(this.hash(seed + k * 3.7 + s), 0.6, 0.45));
+          const dx = Math.sin(side * 0.5) * 0.6;
+          const dz = Math.cos(side * 0.5) * 0.6;
+          this.put(this.parkedWheel, (pi * 3 + k) * 2, px + side * 0.6 + dx, baseY, bz + dz, 1, 1, 1, side * 0.5);
+          this.put(this.parkedWheel, (pi * 3 + k) * 2 + 1, px + side * 0.6 - dx, baseY, bz - dz, 1, 1, 1, side * 0.5);
+        }
+      }
+      if (rr > 0.35) this.put(this.bin, pi, px - side * 0.35, baseY, pz - 3.5);
+      // Cây xanh vỉa hè (lệch pha với cột đèn)
+      const tz = tileZ - L * (side < 0 ? 0.75 : 0.25);
+      if (!this.inClearZone(tz, 2)) {
+        this.put(this.trunk, pi, side * (halfRoad + ROAD.CURB_WIDTH + 0.6), baseY, tz);
+        this.put(this.crown, pi, side * (halfRoad + ROAD.CURB_WIDTH + 0.6), baseY, tz, 1, 0.85 + rr * 0.4, 1);
+        this.crown.setColorAt(pi, this.color.setHSL(0.3 + rr * 0.08, 0.5, 0.3 + rr * 0.08));
+      }
+    }
+
     // Nhà cửa + biển hiệu + mái hiên + graffiti
     for (let s = 0; s < 2; s++) {
       const side = s === 0 ? -1 : 1;
@@ -463,6 +604,7 @@ export class Road {
         this.hide(this.neon, idx);
         this.hide(this.awning, idx);
         for (const gm of this.graffiti) this.hide(gm, idx);
+        for (const sm of this.shopSigns) this.hide(sm, idx);
         if (hidden) continue;
 
         const depth = 6;
@@ -471,7 +613,8 @@ export class Road {
           const h = 9 + r * 9;
           this.put(this.bldgCity, idx, bx, 0, z, depth, h, SLOT_LEN - 0.6);
           this.bldgCity.setColorAt(idx, this.color.setHSL(0.6 + r2 * 0.15, 0.25, 0.75 + r * 0.2));
-          if (r2 < 0.65) {
+          // Hộp đèn neon chỉ ở nhà không treo biển hiệu ảnh (tránh chồng lên nhau)
+          if (r2 < 0.3) {
             this.put(this.neon, idx, faceX - side * 0.12, 3.4 + r * 2, z);
             this.neon.setColorAt(idx, this.color.setHSL([0.92, 0.5, 0.15, 0.78][Math.floor(r * 4)], 1, 0.6));
           }
@@ -483,6 +626,12 @@ export class Road {
             this.put(this.awning, idx, side * (halfRoad + ROAD.CURB_WIDTH + swW - 0.9), 2.5, z);
             this.awning.setColorAt(idx, this.color.setHSL([0, 0.58, 0.1][Math.floor(r2 * 3)], 0.75, 0.5));
           }
+        }
+        // Biển hiệu tiệm (ảnh quét từ thư mục) treo trên mặt tiền
+        if (this.shopSigns.length > 0 && (biome === 'residential' ? r > 0.2 : r2 >= 0.3)) {
+          const si = Math.floor(this.hash(seed * 5.3 + idx * 1.7) * this.shopSigns.length);
+          const sy = biome === 'city' ? 4.6 + r * 2.2 : 3.4;
+          this.put(this.shopSigns[si], idx, faceX + side * -0.06, sy, z, 1, 1, 1, ry);
         }
         // Graffiti ngẫu nhiên ở tường tầng trệt / lửng
         if (r2 > 0.45) {

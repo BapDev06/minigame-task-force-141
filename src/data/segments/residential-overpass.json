@@ -1,0 +1,52 @@
+{
+  "id": "residential-overpass",
+  "biome": "residential",
+  "difficulty": 2,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "motorbike",
+      "lane": 1,
+      "z": 20
+    },
+    {
+      "type": "overpass",
+      "lane": 2,
+      "z": 44
+    },
+    {
+      "type": "clothesline",
+      "lane": 0,
+      "z": 78,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "type": "cargoTricycle",
+      "lane": 1,
+      "z": 102
+    }
+  ],
+  "money": [
+    {
+      "lane": 2,
+      "z": 30,
+      "kind": "trail",
+      "count": 5
+    },
+    {
+      "lane": 2,
+      "z": 78,
+      "kind": "stack"
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 1,
+      "z": 62
+    }
+  ]
+}

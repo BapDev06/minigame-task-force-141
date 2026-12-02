@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { COLORS, PLAYER } from '../config';
+import { BUFF, COLORS, PLAYER, COLLISION } from '../config';
+
+const PLAYER_FOLLOW_LAG: number = BUFF.CSCD_FOLLOW_LAG;
 import { CharacterFactory, type CharacterInstance } from '../characters/CharacterFactory';
 import type { InputAction } from '../input/InputManager';
 import { LaneSystem, type LaneIndex } from '../world/LaneSystem';
@@ -28,6 +30,8 @@ export class Player {
   private readonly disposableMaterials: THREE.Material[] = [];
 
   character: CharacterInstance | null = null;
+  /** Cutscene điều khiển vị trí xe (bỏ qua đồng bộ theo vị trí logic) */
+  visualOverride = false;
   groundFn: GroundFn | null = null;
 
   private _x = LaneSystem.laneToX(PLAYER.START_LANE);
@@ -45,11 +49,14 @@ export class Player {
   private targetLane: LaneIndex = PLAYER.START_LANE;
   private laneStartX = this._x;
   private laneTargetX = this._x;
-  private isChangingLane = false;
+  private changingLaneFlag = false;
   private laneChangeTimer = 0;
   private laneDirection: -1 | 0 | 1 = 0;
   private edgeShakeTimer = 0;
   private edgeShakeDir: -1 | 0 | 1 = 0;
+  // Choáng sau khi cạ nhẹ góc cạnh vật cản
+  private stunTimer = 0;
+  private stunTotal = 0;
 
   // Trục đứng (vật lý)
   private vy = 0;
@@ -68,6 +75,9 @@ export class Player {
   private lastSpeed = 0;
   private bobPhase = 0;
   private landSquash = 0;
+  private visualBack = 0;
+  /** Lịch sử tư thế (x, y, chui) 60Hz để xe mình làm theo xe CSCĐ trễ một nhịp */
+  private readonly trail: Array<{ x: number; y: number; s: number }> = [];
 
   /** Gọi khi chạm đất (độ mạnh va chạm) để phát âm thanh / bụi */
   onLand: ((impact: number) => void) | null = null;
@@ -116,7 +126,7 @@ export class Player {
   }
 
   get leanDirection(): number {
-    return this.isChangingLane ? this.laneDirection : 0;
+    return this.changingLaneFlag ? this.laneDirection : 0;
   }
 
   get hitboxHeight(): number {
@@ -126,7 +136,7 @@ export class Player {
   get state(): PlayerState {
     if (!this._grounded) return 'Jump';
     if (this.isSliding) return 'Slide';
-    if (this.isChangingLane) return 'LaneChange';
+    if (this.changingLaneFlag) return 'LaneChange';
     return 'Run';
   }
 
@@ -155,6 +165,8 @@ export class Player {
    * Trả về true nếu đã thực hiện, false nếu chưa được phép (giữ trong buffer 0,15s).
    */
   handleAction(action: InputAction): boolean {
+    // Đang choáng: bỏ qua mọi lệnh
+    if (this.stunTimer > 0) return true;
     switch (action) {
       case 'LEFT':
         return this.tryChangeLane(-1);
@@ -170,7 +182,7 @@ export class Player {
   }
 
   private tryChangeLane(delta: -1 | 1): boolean {
-    if (this.isChangingLane) return false;
+    if (this.changingLaneFlag) return false;
 
     const nextLane = this.currentLane + delta;
     if (!LaneSystem.isValidLane(nextLane)) {
@@ -183,12 +195,40 @@ export class Player {
     this.targetLane = nextLane;
     this.laneStartX = this._x;
     this.laneTargetX = LaneSystem.laneToX(nextLane);
-    this.isChangingLane = true;
+    this.changingLaneFlag = true;
     this.laneChangeTimer = 0;
     this.laneDirection = delta;
     this.edgeShakeTimer = 0;
     this.character?.controller?.playOnce(delta < 0 ? 'ride_lean_left' : 'ride_lean_right', 'ride_idle');
     return true;
+  }
+
+  get isChangingLane(): boolean {
+    return this.changingLaneFlag;
+  }
+
+  get isStunned(): boolean {
+    return this.stunTimer > 0;
+  }
+
+  /** Hệ số tốc độ khi choáng: tụt rồi hồi dần về 1 */
+  get stunSpeedFactor(): number {
+    if (this.stunTimer <= 0 || this.stunTotal <= 0) return 1;
+    return 1 - (1 - COLLISION.GRAZE_SPEED_FACTOR) * (this.stunTimer / this.stunTotal);
+  }
+
+  /** Cạ nhẹ góc cạnh lúc đổi làn: bật ngược về làn xuất phát và choáng `duration` giây */
+  graze(duration: number): void {
+    this.stunTimer = duration;
+    this.stunTotal = duration;
+    this.targetLane = this.currentLane;
+    this.laneStartX = this._x;
+    this.laneTargetX = LaneSystem.laneToX(this.currentLane);
+    this.laneChangeTimer = 0;
+    this.laneDirection = this.laneDirection === 1 ? -1 : this.laneDirection === -1 ? 1 : 0;
+    this.changingLaneFlag = true;
+    this.isSliding = false;
+    this.slideTimer = 0;
   }
 
   private tryJump(): boolean {
@@ -230,7 +270,7 @@ export class Player {
     this._z -= speed * dt;
 
     // 2. Đổi làn ngang (ease-out cubic)
-    if (this.isChangingLane) {
+    if (this.changingLaneFlag) {
       this.laneChangeTimer += dt;
       const t = Math.min(1, this.laneChangeTimer / PLAYER.LANE_CHANGE_DURATION);
       const eased = 1 - Math.pow(1 - t, 3);
@@ -238,7 +278,7 @@ export class Player {
       if (t >= 1) {
         this._x = this.laneTargetX;
         this.currentLane = this.targetLane;
-        this.isChangingLane = false;
+        this.changingLaneFlag = false;
         this.laneDirection = 0;
       }
     } else if (this.edgeShakeTimer > 0) {
@@ -251,6 +291,8 @@ export class Player {
         this.edgeShakeDir = 0;
       }
     }
+
+    if (this.stunTimer > 0) this.stunTimer = Math.max(0, this.stunTimer - dt);
 
     // 3. Trục đứng: bám mặt đỡ / rơi tự do
     this.updateVertical(dt);
@@ -272,6 +314,8 @@ export class Player {
       this.character.controller?.update(dt, speed, this.leanDirection);
       CharacterFactory.spinWheels(this.character, speed, dt);
     }
+    this.trail.push({ x: this._x, y: this._y, s: this.slideVisual });
+    if (this.trail.length > 40) this.trail.shift();
     this.bobPhase += dt * (6 + speed * 0.3);
     this.landSquash = Math.max(0, this.landSquash - dt * 4);
     const slideTarget = this.isSliding ? 1 : 0;
@@ -334,11 +378,24 @@ export class Player {
     this._renderX = THREE.MathUtils.lerp(this.prevX, this._x, alpha);
     this._renderY = THREE.MathUtils.lerp(this.prevY, this._y, alpha);
     this._renderZ = THREE.MathUtils.lerp(this.prevZ, this._z, alpha);
-    this.group.position.set(this._renderX, this._renderY, this._renderZ);
+    // Cutscene đang tự đặt vị trí / tư thế xe
+    if (this.visualOverride) return;
+    // Có xe CSCĐ chạy phía trước: xe mình lặp lại động tác của nó trễ một nhịp (kiểu làn sóng)
+    let lagX = this._renderX;
+    let lagY = this._renderY;
+    let lagS = this.slideVisual;
+    if (this.visualBack > 0.05 && this.trail.length > 0) {
+      const steps = Math.round((PLAYER_FOLLOW_LAG / (1 / 60)) * Math.min(1, this.visualBack / 3));
+      const sample = this.trail[Math.max(0, this.trail.length - 1 - steps)];
+      lagX = sample.x;
+      lagY = sample.y;
+      lagS = sample.s;
+    }
+    this.group.position.set(lagX, lagY, this._renderZ);
 
     // Nghiêng khi đổi làn / lắc biên
     let roll = 0;
-    if (this.isChangingLane) {
+    if (this.changingLaneFlag) {
       const t = Math.min(1, this.laneChangeTimer / PLAYER.LANE_CHANGE_DURATION);
       roll = -this.laneDirection * PLAYER.LEAN_ANGLE * Math.sin(t * Math.PI);
     } else if (this.edgeShakeTimer > 0) {
@@ -346,8 +403,14 @@ export class Player {
       roll = -this.edgeShakeDir * (PLAYER.LEAN_ANGLE * 0.65) * Math.sin(p * Math.PI);
     }
 
+    // Choáng: lắc lư loạng choạng
+    if (this.stunTimer > 0 && this.stunTotal > 0) {
+      const k = this.stunTimer / this.stunTotal;
+      roll += Math.sin(this.stunTimer * 42) * 0.2 * k;
+    }
+
     // Chui = drift ngang rạp người (hitbox vẫn là hộp 50%)
-    const s = this.slideVisual;
+    const s = lagS;
     roll += s * 0.55;
     this.visualRoot.rotation.set(0, s * 0.62, roll, 'YXZ');
 
@@ -364,10 +427,21 @@ export class Player {
 
     const bob = this._grounded && !this.isSliding ? Math.sin(this.bobPhase) * 0.025 : 0;
     this.visualRoot.position.y = bob - s * 0.12;
+    this.visualRoot.position.z = this.visualBack;
     const squash = 1 - this.landSquash * 0.12;
     this.visualRoot.scale.set(1 + this.landSquash * 0.05, squash, 1);
 
     if (this.debugHelper) this.debugHelper.updateMatrixWorld(true);
+  }
+
+  /** Mức độ chui hiện tại (0..1) để xe CSCĐ phía trước làm theo */
+  get slideAmount(): number {
+    return this.slideVisual;
+  }
+
+  /** Lùi hình ảnh xe ra sau (xe CSCĐ đang chạy thay vị trí) — hitbox không đổi */
+  setVisualBack(z: number): void {
+    this.visualBack = z;
   }
 
   /** Nhấp nháy trong 1,5s bất tử sau khi vỡ khiên CSCĐ */
@@ -385,7 +459,7 @@ export class Player {
     this.prevY = 0;
     this.vy = 0;
     this._grounded = true;
-    this.isChangingLane = false;
+    this.changingLaneFlag = false;
     this.laneDirection = 0;
     this.edgeShakeTimer = 0;
     this.isFastFalling = false;
@@ -412,8 +486,15 @@ export class Player {
       ch.foxGroup.position.set(0, 0.27, 0.1);
       ch.foxGroup.rotation.set(0, Math.PI, 0);
       ch.foxGroup.scale.setScalar(1);
-      ch.controller?.play('ride_idle');
+      ch.controller?.hardReset('ride_idle');
     }
+  }
+
+  /** Cập nhật hoạt ảnh khi đang chiếu cutscene (không đổi vị trí logic) */
+  animateOnly(dt: number, speed: number): void {
+    if (!this.character) return;
+    this.character.controller?.update(dt, speed, 0);
+    CharacterFactory.spinWheels(this.character, speed, dt);
   }
 
   get speed(): number {
@@ -429,7 +510,7 @@ export class Player {
     this.prevX = this._x;
     this.prevY = 0;
     this.prevZ = 0;
-    this.isChangingLane = false;
+    this.changingLaneFlag = false;
     this.laneChangeTimer = 0;
     this.laneDirection = 0;
     this.edgeShakeTimer = 0;

@@ -1,4 +1,4 @@
-import { OBSTACLES, SEGMENT, type Biome, type ObstacleType } from '../config';
+import { OBSTACLES, OVERPASS, SEGMENT, type Biome, type ObstacleType } from '../config';
 import type { LaneIndex } from './LaneSystem';
 
 export type SegmentDifficulty = 1 | 2 | 3;
@@ -12,6 +12,8 @@ export interface ObstaclePlacement {
   lanes?: LaneIndex[];
   /** Xe ở ngã tư: chờ trên đường ngang bên trái/phải rồi lao ra, chặn từ mép đường tới làn `lane` */
   enter?: 'left' | 'right';
+  /** Chiều chạy của xe: mặc định cùng chiều; 'oncoming' = ngược chiều; 'parked' = đỗ yên */
+  dir?: 'same' | 'oncoming' | 'parked';
 }
 
 export interface MoneyPlacement {
@@ -68,6 +70,58 @@ export function zLengthOf(item: ObstaclePlacement): number {
 }
 
 /**
+ * Giãn 1 segment theo hệ số `factor` (≥ 1) khi chạy nhanh: mỗi "hàng" vật cản (các vật chồng nhau theo Z,
+ * chuỗi xe tải cùng làn khe ≤ 12m) giữ nguyên bố cục bên trong — chỉ KHOẢNG TRỐNG giữa các hàng nhân factor.
+ * Tiền/buff nằm giữa 2 hàng được nội suy tuyến tính. Chỉ giãn ra nên segment hợp lệ vẫn hợp lệ.
+ */
+export function stretchSegment(data: SegmentData, factor: number): SegmentData {
+  type Span = { s: number; e: number; lane: number; ramp: boolean };
+  const spans: Span[] = [];
+  for (const o of data.obstacles) {
+    if (!isObstacleType(o.type)) continue;
+    const spec = OBSTACLES[o.type];
+    const half = (o.type === 'overpass' ? OBSTACLES.overpassPillar.length : zLengthOf(o)) / 2;
+    spans.push({ s: o.z - half, e: o.z + half, lane: o.lane, ramp: spec.avoid === 'ramp' });
+  }
+  spans.sort((a, b) => a.s - b.s);
+  // Chuỗi xe tải cùng làn gộp trước, sau đó gộp mọi khối chồng nhau (dung sai 2m) thành hàng
+  const chains: Span[] = [];
+  for (const sp of spans) {
+    const prev = sp.ramp ? chains.find((c) => c.ramp && c.lane === sp.lane && sp.s <= c.e + 12) : undefined;
+    if (prev) prev.e = Math.max(prev.e, sp.e);
+    else chains.push({ ...sp });
+  }
+  chains.sort((a, b) => a.s - b.s);
+  const rows: { s: number; e: number }[] = [];
+  for (const c of chains) {
+    const last = rows[rows.length - 1];
+    if (last && c.s <= last.e + 2) last.e = Math.max(last.e, c.e);
+    else rows.push({ s: c.s, e: c.e });
+  }
+  // Ánh xạ z cũ → z mới: trong hàng giữ nguyên khoảng cách, giữa các hàng nội suy
+  const newLen = data.length * factor;
+  const map = (z: number): number => {
+    let prevEnd = 0;
+    let prevEndNew = 0;
+    for (const r of rows) {
+      const sNew = r.s * factor;
+      if (z < r.s) return prevEndNew + ((z - prevEnd) / Math.max(1e-6, r.s - prevEnd)) * (sNew - prevEndNew);
+      if (z <= r.e) return sNew + (z - r.s);
+      prevEnd = r.e;
+      prevEndNew = sNew + (r.e - r.s);
+    }
+    return prevEndNew + ((z - prevEnd) / Math.max(1e-6, data.length - prevEnd)) * (newLen - prevEndNew);
+  };
+  return {
+    ...data,
+    length: newLen,
+    obstacles: data.obstacles.map((o) => ({ ...o, z: map(o.z) })),
+    money: data.money.map((m) => ({ ...m, z: map(m.z) })),
+    buffSlots: data.buffSlots.map((b) => ({ ...b, z: map(b.z) })),
+  };
+}
+
+/**
  * Kiểm tra tính hợp lệ của 1 segment JSON theo đầy đủ quy tắc GDD & Phase 3.
  * Trả về danh sách lỗi (mảng rỗng = hợp lệ).
  */
@@ -92,8 +146,9 @@ export function validateSegmentData(
   if (seg.difficulty !== 1 && seg.difficulty !== 2 && seg.difficulty !== 3) {
     errors.push(`difficulty phải là 1, 2 hoặc 3 (nhận: ${String(seg.difficulty)})`);
   }
-  if (seg.length !== SEGMENT.LENGTH) {
-    errors.push(`length phải bằng ${SEGMENT.LENGTH}m (nhận: ${String(seg.length)})`);
+  // Segment dài cho các chuỗi xe tải: bội số 120m (120 / 240 / 360)
+  if (typeof seg.length !== 'number' || seg.length % SEGMENT.LENGTH !== 0 || seg.length < SEGMENT.LENGTH || seg.length > SEGMENT.LENGTH * 3) {
+    errors.push(`length phải là 120, 240 hoặc 360m (nhận: ${String(seg.length)})`);
   }
   if (!Array.isArray(seg.obstacles)) {
     errors.push('obstacles phải là mảng');
@@ -122,6 +177,7 @@ export function validateSegmentData(
   }
 
   const spans: SpanEntry[] = [];
+  const overpassZs: number[] = [];
 
   obstacles.forEach((obs, idx) => {
     if (!isObstacleType(obs.type)) {
@@ -176,6 +232,14 @@ export function validateSegmentData(
     }
 
     // Cảnh trang trí (ngã tư) không tính vào hàng vật cản
+    // Cầu vượt: trụ chặn mọi làn trừ `lane`; sau chân cầu phải trống để kịp thấy vật cản
+    if (obs.type === 'overpass') {
+      const pillar = OBSTACLES.overpassPillar;
+      const blocked = ([0, 1, 2] as LaneIndex[]).filter((l) => l !== obs.lane);
+      spans.push({ index: idx, item: obs, zStart: obs.z - pillar.length / 2, zEnd: obs.z + pillar.length / 2, lanes: blocked });
+      overpassZs.push(obs.z + pillar.length / 2);
+      return;
+    }
     if (spec.avoid === 'none') return;
 
     const halfLen = zLengthOf(obs) / 2;
@@ -183,7 +247,7 @@ export function validateSegmentData(
     const zEnd = obs.z + halfLen;
 
     // 10m đầu và 10m cuối phải để trống cả 3 làn
-    if (zStart < SEGMENT.SAFE_MARGIN || zEnd > SEGMENT.LENGTH - SEGMENT.SAFE_MARGIN) {
+    if (zStart < SEGMENT.SAFE_MARGIN || zEnd > (seg.length as number) - SEGMENT.SAFE_MARGIN) {
       errors.push(
         `obstacles[${idx}] (${obs.type} tại z=${obs.z}): vi phạm vùng trống ${SEGMENT.SAFE_MARGIN}m đầu/cuối (chiếm [${zStart.toFixed(1)}, ${zEnd.toFixed(1)}])`,
       );
@@ -200,7 +264,7 @@ export function validateSegmentData(
     if (!VALID_MONEY_KINDS.has(m.kind)) {
       errors.push(`money[${idx}]: kind không hợp lệ "${String(m.kind)}"`);
     }
-    if (typeof m.z !== 'number' || m.z < 0 || m.z > SEGMENT.LENGTH) {
+    if (typeof m.z !== 'number' || m.z < 0 || m.z > (seg.length as number)) {
       errors.push(`money[${idx}]: z ngoài phạm vi [0, ${SEGMENT.LENGTH}]`);
     }
   });
@@ -209,13 +273,34 @@ export function validateSegmentData(
     if (!VALID_LANES.has(b.lane)) {
       errors.push(`buffSlots[${idx}]: lane phải thuộc 0|1|2`);
     }
-    if (typeof b.z !== 'number' || b.z < SEGMENT.SAFE_MARGIN || b.z > SEGMENT.LENGTH - SEGMENT.SAFE_MARGIN) {
+    if (typeof b.z !== 'number' || b.z < SEGMENT.SAFE_MARGIN || b.z > (seg.length as number) - SEGMENT.SAFE_MARGIN) {
       errors.push(`buffSlots[${idx}]: z nên nằm trong [${SEGMENT.SAFE_MARGIN}, ${SEGMENT.LENGTH - SEGMENT.SAFE_MARGIN}]`);
     }
   });
 
+  // Sau chân cầu vượt phải trống OVERPASS.MIN_CLEAR_AFTER mét (tránh bị che tầm nhìn)
+  for (const oz of overpassZs) {
+    for (const sp of spans) {
+      if (sp.item.type === 'overpass') continue;
+      if (sp.zStart > oz && sp.zStart < oz + OVERPASS.MIN_CLEAR_AFTER) {
+        errors.push(`obstacles[${sp.index}] (${sp.item.type}) quá sát sau chân cầu vượt (cần trống ${OVERPASS.MIN_CLEAR_AFTER}m)`);
+      }
+    }
+  }
+
   // Gom vật cản chồng/gần nhau theo Z thành các "hàng" (row) để kiểm tra thế bí & khoảng cách 0,6s
-  const sorted = [...spans].sort((a, b) => a.zStart - b.zStart);
+  // Chuỗi xe tải cùng làn cách nhau ≤ 12m tính chung 1 hàng (nhảy nối nóc thùng)
+  const TRUCK_CHAIN_GAP = 12;
+  const isTruckEntry = (e: SpanEntry): boolean => OBSTACLES[e.item.type].avoid === 'ramp';
+  // Chuỗi xe tải cùng làn (khe hở ≤ 12m) gộp thành 1 khối liền để nhảy nối nóc thùng
+  const truckSpans = spans.filter((e) => isTruckEntry(e)).sort((x, y) => x.zStart - y.zStart);
+  const chains: SpanEntry[] = [];
+  for (const t of truckSpans) {
+    const prev = chains.find((c) => c.lanes.some((l) => t.lanes.includes(l)) && t.zStart <= c.zEnd + TRUCK_CHAIN_GAP);
+    if (prev) prev.zEnd = Math.max(prev.zEnd, t.zEnd);
+    else chains.push({ ...t, lanes: [...t.lanes] });
+  }
+  const sorted = [...spans.filter((e) => !isTruckEntry(e)), ...chains].sort((x, y) => x.zStart - y.zStart);
   const rows: { zStart: number; zEnd: number; entries: SpanEntry[] }[] = [];
   const ROW_MERGE_TOLERANCE = 2.0;
 

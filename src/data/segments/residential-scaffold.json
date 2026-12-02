@@ -1,0 +1,76 @@
+{
+  "id": "residential-scaffold",
+  "biome": "residential",
+  "difficulty": 2,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "scaffoldDebris",
+      "lane": 0,
+      "z": 24,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "type": "fallenBillboard",
+      "lane": 1,
+      "z": 48,
+      "lanes": [
+        1,
+        2
+      ]
+    },
+    {
+      "type": "motorbike",
+      "lane": 0,
+      "z": 48
+    },
+    {
+      "type": "barrels",
+      "lane": 1,
+      "z": 74,
+      "lanes": [
+        1,
+        2
+      ]
+    },
+    {
+      "type": "brokenPole",
+      "lane": 0,
+      "z": 100,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    }
+  ],
+  "money": [
+    {
+      "lane": 1,
+      "z": 24,
+      "kind": "trail",
+      "count": 2
+    },
+    {
+      "lane": 2,
+      "z": 48,
+      "kind": "bundle"
+    },
+    {
+      "lane": 0,
+      "z": 100,
+      "kind": "trail",
+      "count": 3
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 0,
+      "z": 62
+    }
+  ]
+}

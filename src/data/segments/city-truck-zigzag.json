@@ -1,0 +1,69 @@
+{
+  "id": "city-truck-zigzag",
+  "biome": "city",
+  "difficulty": 3,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "rampTruck",
+      "lane": 0,
+      "z": 22
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 34
+    },
+    {
+      "type": "hangingSign",
+      "lane": 2,
+      "z": 34,
+      "lanes": [
+        2
+      ]
+    },
+    {
+      "type": "rampTruck",
+      "lane": 2,
+      "z": 78
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 90
+    },
+    {
+      "type": "lowBarrier",
+      "lane": 0,
+      "z": 90,
+      "lanes": [
+        0
+      ]
+    }
+  ],
+  "money": [
+    {
+      "lane": 0,
+      "z": 22,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 32,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 88,
+      "kind": "stack"
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 1,
+      "z": 58
+    }
+  ]
+}

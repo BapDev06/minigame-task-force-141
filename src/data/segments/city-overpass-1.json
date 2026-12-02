@@ -1,0 +1,56 @@
+{
+  "id": "city-overpass-1",
+  "biome": "city",
+  "difficulty": 2,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "sedan",
+      "lane": 0,
+      "z": 20
+    },
+    {
+      "type": "overpass",
+      "lane": 1,
+      "z": 44
+    },
+    {
+      "type": "hangingSign",
+      "lane": 1,
+      "z": 78,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "type": "taxi",
+      "lane": 2,
+      "z": 100
+    }
+  ],
+  "money": [
+    {
+      "lane": 1,
+      "z": 30,
+      "kind": "trail",
+      "count": 6
+    },
+    {
+      "lane": 1,
+      "z": 78,
+      "kind": "stack"
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 0,
+      "z": 60
+    },
+    {
+      "lane": 1,
+      "z": 100
+    }
+  ]
+}
