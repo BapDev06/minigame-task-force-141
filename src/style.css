@@ -874,3 +874,55 @@ body,
   opacity: 0.75;
   text-align: center;
 }
+
+/* ===== Huy hiệu buff: icon SVG + viền tròn đếm lùi ===== */
+.buff-badge {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: rgba(11, 16, 32, 0.72);
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.5), 0 0 14px color-mix(in srgb, var(--buff-color, #fff) 45%, transparent);
+  transition: opacity 0.2s;
+}
+.buff-badge.hidden {
+  display: none;
+}
+.buff-badge.paused {
+  opacity: 0.4;
+}
+.buff-badge.ending {
+  animation: buff-blink 0.4s steps(2) infinite;
+}
+@keyframes buff-blink {
+  50% {
+    opacity: 0.45;
+  }
+}
+.buff-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.buff-ring-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.15);
+  stroke-width: 4;
+}
+.buff-ring-fill {
+  fill: none;
+  stroke: var(--buff-color, #fff);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.buff-badge-icon {
+  position: absolute;
+  inset: 14px;
+}
+.buff-badge-icon svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
