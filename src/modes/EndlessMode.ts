@@ -67,6 +67,7 @@ export class EndlessMode implements ModeStrategy {
       kind: 'segment',
       data: pickSegment(ctx.allSegments, biome, diffs, ctx.recentIds, ctx.rng),
       vehicleKeepRatio: this.phase.currentPhase === 2 ? PHASE_2.VEHICLE_KEEP_RATIO : 1,
+      oncoming: this.phase.currentPhase === 2,
     };
   };
 }

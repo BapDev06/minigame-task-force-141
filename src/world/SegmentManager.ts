@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BUFF, COLORS, MONEY, OBSTACLES, PHASE_1, PLAYER, ROAD, SEGMENT, TRUCK, type Biome, type BuffType, type ObstacleType } from '../config';
+import { BUFF, COLORS, MONEY, OBSTACLES, PHASE_1, PLAYER, ROAD, SEGMENT, TRAFFIC, TRUCK, type Biome, type BuffType, type ObstacleType } from '../config';
 import type { Rng } from '../core/Rng';
 import { BuffPickup, BuffPickupAssets } from '../entities/BuffPickup';
 import { Obstacle } from '../entities/Obstacle';
@@ -23,7 +23,13 @@ export interface SegmentPickContext {
 }
 
 export type SegmentPickResult =
-  | { kind: 'segment'; data: SegmentData; vehicleKeepRatio?: number }
+  | {
+      kind: 'segment';
+      data: SegmentData;
+      vehicleKeepRatio?: number;
+      /** Pha Áp sát: xe cộ chạy NGƯỢC CHIỀU lao về phía người chơi */
+      oncoming?: boolean;
+    }
   | { kind: 'transitionGate'; toBiome: Biome }
   | { kind: 'emptyDyke' };
 
@@ -50,7 +56,12 @@ export interface SegmentWorldHooks {
   onCrossTrigger?: (lanes: LaneIndex[]) => void;
   /** Biome của đoạn đường phía trước đổi (Road đổi trang trí) */
   onBiome?: (biome: Biome | 'dyke', fromZ: number) => void;
+  /** Vật đổ chạm đất (cột điện / biển quảng cáo): tia lửa, bụi, rung */
+  onImpact?: (x: number, z: number, type: ObstacleType) => void;
 }
+
+/** Loại xe cộ có thể chạy trên đường */
+const MOVING_VEHICLES = new Set<ObstacleType>(['motorbike', 'taxi', 'sedan', 'bus', 'coach', 'cargoTricycle']);
 
 interface ActiveSegment {
   id: string;
@@ -384,10 +395,26 @@ export class SegmentManager {
     let vehicleSeen = 0;
     for (const placement of data.obstacles) {
       const spec = OBSTACLES[placement.type];
+      const worldZ = startZ - placement.z;
+
+      // Cầu vượt: mặt cầu (cảnh) + trụ chặn mọi làn trừ làn `lane`
+      if (placement.type === 'overpass') {
+        const deck = this.acquireObstacle('overpass', 3);
+        deck.activate([0, 1, 2], worldZ);
+        obstacles.push(deck);
+        this.hooks.onCrossroad?.(worldZ + 5, worldZ - 5);
+        if (this.suppressObstacles) continue;
+        for (const ln of [0, 1, 2] as LaneIndex[]) {
+          if (ln === placement.lane) continue;
+          const pillar = this.acquireObstacle('overpassPillar', 1);
+          pillar.activate([ln], worldZ);
+          obstacles.push(pillar);
+        }
+        continue;
+      }
       if (spec.avoid === 'none') {
         // Cảnh ngã tư vẫn dựng kể cả khi ngừng sinh vật cản
         const obs = this.acquireObstacle(placement.type, 3);
-        const worldZ = startZ - placement.z;
         obs.activate([0, 1, 2], worldZ);
         obstacles.push(obs);
         this.hooks.onCrossroad?.(worldZ + spec.length / 2, worldZ - spec.length / 2);
@@ -395,15 +422,25 @@ export class SegmentManager {
       }
       if (this.suppressObstacles) continue;
       // Áp sát giảm 50% xe cộ (nhóm 'lane') để nhường chỗ cho đồ cướp ném
-      if (vehicleKeepRatio < 1 && spec.avoid === 'lane') {
+      if (vehicleKeepRatio < 1 && spec.avoid === 'lane' && MOVING_VEHICLES.has(placement.type)) {
         vehicleSeen += 1;
         if (vehicleSeen % 2 === 0) continue;
       }
+      // Hệ số chạy: xe tải luôn cùng chiều; xe cộ cùng/ngược chiều; 'parked' đứng yên
+      let k = 0;
+      if (placement.dir !== 'parked' && !placement.enter) {
+        if (spec.avoid === 'ramp') k = TRAFFIC.K_SAME;
+        else if (MOVING_VEHICLES.has(placement.type)) {
+          const oncoming = placement.dir === 'oncoming' || (pick.oncoming === true && placement.dir !== 'same');
+          k = oncoming ? TRAFFIC.K_ONCOMING : TRAFFIC.K_SAME;
+        }
+      }
       const lanes = resolveObstacleLanes(placement);
       const obs = this.acquireObstacle(placement.type, lanes.length);
-      obs.activate(lanes, startZ - placement.z, { enter: placement.enter });
+      obs.activate(lanes, worldZ, { enter: placement.enter, traffic: k });
       obstacles.push(obs);
     }
+    this.resolveTraffic(obstacles);
 
     for (const m of data.money) {
       const count = m.kind === 'trail' ? Math.max(1, m.count ?? 5) : 1;
@@ -415,6 +452,7 @@ export class SegmentManager {
         if (safeY === null) continue;
         const p = this.acquirePickup();
         p.activate(this.pickupAssets, m.kind, worldX, safeY, startZ - localZ);
+        this.attachToTruck(p, m.lane, startZ - localZ, obstacles);
         pickups.push(p);
       }
     }
@@ -430,6 +468,7 @@ export class SegmentManager {
         const y = this.resolveSafeMoneyY(slot.lane, slot.z, data.obstacles);
         const b = this.acquireBuffPickup();
         b.activate(this.buffAssets, chosenBuff, LaneSystem.laneToX(slot.lane), worldZ, y !== null && y > 1.5 ? y - MONEY.GROUND_Y : 0);
+        this.attachToTruck(b, slot.lane, worldZ, obstacles);
         buffPickups.push(b);
       }
     }
@@ -440,6 +479,53 @@ export class SegmentManager {
     this.currentBiome = data.biome;
     this.recentIds.push(data.id);
     if (this.recentIds.length > SEGMENT.NO_REPEAT_HISTORY) this.recentIds.shift();
+  }
+
+  /**
+   * Xe đang chạy mà quãng đường quét qua cắt vật cản khác cùng làn → cho đỗ lại (bật đèn khẩn cấp).
+   * Xe cùng hệ số k chạy song song nên không bao giờ đụng nhau.
+   */
+  private resolveTraffic(list: readonly Obstacle[]): void {
+    const prevSeg = this.activeSegments[this.activeSegments.length - 1];
+    const others = [...list, ...(prevSeg ? prevSeg.obstacles : [])];
+    const range = (o: Obstacle): [number, number] => {
+      const half = o.spec.length / 2 + 1.5;
+      const a = o.designZ + o.trafficK * TRAFFIC.ENGAGE_DIST;
+      const b = o.designZ + o.trafficK * TRAFFIC.PASSED_DIST;
+      return [Math.min(a, b) - half, Math.max(a, b) + half];
+    };
+    for (let pass = 0; pass < 2; pass++) {
+      for (const o of list) {
+        if (o.trafficK === 0) continue;
+        const [lo, hi] = range(o);
+        for (const p of others) {
+          if (p === o || !p.active || p.spec.avoid === 'none' || p.trafficK === o.trafficK) continue;
+          if (!p.enter && !p.lanes.some((l) => o.lanes.includes(l))) continue;
+          const [plo, phi] = p.trafficK === 0 ? [p.designZ - p.spec.length / 2, p.designZ + p.spec.length / 2] : range(p);
+          if (plo <= hi && phi >= lo) {
+            o.park();
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  /** Tiền / buff đặt trên nóc xe tải thì chạy theo xe */
+  private attachToTruck(
+    item: { follow: { worldZ: number; active: boolean } | null; followOffset: number },
+    lane: LaneIndex,
+    z: number,
+    list: readonly Obstacle[],
+  ): void {
+    for (const o of list) {
+      if (!o.isTruck || !o.lanes.includes(lane)) continue;
+      if (Math.abs(z - o.designZ) <= o.spec.length / 2 + 0.5) {
+        item.follow = o;
+        item.followOffset = z - o.designZ;
+        return;
+      }
+    }
   }
 
   spawnMoneyBurst(lane: LaneIndex, startWorldZ: number): void {
@@ -473,7 +559,8 @@ export class SegmentManager {
     let h = 0;
     const halfW = PLAYER.WIDTH / 2;
     for (const seg of this.activeSegments) {
-      if (z > seg.startZ + 2 || z < seg.endZ - 2) continue;
+      // Xe tải chạy nên có thể lệch khỏi biên segment tối đa ~k·ENGAGE mét
+      if (z > seg.startZ + 20 || z < seg.endZ - 20) continue;
       for (const obs of seg.obstacles) {
         if (!obs.active || !obs.isTruck || obs.pushedAside) continue;
         if (!obs.overlapsTruckX(x, halfW)) continue;
@@ -537,6 +624,10 @@ export class SegmentManager {
         if (distAhead > -4 - obs.spec.length / 2 && distAhead <= BUFF.CSGT_PUSH_RANGE) obs.triggerPushAside();
       }
       obs.update(dt, playerZ, speed);
+      if (obs.fallJustLanded) {
+        obs.fallJustLanded = false;
+        this.hooks.onImpact?.(obs.group.position.x, obs.worldZ, obs.type);
+      }
       if (obs.crossJustTriggered) {
         obs.crossJustTriggered = false;
         if (!obs.pushedAside) {
@@ -550,6 +641,7 @@ export class SegmentManager {
     const vacuumRadiusSq = BUFF.VACUUM_RADIUS * BUFF.VACUUM_RADIUS;
     const handlePickup = (p: Pickup): void => {
       if (!p.active) return;
+      p.syncFollow();
       if (vacuumActive) {
         const dx = p.worldX - playerX;
         const dz = p.worldZ - playerZ;
@@ -559,7 +651,11 @@ export class SegmentManager {
     };
     for (const seg of this.activeSegments) {
       for (const p of seg.pickups) handlePickup(p);
-      for (const b of seg.buffPickups) if (b.active) b.animate(this.animTime);
+      for (const b of seg.buffPickups) {
+        if (!b.active) continue;
+        b.syncFollow();
+        b.animate(this.animTime);
+      }
     }
     for (const p of this.loosePickups) handlePickup(p);
   }

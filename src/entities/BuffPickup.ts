@@ -136,7 +136,28 @@ export class BuffPickup {
     if (this.vacuumModel?.visible) this.vacuumModel.rotation.y = time * 2.6 + this.phaseOffset;
   }
 
+
+  /** Bám theo 1 vật đang chạy (tiền / buff trên nóc xe tải) */
+  follow: { worldZ: number; active: boolean } | null = null;
+  followOffset = 0;
+
+  /** Dịch theo trục Z (cả hình lẫn hitbox) */
+  shiftZ(dz: number): void {
+    if (dz === 0) return;
+    this.worldZ += dz;
+    this.hitbox.min.z += dz;
+    this.hitbox.max.z += dz;
+    this.group.position.z += dz;
+  }
+
+  /** Cập nhật vị trí theo vật đang bám */
+  syncFollow(): void {
+    if (!this.follow || !this.follow.active) return;
+    this.shiftZ(this.follow.worldZ + this.followOffset - this.worldZ);
+  }
+
   deactivate(): void {
+    this.follow = null;
     this.active = false;
     this.group.visible = false;
   }

@@ -1,4 +1,4 @@
-import { OBSTACLES, SEGMENT, type Biome, type ObstacleType } from '../config';
+import { OBSTACLES, OVERPASS, SEGMENT, type Biome, type ObstacleType } from '../config';
 import type { LaneIndex } from './LaneSystem';
 
 export type SegmentDifficulty = 1 | 2 | 3;
@@ -12,6 +12,8 @@ export interface ObstaclePlacement {
   lanes?: LaneIndex[];
   /** Xe ở ngã tư: chờ trên đường ngang bên trái/phải rồi lao ra, chặn từ mép đường tới làn `lane` */
   enter?: 'left' | 'right';
+  /** Chiều chạy của xe: mặc định cùng chiều; 'oncoming' = ngược chiều; 'parked' = đỗ yên */
+  dir?: 'same' | 'oncoming' | 'parked';
 }
 
 export interface MoneyPlacement {
@@ -92,8 +94,9 @@ export function validateSegmentData(
   if (seg.difficulty !== 1 && seg.difficulty !== 2 && seg.difficulty !== 3) {
     errors.push(`difficulty phải là 1, 2 hoặc 3 (nhận: ${String(seg.difficulty)})`);
   }
-  if (seg.length !== SEGMENT.LENGTH) {
-    errors.push(`length phải bằng ${SEGMENT.LENGTH}m (nhận: ${String(seg.length)})`);
+  // Segment dài cho các chuỗi xe tải: bội số 120m (120 / 240 / 360)
+  if (typeof seg.length !== 'number' || seg.length % SEGMENT.LENGTH !== 0 || seg.length < SEGMENT.LENGTH || seg.length > SEGMENT.LENGTH * 3) {
+    errors.push(`length phải là 120, 240 hoặc 360m (nhận: ${String(seg.length)})`);
   }
   if (!Array.isArray(seg.obstacles)) {
     errors.push('obstacles phải là mảng');
@@ -122,6 +125,7 @@ export function validateSegmentData(
   }
 
   const spans: SpanEntry[] = [];
+  const overpassZs: number[] = [];
 
   obstacles.forEach((obs, idx) => {
     if (!isObstacleType(obs.type)) {
@@ -176,6 +180,14 @@ export function validateSegmentData(
     }
 
     // Cảnh trang trí (ngã tư) không tính vào hàng vật cản
+    // Cầu vượt: trụ chặn mọi làn trừ `lane`; sau chân cầu phải trống để kịp thấy vật cản
+    if (obs.type === 'overpass') {
+      const pillar = OBSTACLES.overpassPillar;
+      const blocked = ([0, 1, 2] as LaneIndex[]).filter((l) => l !== obs.lane);
+      spans.push({ index: idx, item: obs, zStart: obs.z - pillar.length / 2, zEnd: obs.z + pillar.length / 2, lanes: blocked });
+      overpassZs.push(obs.z + pillar.length / 2);
+      return;
+    }
     if (spec.avoid === 'none') return;
 
     const halfLen = zLengthOf(obs) / 2;
@@ -183,7 +195,7 @@ export function validateSegmentData(
     const zEnd = obs.z + halfLen;
 
     // 10m đầu và 10m cuối phải để trống cả 3 làn
-    if (zStart < SEGMENT.SAFE_MARGIN || zEnd > SEGMENT.LENGTH - SEGMENT.SAFE_MARGIN) {
+    if (zStart < SEGMENT.SAFE_MARGIN || zEnd > (seg.length as number) - SEGMENT.SAFE_MARGIN) {
       errors.push(
         `obstacles[${idx}] (${obs.type} tại z=${obs.z}): vi phạm vùng trống ${SEGMENT.SAFE_MARGIN}m đầu/cuối (chiếm [${zStart.toFixed(1)}, ${zEnd.toFixed(1)}])`,
       );
@@ -200,7 +212,7 @@ export function validateSegmentData(
     if (!VALID_MONEY_KINDS.has(m.kind)) {
       errors.push(`money[${idx}]: kind không hợp lệ "${String(m.kind)}"`);
     }
-    if (typeof m.z !== 'number' || m.z < 0 || m.z > SEGMENT.LENGTH) {
+    if (typeof m.z !== 'number' || m.z < 0 || m.z > (seg.length as number)) {
       errors.push(`money[${idx}]: z ngoài phạm vi [0, ${SEGMENT.LENGTH}]`);
     }
   });
@@ -209,19 +221,37 @@ export function validateSegmentData(
     if (!VALID_LANES.has(b.lane)) {
       errors.push(`buffSlots[${idx}]: lane phải thuộc 0|1|2`);
     }
-    if (typeof b.z !== 'number' || b.z < SEGMENT.SAFE_MARGIN || b.z > SEGMENT.LENGTH - SEGMENT.SAFE_MARGIN) {
+    if (typeof b.z !== 'number' || b.z < SEGMENT.SAFE_MARGIN || b.z > (seg.length as number) - SEGMENT.SAFE_MARGIN) {
       errors.push(`buffSlots[${idx}]: z nên nằm trong [${SEGMENT.SAFE_MARGIN}, ${SEGMENT.LENGTH - SEGMENT.SAFE_MARGIN}]`);
     }
   });
+
+  // Sau chân cầu vượt phải trống OVERPASS.MIN_CLEAR_AFTER mét (tránh bị che tầm nhìn)
+  for (const oz of overpassZs) {
+    for (const sp of spans) {
+      if (sp.item.type === 'overpass') continue;
+      if (sp.zStart > oz && sp.zStart < oz + OVERPASS.MIN_CLEAR_AFTER) {
+        errors.push(`obstacles[${sp.index}] (${sp.item.type}) quá sát sau chân cầu vượt (cần trống ${OVERPASS.MIN_CLEAR_AFTER}m)`);
+      }
+    }
+  }
 
   // Gom vật cản chồng/gần nhau theo Z thành các "hàng" (row) để kiểm tra thế bí & khoảng cách 0,6s
   const sorted = [...spans].sort((a, b) => a.zStart - b.zStart);
   const rows: { zStart: number; zEnd: number; entries: SpanEntry[] }[] = [];
   const ROW_MERGE_TOLERANCE = 2.0;
+  // Chuỗi xe tải cùng làn cách nhau ≤ 12m tính chung 1 hàng (nhảy nối nóc thùng)
+  const TRUCK_CHAIN_GAP = 12;
+  const isTruckEntry = (e: SpanEntry): boolean => OBSTACLES[e.item.type].avoid === 'ramp';
 
   for (const entry of sorted) {
     const lastRow = rows[rows.length - 1];
-    if (lastRow && entry.zStart <= lastRow.zEnd + ROW_MERGE_TOLERANCE) {
+    const chained =
+      lastRow !== undefined &&
+      isTruckEntry(entry) &&
+      lastRow.entries.some((e) => isTruckEntry(e) && e.lanes.some((l) => entry.lanes.includes(l))) &&
+      entry.zStart <= lastRow.zEnd + TRUCK_CHAIN_GAP;
+    if (lastRow && (chained || entry.zStart <= lastRow.zEnd + ROW_MERGE_TOLERANCE)) {
       lastRow.entries.push(entry);
       lastRow.zEnd = Math.max(lastRow.zEnd, entry.zEnd);
     } else {

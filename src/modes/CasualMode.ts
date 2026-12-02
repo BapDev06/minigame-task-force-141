@@ -79,6 +79,8 @@ export class CasualMode implements ModeStrategy {
         kind: 'segment',
         data: pickSegment(ctx.allSegments, biome, [1, 2, 3], ctx.recentIds, ctx.rng),
         vehicleKeepRatio: PHASE_2.VEHICLE_KEEP_RATIO,
+        // Áp sát: xe cộ chạy ngược chiều lao tới (tăng độ khó)
+        oncoming: true,
       };
     }
 

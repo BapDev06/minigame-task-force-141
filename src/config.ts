@@ -478,7 +478,90 @@ export const OBSTACLES = {
     accentColor: 0xf5d90a,
     multiLane: true,
   },
+  // Ô tô con 4 chỗ (đổi làn)
+  sedan: {
+    avoid: 'lane',
+    width: 1.62,
+    height: 1.42,
+    length: 4.2,
+    yBottom: 0,
+    color: 0xe5e7eb,
+    accentColor: 0xff2a1f,
+    multiLane: false,
+  },
+  // Xe khách giường nằm (dài, cao — đổi làn)
+  coach: {
+    avoid: 'lane',
+    width: 1.9,
+    height: 3.0,
+    length: 8.4,
+    yBottom: 0,
+    color: 0xf8fafc,
+    accentColor: 0xdc2626,
+    multiLane: false,
+  },
+  // Người đi bộ sang đường: từ vỉa hè bước ra rồi khựng lại giữa làn (đổi làn)
+  pedestrian: {
+    avoid: 'lane',
+    width: 0.6,
+    height: 1.6,
+    length: 0.6,
+    yBottom: 0,
+    color: 0xf59e0b,
+    accentColor: 0xffffff,
+    multiLane: false,
+  },
+  // Chân cầu vượt (trụ bê tông chặn 1 làn); mặt cầu là cảnh `overpass`
+  overpassPillar: {
+    avoid: 'lane',
+    width: 1.5,
+    height: 5.6,
+    length: 1.4,
+    yBottom: 0,
+    color: 0x9ca3af,
+    accentColor: 0xf5d90a,
+    multiLane: false,
+  },
+  // Mặt cầu vượt bắc ngang trên cao (chỉ là cảnh). Trong segment JSON: { "type": "overpass", "lane": <làn trống> }
+  overpass: {
+    avoid: 'none',
+    width: 6.6,
+    height: 0,
+    length: 6,
+    yBottom: 0,
+    color: 0x9ca3af,
+    accentColor: 0xf5d90a,
+    multiLane: true,
+  },
 } as const satisfies Record<string, ObstacleSpec>;
+
+/** Giao thông chạy: xe chạy theo "điểm gặp" để độ công bằng của segment giữ nguyên */
+export const TRAFFIC = {
+  /**
+   * z = zThiếtKế + k·kẹp(zNgườiChơi − zThiếtKế): lúc người chơi chạy ngang qua, xe đúng vị trí thiết kế.
+   * Cùng chiều: k dương (xe chạy bằng ~22% tốc độ người chơi). Ngược chiều: k âm (lao tới).
+   */
+  K_SAME: 0.22,
+  K_ONCOMING: -0.35,
+  /** Xa hơn khoảng này xe đứng chờ (ẩn trong sương) */
+  ENGAGE_DIST: 70,
+  /** Sau khi đã vượt qua, ngừng tính quãng chạy thêm */
+  PASSED_DIST: -40,
+} as const;
+
+/** Người đi bộ sang đường */
+export const PEDESTRIAN = {
+  /** Bắt đầu bước ra khi người chơi còn cách ~2,2 giây */
+  TRIGGER_SEC: 2.2,
+  /** Thời gian bước từ mép vỉa hè vào giữa làn */
+  WALK_SEC: 1.5,
+} as const;
+
+/** Cầu vượt: sau chân cầu phải trống một khoảng để kịp thấy vật cản phía trước */
+export const OVERPASS = {
+  DECK_Y: 5.6,
+  MIN_CLEAR_AFTER: 28,
+} as const;
 
 /** Hình dạng xe tải (mét). Dốc ở đuôi (+Z, phía người chơi), cabin ở đầu (-Z) */
 export const TRUCK = {

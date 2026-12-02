@@ -30,9 +30,17 @@ const OBSTACLE_RULES = {
   rampTruck: { avoid: 'ramp', length: 13.6, width: 2.0, multiLane: false },
   containerTruck: { avoid: 'ramp', length: 11.4, width: 2.0, multiLane: false },
   crossroad: { avoid: 'none', length: 12, multiLane: true },
+  sedan: { avoid: 'lane', length: 4.2, multiLane: false },
+  coach: { avoid: 'lane', length: 8.4, multiLane: false },
+  pedestrian: { avoid: 'lane', length: 0.6, multiLane: false },
+  overpassPillar: { avoid: 'lane', length: 1.4, multiLane: false },
+  overpass: { avoid: 'none', length: 1.4, multiLane: true },
 };
+const OVERPASS_CLEAR_AFTER = 28;
+const TRUCK_CHAIN_GAP = 12;
+const VALID_DIRS = new Set(['same', 'oncoming', 'parked']);
 // Bề rộng xe (xe ngã tư quay ngang nên chiều dài theo Z = bề rộng)
-const VEHICLE_WIDTH = { motorbike: 0.85, taxi: 1.6, bus: 1.85, cargoTricycle: 1.38 };
+const VEHICLE_WIDTH = { motorbike: 0.85, taxi: 1.6, bus: 1.85, cargoTricycle: 1.38, sedan: 1.62, coach: 1.9, pedestrian: 0.6 };
 
 /** Làn bị chặn thật sự (xe ngã tư chặn từ mép đường vào tới `lane`) */
 function blockedLanes(obs, lanes) {
@@ -54,7 +62,8 @@ function validateSegment(seg) {
   if (typeof seg.id !== 'string' || seg.id.trim() === '') errors.push('Thiếu hoặc sai trường id');
   if (!VALID_BIOMES.has(seg.biome)) errors.push(`biome không hợp lệ: ${seg.biome}`);
   if (![1, 2, 3].includes(seg.difficulty)) errors.push(`difficulty phải là 1|2|3 (nhận: ${seg.difficulty})`);
-  if (seg.length !== SEGMENT_LENGTH) errors.push(`length phải bằng ${SEGMENT_LENGTH} (nhận: ${seg.length})`);
+  if (typeof seg.length !== 'number' || seg.length % SEGMENT_LENGTH !== 0 || seg.length < SEGMENT_LENGTH || seg.length > SEGMENT_LENGTH * 3)
+    errors.push(`length phải là 120, 240 hoặc 360 (nhận: ${seg.length})`);
   if (!Array.isArray(seg.obstacles)) errors.push('obstacles phải là mảng');
   if (!Array.isArray(seg.money)) errors.push('money phải là mảng');
   if (!Array.isArray(seg.buffSlots)) errors.push('buffSlots phải là mảng');
@@ -62,6 +71,8 @@ function validateSegment(seg) {
   if (errors.length > 0) return errors;
 
   const spans = [];
+  const overpassEnds = [];
+  const segLen = typeof seg.length === 'number' ? seg.length : SEGMENT_LENGTH;
 
   seg.obstacles.forEach((obs, idx) => {
     const rule = OBSTACLE_RULES[obs.type];
@@ -111,13 +122,20 @@ function validateSegment(seg) {
       if (obs.enter !== 'left' && obs.enter !== 'right') errors.push(`obstacles[${idx}]: enter phải là left|right`);
       if (rule.avoid !== 'lane') errors.push(`obstacles[${idx}]: chỉ xe cộ mới lao ra từ ngã tư`);
     }
+    if (obs.dir !== undefined && !VALID_DIRS.has(obs.dir)) errors.push(`obstacles[${idx}]: dir phải là same|oncoming|parked`);
+    if (obs.type === 'overpass') {
+      const blocked = [0, 1, 2].filter((l) => l !== obs.lane);
+      spans.push({ obs, rule: { avoid: 'lane', length: 1.4 }, zStart: obs.z - 0.7, zEnd: obs.z + 0.7, lanes: blocked });
+      overpassEnds.push(obs.z + 0.7);
+      return;
+    }
     if (rule.avoid === 'none') return;
 
     const zLen = obs.enter ? VEHICLE_WIDTH[obs.type] ?? rule.length : rule.length;
     const zStart = obs.z - zLen / 2;
     const zEnd = obs.z + zLen / 2;
 
-    if (zStart < SAFE_MARGIN || zEnd > SEGMENT_LENGTH - SAFE_MARGIN) {
+    if (zStart < SAFE_MARGIN || zEnd > segLen - SAFE_MARGIN) {
       errors.push(
         `obstacles[${idx}] (${obs.type} tại z=${obs.z}): vi phạm vùng trống ${SAFE_MARGIN}m đầu/cuối (chiếm [${zStart.toFixed(1)}, ${zEnd.toFixed(1)}])`,
       );
@@ -129,7 +147,7 @@ function validateSegment(seg) {
   seg.money.forEach((m, idx) => {
     if (!VALID_LANES.has(m.lane)) errors.push(`money[${idx}]: lane phải thuộc 0|1|2`);
     if (!VALID_MONEY_KINDS.has(m.kind)) errors.push(`money[${idx}]: kind không hợp lệ "${m.kind}"`);
-    if (typeof m.z !== 'number' || m.z < 0 || m.z > SEGMENT_LENGTH) {
+    if (typeof m.z !== 'number' || m.z < 0 || m.z > segLen) {
       errors.push(`money[${idx}]: z ngoài phạm vi [0, ${SEGMENT_LENGTH}]`);
       return;
     }
@@ -152,7 +170,7 @@ function validateSegment(seg) {
 
   seg.buffSlots.forEach((b, idx) => {
     if (!VALID_LANES.has(b.lane)) errors.push(`buffSlots[${idx}]: lane phải thuộc 0|1|2`);
-    if (typeof b.z !== 'number' || b.z < SAFE_MARGIN || b.z > SEGMENT_LENGTH - SAFE_MARGIN) {
+    if (typeof b.z !== 'number' || b.z < SAFE_MARGIN || b.z > segLen - SAFE_MARGIN) {
       errors.push(`buffSlots[${idx}]: z phải nằm trong [${SAFE_MARGIN}, ${SEGMENT_LENGTH - SAFE_MARGIN}]`);
     }
   });
@@ -161,9 +179,22 @@ function validateSegment(seg) {
   const sorted = [...spans].sort((a, b) => a.zStart - b.zStart);
   const rows = [];
 
+  for (const s of spans) {
+    for (const oz of overpassEnds) {
+      if (s.obs.type !== 'overpass' && s.zStart > oz && s.zStart < oz + OVERPASS_CLEAR_AFTER) {
+        errors.push(`obstacles (${s.obs.type} tại z=${s.obs.z}): quá sát sau chân cầu vượt (cần trống ${OVERPASS_CLEAR_AFTER}m)`);
+      }
+    }
+  }
+
   for (const entry of sorted) {
     const lastRow = rows[rows.length - 1];
-    if (lastRow && entry.zStart <= lastRow.zEnd + ROW_MERGE_TOLERANCE) {
+    const chained =
+      lastRow &&
+      entry.rule.avoid === 'ramp' &&
+      lastRow.entries.some((e) => e.rule.avoid === 'ramp' && e.lanes.some((l) => entry.lanes.includes(l))) &&
+      entry.zStart <= lastRow.zEnd + TRUCK_CHAIN_GAP;
+    if (lastRow && (chained || entry.zStart <= lastRow.zEnd + ROW_MERGE_TOLERANCE)) {
       lastRow.entries.push(entry);
       lastRow.zEnd = Math.max(lastRow.zEnd, entry.zEnd);
     } else {

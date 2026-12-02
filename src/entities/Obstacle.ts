@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BUFF, COLLISION, COLORS, CROSS, DROP, OBSTACLES, ROAD, TRUCK, type ObstacleSpec, type ObstacleType } from '../config';
+import { BUFF, COLLISION, COLORS, CROSS, DROP, OBSTACLES, PEDESTRIAN, ROAD, TRAFFIC, TRUCK, type ObstacleSpec, type ObstacleType } from '../config';
 import { LaneSystem, type LaneIndex } from '../world/LaneSystem';
 import { buildObstacleMesh, type ObstacleAnimRefs } from './ObstacleMeshes';
 
@@ -10,6 +10,8 @@ export interface ObstacleActivateOptions {
   enter?: CrossEnter;
   /** Cột điện do cướp thả: đổ xuống trong DROP.POLE_FALL_SEC rồi mới có va chạm */
   falling?: boolean;
+  /** Hệ số chạy của xe (TRAFFIC.K_SAME / K_ONCOMING); 0 = đứng yên */
+  traffic?: number;
 }
 
 /**
@@ -50,6 +52,13 @@ export class Obstacle {
 
   // Cột điện đổ
   private fallT = 1;
+  /** Vừa đổ chạm đất (để Game phát tia lửa + bụi) */
+  fallJustLanded = false;
+
+  // Giao thông chạy: vị trí thiết kế & hệ số k
+  designZ = 0;
+  trafficK = 0;
+  private wheelSpin = 0;
 
   constructor(type: ObstacleType, laneSpan: number, debug: boolean) {
     this.type = type;
@@ -94,16 +103,22 @@ export class Obstacle {
     this.pushedAside = false;
     this.surfAwarded = false;
     this.crossJustTriggered = false;
+    this.fallJustLanded = false;
     this.enter = opts.enter ?? null;
     this.fallT = opts.falling ? 0 : 1;
+    this.designZ = worldZ;
+    this.trafficK = this.enter ? 0 : (opts.traffic ?? 0);
+    // Xe chưa tới tầm: đứng chờ ở vị trí xa (ẩn trong sương)
+    if (this.trafficK !== 0) this.worldZ = worldZ + this.trafficK * TRAFFIC.ENGAGE_DIST;
 
     const minLane = lanes[0];
     const maxLane = lanes[lanes.length - 1];
     this.centerX = (LaneSystem.laneToX(minLane) + LaneSystem.laneToX(maxLane)) / 2;
     if (this.type === 'crossroad') this.centerX = 0;
 
-    this.group.position.set(this.centerX, 0, worldZ);
-    this.group.rotation.set(0, 0, 0);
+    this.group.position.set(this.centerX, 0, this.worldZ);
+    // Xe ngược chiều quay đầu về phía người chơi
+    this.group.rotation.set(0, this.trafficK < 0 ? Math.PI : 0, 0);
     this.body.rotation.set(0, 0, 0);
     this.body.position.set(0, 0, 0);
     for (const h of this.anim.hazard) h.visible = false;
@@ -121,6 +136,13 @@ export class Obstacle {
       this.group.rotation.y = side * (Math.PI / 2);
       this.crossState = 'wait';
       this.crossT = 0;
+      if (this.type === 'pedestrian') {
+        // Người đi bộ đứng chờ ngay mép vỉa hè, bước thẳng vào giữa làn
+        this.crossFromX = side * (ROAD.WIDTH / 2 + 1.1);
+        this.crossToX = LaneSystem.laneToX(lane);
+        this.group.position.x = this.crossFromX;
+        for (const ch of this.anim.characters) ch.controller?.hardReset('stand_idle');
+      }
     } else {
       this.crossState = 'stopped';
     }
@@ -192,6 +214,13 @@ export class Obstacle {
     if (!this.active) return;
     this.animTime += dt;
 
+    if (this.trafficK !== 0 && !this.pushedAside) this.updateTraffic(dt, playerZ, speed);
+
+    // Nhân vật có hoạt ảnh (chỉ cập nhật khi ở gần cho nhẹ)
+    if (this.anim.characters.length > 0 && Math.abs(playerZ - this.worldZ) < 80) {
+      for (const ch of this.anim.characters) ch.controller?.update(dt, 0, 0);
+    }
+
     if (this.pushedAside) {
       const a = 1 - Math.exp(-BUFF.CSGT_PUSH_LERP * dt);
       this.group.position.x = THREE.MathUtils.lerp(this.group.position.x, this.pushTargetX, a);
@@ -204,6 +233,7 @@ export class Obstacle {
     if (this.fallT < 1) {
       this.fallT = Math.min(1, this.fallT + dt / DROP.POLE_FALL_SEC);
       this.applyFall();
+      if (this.fallT >= 1) this.fallJustLanded = true;
     }
 
     // Đèn nháy / vải phơi lắc / bánh xe
@@ -218,22 +248,53 @@ export class Obstacle {
     }
   }
 
+  /** Đứng yên tại vị trí thiết kế, bật đèn khẩn cấp (xe bị kẹt đường) */
+  park(): void {
+    this.trafficK = 0;
+    this.worldZ = this.designZ;
+    this.group.position.z = this.designZ;
+    this.group.rotation.y = 0;
+    for (const h of this.anim.hazard) h.visible = true;
+    this.updateHitbox();
+  }
+
+  /** Xe chạy theo "điểm gặp": z = zThiếtKế + k·kẹp(zNgười − zThiếtKế) */
+  private updateTraffic(dt: number, playerZ: number, speed: number): void {
+    const d = THREE.MathUtils.clamp(playerZ - this.designZ, TRAFFIC.PASSED_DIST, TRAFFIC.ENGAGE_DIST);
+    const prev = this.worldZ;
+    this.worldZ = this.designZ + this.trafficK * d;
+    this.group.position.z = this.worldZ;
+    this.updateHitbox();
+    // Bánh xe quay theo quãng thực xe đi được trên mặt đường
+    this.wheelSpin += Math.abs(this.worldZ - prev) / 0.33;
+    void dt;
+    void speed;
+    for (const w of this.anim.wheels) w.rotation.x = -this.wheelSpin;
+  }
+
   private updateCross(dt: number, playerZ: number, speed: number): void {
+    const walker = this.type === 'pedestrian';
     if (this.crossState === 'wait') {
       const distAhead = playerZ - this.worldZ;
-      if (distAhead > 0 && distAhead <= Math.max(14, speed * CROSS.TRIGGER_SEC)) {
+      const lead = walker ? PEDESTRIAN.TRIGGER_SEC : CROSS.TRIGGER_SEC;
+      if (distAhead > 0 && distAhead <= Math.max(14, speed * lead)) {
         this.crossState = 'dash';
         this.crossT = 0;
         this.crossJustTriggered = true;
+        if (walker) for (const ch of this.anim.characters) ch.controller?.play('walk', { loop: true });
       }
       return;
     }
     if (this.crossState === 'dash') {
-      this.crossT = Math.min(1, this.crossT + dt / CROSS.DASH_SEC);
-      const e = 1 - Math.pow(1 - this.crossT, 3);
+      this.crossT = Math.min(1, this.crossT + dt / (walker ? PEDESTRIAN.WALK_SEC : CROSS.DASH_SEC));
+      const e = walker ? this.crossT : 1 - Math.pow(1 - this.crossT, 3);
+      if (walker && this.crossT >= 1) {
+        // Khựng lại giữa làn, hốt hoảng gọi điện / vẫy tay
+        for (const ch of this.anim.characters) ch.controller?.play('call', { loop: true });
+      }
       this.group.position.x = THREE.MathUtils.lerp(this.crossFromX, this.crossToX, e);
       // Phanh gấp: thân xe lắc nhẹ cuối pha lao ra
-      this.body.rotation.z = Math.sin(this.crossT * Math.PI) * 0.06;
+      if (!walker) this.body.rotation.z = Math.sin(this.crossT * Math.PI) * 0.06;
       if (this.crossT >= 1) {
         this.crossState = 'stopped';
         for (const h of this.anim.hazard) h.visible = true;
