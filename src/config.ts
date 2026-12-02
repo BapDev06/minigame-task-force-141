@@ -198,8 +198,11 @@ export const BUFF = {
   CSCD_POST_INVINCIBLE: 1.5,
   /** Khiên có thời hạn ở cả Casual và Endless (Endless +1s/cấp) */
   CSCD_BASE_DURATION: 20,
-  /** Xe CSCĐ chạy phía trước người chơi bao nhiêu mét */
-  CSCD_LEAD_Z: 3.4,
+  /**
+   * Khi có khiên: xe CSCĐ chiếm đúng vị trí xe chính (cầm khiên đỡ đòn),
+   * xe chính lùi lại phía sau bấy nhiêu mét (chỉ là hình ảnh, hitbox giữ nguyên).
+   */
+  CSCD_PLAYER_BACK_Z: 2.8,
   /** 2 xe CSGT hộ tống: lệch ngang, nhỉnh lên trước, thời gian phóng tới */
   CSGT_ESCORT_SIDE_X: 1.55,
   CSGT_ESCORT_LEAD_Z: 2.4,

@@ -389,7 +389,7 @@ export class Game {
         this.score.markShieldUsed();
         this.shakeTimer = COLLISION.CAMERA_SHAKE_DURATION * 0.6;
         this.audio.playShieldBreak();
-        this.fx.shards(this.player.x, 1.1, this.player.z - 2.5);
+        this.fx.shards(this.player.x, 1.1, this.player.z - 1.3);
       }),
       this.events.on('buff:duplicateShield', ({ bonus }) => {
         this.score.addMoney(bonus);
@@ -827,6 +827,7 @@ export class Game {
 
     // 3. Cập nhật 3 buff & nhấp nháy bất tử sau vỡ khiên
     this.buffs.update(dt, this.player.x, this.player.y, this.player.z, this.speed);
+    this.player.setVisualBack(this.buffs.playerVisualBack);
     this.player.setBlinking(this.buffs.isPlayerBlinking, this.blinkClock);
 
     // 4. Quãng đường, đường vô tận, segment, cột điện đổ & tên cướp

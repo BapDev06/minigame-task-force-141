@@ -77,6 +77,7 @@ export class BuffSystem {
     texs: [],
   };
   private animTime = 0;
+  private playerBack = 0;
   private shieldBreakTimer = 0;
 
   constructor(scene: THREE.Scene, events: EventBus) {
@@ -404,7 +405,11 @@ export class BuffSystem {
       this.updateEscort(e, dt, playerX + e.side * BUFF.CSGT_ESCORT_SIDE_X, playerZ, -BUFF.CSGT_ESCORT_LEAD_Z, speed);
     }
     // Xe CSCĐ chạy ngay trước mũi xe người chơi
-    this.updateEscort(this.cscdEscort, dt, playerX, playerZ, -BUFF.CSCD_LEAD_Z, speed);
+    // Xe CSCĐ chạy đúng vị trí xe chính (nhảy / lên nóc xe tải theo), xe chính lùi ra sau
+    this.updateEscort(this.cscdEscort, dt, playerX, playerZ, 0, speed);
+    this.cscdEscort.root.position.y = playerY;
+    const wantBack = this.cscdEscort.state === 'arrive' || this.cscdEscort.state === 'ride' ? BUFF.CSCD_PLAYER_BACK_Z : 0;
+    this.playerBack += (wantBack - this.playerBack) * (1 - Math.exp(-6 * dt));
     if (this.cscdEscort.state !== 'off') {
       this.riotShield.children[0].position.y = 1.15 + Math.sin(this.animTime * 6) * 0.03;
     }
@@ -458,6 +463,11 @@ export class BuffSystem {
     }
   }
 
+  /** Xe chính lùi ra sau bao nhiêu mét (hình ảnh) khi xe CSCĐ đang chạy thay vị trí */
+  get playerVisualBack(): number {
+    return this.playerBack;
+  }
+
   /** Các xe hộ tống đang hiển thị (để cutscene CSGT lần đầu quay camera vào) */
   get csgtEscortRoots(): THREE.Object3D[] {
     return this.csgtEscorts.map((e) => e.root);
@@ -485,6 +495,7 @@ export class BuffSystem {
     this.riotShield.visible = true;
     this.riotShield.scale.setScalar(1);
     this.vacuumRig.visible = false;
+    this.playerBack = 0;
   }
 
   /** Reset bộ đếm pity khi sang phase mới (CSGT tối đa 2 lần / phase) */

@@ -68,6 +68,7 @@ export class Player {
   private lastSpeed = 0;
   private bobPhase = 0;
   private landSquash = 0;
+  private visualBack = 0;
 
   /** Gọi khi chạm đất (độ mạnh va chạm) để phát âm thanh / bụi */
   onLand: ((impact: number) => void) | null = null;
@@ -364,10 +365,16 @@ export class Player {
 
     const bob = this._grounded && !this.isSliding ? Math.sin(this.bobPhase) * 0.025 : 0;
     this.visualRoot.position.y = bob - s * 0.12;
+    this.visualRoot.position.z = this.visualBack;
     const squash = 1 - this.landSquash * 0.12;
     this.visualRoot.scale.set(1 + this.landSquash * 0.05, squash, 1);
 
     if (this.debugHelper) this.debugHelper.updateMatrixWorld(true);
+  }
+
+  /** Lùi hình ảnh xe ra sau (xe CSCĐ đang chạy thay vị trí) — hitbox không đổi */
+  setVisualBack(z: number): void {
+    this.visualBack = z;
   }
 
   /** Nhấp nháy trong 1,5s bất tử sau khi vỡ khiên CSCĐ */
