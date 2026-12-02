@@ -3,6 +3,7 @@ import {
   CAMERA,
   COLLISION,
   DROP,
+  FX,
   PHASE_1,
   PLAYER,
   RENDER,
@@ -23,6 +24,7 @@ import { AudioSystem } from '../systems/AudioSystem';
 import { BuffSystem } from '../systems/BuffSystem';
 import { CollisionSystem } from '../systems/CollisionSystem';
 import { CutsceneSystem, type CutsceneContext } from '../systems/CutsceneSystem';
+import { FxSystem } from '../systems/FxSystem';
 import { CasualMode } from '../modes/CasualMode';
 import { EndlessMode } from '../modes/EndlessMode';
 import type { ModeStrategy } from '../modes/ModeStrategy';
@@ -68,6 +70,8 @@ export class Game {
   private readonly collision: CollisionSystem;
   private readonly cutscenes: CutsceneSystem;
   private readonly audio: AudioSystem;
+  private readonly fx: FxSystem;
+  private slideSparkTimer = 0;
   private readonly hud: Hud;
   private readonly screens: Screens;
 
@@ -287,12 +291,17 @@ export class Game {
     this.audio.setMuted(Storage.getSettings().muted);
     this.audio.preloadMusic();
 
-    // 6. Đường 3 làn, Người chơi & Tên cướp
+    // 6. Hiệu ứng hạt, đường 3 làn, Người chơi & Tên cướp
+    this.fx = new FxSystem(this.scene);
     this.road = new Road();
     this.scene.add(this.road.group);
 
     this.player = new Player(this.isDebug);
-    this.player.onLand = (impact) => this.audio.playLand(impact);
+    this.player.onLand = (impact) => {
+      this.audio.playLand(impact);
+      if (impact > 6) this.fx.dust(this.player.x, this.player.y + 0.1, this.player.z + 0.6, Math.min(12, Math.round(impact)));
+      if (impact > 10) this.fx.sparks(this.player.x, this.player.y + 0.1, this.player.z + 0.5, 8);
+    };
     this.scene.add(this.player.group);
     if (this.player.debugHelper) {
       this.scene.add(this.player.debugHelper);
@@ -329,6 +338,13 @@ export class Game {
         onCrossroad: (zNear, zFar) => this.road.addClearZone(zNear, zFar),
         onCrossTrigger: () => this.audio.playHornBrake(),
         onBiome: (biome, fromZ) => this.road.addBiomeMarker(biome, fromZ),
+        onImpact: (x, z) => {
+          // Cột điện / biển đổ chạm đất: tia điện + bụi + rung nhẹ
+          this.fx.electric(x + 2.5, 1.2, z, 22);
+          this.fx.dust(x, 0.3, z, 12);
+          this.fx.debris(x, 0.4, z, 8, 0x9ca3af, 0.9);
+          if (Math.abs(this.player.z - z) < 70) this.shakeTimer = Math.max(this.shakeTimer, 0.2);
+        },
       },
     );
     this.player.groundFn = (x, z) => this.segments.groundHeightAt(x, z);
@@ -359,15 +375,17 @@ export class Game {
       this.events.on('score:nearMiss', () => this.score.addNearMiss()),
       this.events.on('score:dodgeProjectile', () => this.score.addDodgeProjectile()),
       this.events.on('score:truckSurf', () => this.score.addTruckSurf()),
-      this.events.on('money:collect', ({ amount }) => {
+      this.events.on('money:collect', ({ amount, z }) => {
         this.score.addMoney(amount);
         this.audio.playMoney();
+        this.fx.sparkle(this.player.x, this.player.y + 1.0, z);
       }),
       this.events.on('buff:collect', ({ type }) => this.handleBuffCollect(type)),
       this.events.on('buff:shieldBreak', () => {
         this.score.markShieldUsed();
         this.shakeTimer = COLLISION.CAMERA_SHAKE_DURATION * 0.6;
         this.audio.playShieldBreak();
+        this.fx.shards(this.player.x, 1.1, this.player.z - 2.5);
       }),
       this.events.on('buff:duplicateShield', ({ bonus }) => {
         this.score.addMoney(bonus);
@@ -424,6 +442,7 @@ export class Game {
       shake: (dur) => {
         this.shakeTimer = Math.max(this.shakeTimer, dur);
       },
+      fx: this.fx,
     };
   }
 
@@ -511,6 +530,7 @@ export class Game {
     this.camera.updateProjectionMatrix();
     this.blinkClock = 0;
     this.dropTimer = DROP.START_SEC;
+    this.fx.clear();
 
     this.modeStrategy = mode === 'casual' ? this.casualMode : this.endlessMode;
     this.modeStrategy.reset();
@@ -654,6 +674,7 @@ export class Game {
     this.phase.pauseClock();
     this.speed = 0;
     this.shakeTimer = COLLISION.CAMERA_SHAKE_DURATION;
+    this.fx.sparks(this.player.x, this.player.y + 0.5, this.player.z - 0.8, 30, -1);
     this.input.setEnabled(false);
     this.hud.setVisible(false);
     this.audio.stopMusic(0.6);
@@ -758,6 +779,7 @@ export class Game {
           speed: cruise,
         });
       }
+      this.fx.update(dt * this.cutscenes.timeScale);
       if (this.cutscenes.isPlaying) {
         this.cutscenes.update(dt, this.camera);
       }
@@ -774,6 +796,7 @@ export class Game {
     }
 
     this.blinkClock += dt;
+    this.fx.update(dt);
 
     // 1. Cập nhật đồng hồ Phase & khoảng cách gap
     this.phase.update(dt, this.thief.lane, this.buffs.extraGapCloseRate);
@@ -795,6 +818,15 @@ export class Game {
         return ok;
       });
       this.input.update(dt);
+    }
+
+    // Chui = drift cà gác chân xuống đường: tóe lửa
+    if (this.player.state === 'Slide' && this.player.grounded) {
+      this.slideSparkTimer -= dt;
+      if (this.slideSparkTimer <= 0) {
+        this.slideSparkTimer = FX.SLIDE_SPARK_INTERVAL;
+        this.fx.sparks(this.player.x + 0.35, this.player.y + 0.08, this.player.z + 0.4, 3, 1);
+      }
     }
 
     // 3. Cập nhật 3 buff & nhấp nháy bất tử sau vỡ khiên
@@ -863,7 +895,8 @@ export class Game {
           if (type === 'rocket') this.audio.playRocket();
           else this.audio.playThrow();
         },
-        onExplode: () => {
+        onExplode: (x, z) => {
+          this.fx.explosion(x, 0.2, z);
           this.audio.playExplosion();
           this.shakeTimer = Math.max(this.shakeTimer, 0.16);
         },
@@ -995,6 +1028,7 @@ export class Game {
     this.unsubscribers.length = 0;
 
     this.audio.dispose();
+    this.fx.dispose();
     this.input.dispose();
     this.player.dispose();
     this.thief.dispose();

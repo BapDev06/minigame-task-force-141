@@ -535,6 +535,15 @@ export const OBSTACLES = {
   },
 } as const satisfies Record<string, ObstacleSpec>;
 
+/** Hiệu ứng hạt */
+export const FX = {
+  MAX_HOT: 500,
+  MAX_SOLID: 320,
+  MAX_SMOKE: 220,
+  /** Khoảng thời gian giữa 2 lần bắn tia lửa khi xe chui (cà gác chân xuống đường) */
+  SLIDE_SPARK_INTERVAL: 0.05,
+} as const;
+
 /** Giao thông chạy: xe chạy theo "điểm gặp" để độ công bằng của segment giữ nguyên */
 export const TRAFFIC = {
   /**

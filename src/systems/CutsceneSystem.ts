@@ -4,6 +4,7 @@ import { AnimationLibrary } from '../characters/AnimationLibrary';
 import { CharacterFactory, type CharacterInstance } from '../characters/CharacterFactory';
 import type { Player } from '../entities/Player';
 import type { Thief } from '../entities/Thief';
+import type { FxSystem } from './FxSystem';
 import { Storage } from '../save/Storage';
 
 export type CutsceneId = 'CS0' | 'CSGT_INTRO' | 'CS2' | 'CS3' | 'CS4' | 'CS5a' | 'CS5b';
@@ -19,6 +20,8 @@ export interface CutsceneContext {
   sfx?: (name: 'whoosh' | 'crash' | 'rev' | 'impact' | 'siren' | 'laugh') => void;
   /** Rung camera nhẹ */
   shake?: (duration: number) => void;
+  /** Hiệu ứng hạt (tia lửa, khói, mảnh vỡ) */
+  fx?: FxSystem;
 }
 
 interface Shot {
@@ -612,6 +615,9 @@ export class CutsceneSystem {
             onEnter: () => {
               c.sfx?.('impact');
               c.shake?.(0.35);
+              c.fx?.sparks(thief.worldX, 0.3, thief.worldZ + 1, 20, 1);
+              c.fx?.money(thief.worldX, 1.2, thief.worldZ, 30);
+              c.fx?.dust(thief.worldX, 0.2, thief.worldZ, 10);
             },
             onUpdate: (t) => {
               thief.group.rotation.z = THREE.MathUtils.lerp(0, 1.25, Math.min(1, t * 1.4));
@@ -677,6 +683,9 @@ export class CutsceneSystem {
             onEnter: () => {
               c.sfx?.('crash');
               c.shake?.(0.45);
+              c.fx?.debris(startX, 0.6, startZ - 0.6, 18, 0x374151, 1.2);
+              c.fx?.money(startX, 1.0, startZ, 22);
+              c.fx?.dust(startX, 0.2, startZ, 8);
               // Ẩn cáo ngồi trên xe để chỉ thấy đúng 1 chiến sĩ văng khỏi xe
               if (player.character) player.character.foxGroup.visible = false;
               if (rider) {
@@ -687,8 +696,9 @@ export class CutsceneSystem {
               }
             },
             onUpdate: (t) => {
-              // Xe máy nghiêng ngã sang một bên (restoreVisual đặt lại group.rotation = 0 sau cutscene)
+              // Xe máy nghiêng ngã sang một bên, trượt tóe lửa trên mặt đường
               player.group.rotation.z = THREE.MathUtils.lerp(0, 1.35, t);
+              if (t > 0.15 && Math.random() < 0.7) c.fx?.sparks(startX + 0.4, 0.15, startZ - t * 1.2, 4, -1);
               player.group.rotation.y = THREE.MathUtils.lerp(0, 0.45, t);
               // Chiến sĩ văng parabol về phía trước rồi trượt đất
               if (rider) {
