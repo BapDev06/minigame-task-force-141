@@ -30,6 +30,14 @@ export interface SaveData {
   settings: SaveSettings;
 }
 
+function isTouchDevice(): boolean {
+  try {
+    return window.matchMedia?.('(pointer: coarse)').matches ?? false;
+  } catch {
+    return false;
+  }
+}
+
 function defaultSave(): SaveData {
   return {
     version: STORAGE_KEYS.SAVE_VERSION,
@@ -42,7 +50,8 @@ function defaultSave(): SaveData {
     clubPerk: false,
     clubPromptShown: false,
     playCount: 0,
-    settings: { muted: false, vibrate: true, quality: 'medium', shadows: true, bloom: true, dof: false },
+    // Điện thoại (cảm ứng): mặc định tắt bóng đổ để giữ 60fps; máy tính bật sẵn
+    settings: { muted: false, vibrate: true, quality: 'medium', shadows: !isTouchDevice(), bloom: true, dof: false },
   };
 }
 

@@ -248,3 +248,38 @@ Hai bên cùng làm Phase 7. Nền giữ bản của nhánh này (đã có đủ
 - Bỏ `src/ui/Dialogue.ts` (hộp thoại EV-CSGT 10s đã được thay bằng cutscene camera) và sự kiện `endless:stageChange` không còn ai dùng.
 - Giữ `Storage` có version của nhánh này (cùng key `cd141.save`, có thêm `tutorialSeen`, `settings`), vẫn migrate từ các key `cd141.*` cũ.
 - `vite.config.ts`: `base` đổi sang `'./'` (đường dẫn tương đối) để thư mục `dist` mở được ở mọi server tĩnh lẫn GitHub Pages; model/nhạc vẫn tải qua `import.meta.env.BASE_URL`.
+
+---
+
+## Cường hóa game (nhánh `feat/cuong-hoa-game`, 2026-12-02)
+
+### Đã làm
+- **Sửa lỗi**: NPC trong cutscene không còn đi lùi (hướng mặt theo chiều di chuyển); chơi lại không còn giữ tư thế nghiêng (dừng hẳn mọi clip, `AnimationController.hardReset`); cột điện đổ **từ trên xuống** (trước đó xoay ngược từ dưới đất lên); ngã xe có **slow-motion**.
+- **Bất tử không kèm hút tiền**: trong lúc CSGT Dọn đường, Máy hút bụi tạm dừng (không hút, không trừ thời gian); bộ đếm pity không xếp CSGT và Máy hút bụi sát nhau.
+- **Xe NPC chạy thật** (`TRAFFIC`): công thức "điểm gặp" z = zThiếtKế + k·kẹp(zNgười − zThiếtKế) nên lúc chạy ngang qua xe vẫn đúng vị trí thiết kế. Xe chạy cùng chiều (k = 0,22); **xe ngược chiều** (k = −0,35, quay đầu, đèn pha hướng về người chơi) qua `"dir": "oncoming"` hoặc tự động ở pha Áp sát. Xe nào có quãng chạy cắt vật cản khác cùng làn thì tự đỗ (bật đèn khẩn cấp). Xe tải cũng chạy, tiền/buff trên nóc chạy theo xe.
+- **Mô hình xe dựng lại** (`VehicleMeshes.ts`): thân ô tô đùn theo mặt cắt (vòm bánh, capo, kính lái nghiêng), kính hông, lốp + la-zăng quay, đèn pha/hậu, gương, biển số; xe buýt / **xe khách** bo tròn, dải cửa sổ, bảng LED tuyến. Loại mới: `sedan`, `coach`.
+- **Cầu vượt** (`overpass`): mặt cầu cao 5,6 m + trụ chặn mọi làn trừ 1 cửa; validator bắt buộc trống 28 m sau chân cầu để kịp thấy vật cản phía trước.
+- **Người đi bộ sang đường** (`pedestrian` + `enter`): bước ra từ vỉa hè rồi khựng lại giữa làn.
+- **Ngã tư không còn trống**: nhà phố 4 góc + dọc 2 bên đường ngang, biển hiệu, cột đèn.
+- **Hiệu ứng hạt** (`FxSystem`, 3 draw call): tia lửa, nổ (chớp lửa + khói + mảnh vỡ), bụi, tiền bay, kính khiên vỡ, tia điện; dùng cho bom/phóng lợn, ngã xe, cột đổ, cà gác chân khi chui, tiếp đất.
+- **Cướp phá công trình** (`ThiefSabotage`): tông sập cột điện, biển quảng cáo (`fallenBillboard`, chui), giàn giáo (`scaffoldDebris`, nhảy), hất thùng phuy; vật đổ từ lề trái/phải xuống, mảnh vỡ văng ở mép đường. **Biển cảnh báo trên làn** (`HazardWarning`): mũi tên lên = NHẢY, xuống = CHUI, ! = NÉ; vạch sơn mũi tên vàng/xanh trên mặt đường trước vật cản.
+- **Map**: thêm 18 segment (tổng 31), có đoàn **container 240 m** (nhảy nối 5–11 thùng xe, khe nhỏ tự chạy qua, khe 8–10 m phải nhảy), xe tải 2 làn so le, cầu vượt, xe ngược chiều, người sang đường. Segment dài 120/240/360 m. Validator gộp chuỗi xe tải cùng làn (khe ≤ 12 m) thành 1 khối.
+- **Nhịp nhanh hơn**: làn hẹp 2,2 → 2,0 m; P1 16→30 m/s, P2 31 m/s; Endless 18 m/s +2/vòng, trần 44; Áp sát ném 2,6s → 1,7s, 25s cuối ném đôi; Endless nhịp ném gốc 2,8s, tối thiểu 1,2s.
+- **Buff dạng icon SVG** (bộ Lucide, ISC): HUD là huy hiệu tròn có **viền thu dần** thay đếm giây (nhấp nháy khi sắp hết, mờ khi tạm dừng); icon buff trên đường là sprite tròn màu dễ nhìn.
+- **CSCĐ đổi chỗ**: xe CSCĐ chạy đúng vị trí xe chính cầm khiên (nhảy/lên nóc theo), xe chính lùi ra sau 2,8 m (chỉ hình ảnh, hitbox giữ nguyên).
+- **Đồ họa nâng cao** (`GraphicsSystem`): bóng đổ động theo người chơi, bloom, độ sâu trường ảnh; Cài đặt có Đồ họa Thấp/Vừa/Cao + bật/tắt từng mục (mức Thấp tắt hết hậu kỳ, giảm hạt).
+- **Vỉa hè sống động**: biển hiệu / poster **quét thư mục** `src/assets/signs/building` và `src/assets/signs/wall` (xem README trong đó), NPC đứng xem / đi dạo / vẫy tay cổ vũ, quán cóc ghế nhựa, xe máy đỗ, cây xanh, thùng rác.
+- **Hệ thống thay âm thanh tự động**: thả file vào `src/assets/audio/sfx|voice|music` rồi build là file thật thay tiếng tổng hợp; lồng tiếng cutscene theo mã thoại tự sinh (`cs0_1`, `csgt_intro_2`...). Danh sách khoá + lời thoại: `src/data/audio-manifest.json`; `npm run audio:manifest` sinh `docs/AUDIO.md`.
+- **Link CLB + hồi sinh**: `CLUB.URL` trong `config.ts` hoặc biến build `VITE_CLUB_URL`. Lần đầu ngã xe mời mở trang CLB → bấm mở = hồi sinh ngay (dọn vật cản 60 m, bất tử 2,5s) và giữ quà "1 lần hồi sinh mỗi ván" cho các ván sau; từ chối thì không mời lại.
+
+### Giả định đã chọn
+- "Phase 3 cho cướp xa" hiểu là pha Áp sát (ném đồ) — đã làm ở đợt trước; đợt này tăng nhịp ném theo yêu cầu.
+- Tốc độ / nhịp ném / bề rộng làn đổi khác GDD gốc theo yêu cầu "tăng tốc, tăng phản xạ". Validator vẫn kiểm khoảng cách hàng ở 28 m/s × 0,6s = 16,8 m (ở 31 m/s ≈ 0,54s phản xạ).
+- Pha Áp sát: toàn bộ xe cộ trong segment tự thành **ngược chiều**.
+- `CLUB.URL` để trống = tắt lời mời (khi `?debug=1` dùng link mẫu để thử). Cần điền link thật của CLB.
+- Điện thoại mặc định tắt bóng đổ (mức Vừa), máy tính bật sẵn.
+
+### Cần test trên máy thật
+- FPS điện thoại tầm trung khi bật bóng đổ / bloom / DOF và khi đông NPC + xe chạy.
+- Cảm giác nhảy nối đoàn container ở các tốc độ 16–31 m/s; độ khó xe ngược chiều ở Áp sát.
+- Hiển thị biển hiệu SVG trên Safari iOS.
