@@ -1,4 +1,4 @@
-import { COLLISION, type ObstacleType } from '../config';
+import { COLLISION, PLAYER, type ObstacleType } from '../config';
 import type { EventBus } from '../core/EventBus';
 import type { BuffPickup } from '../entities/BuffPickup';
 import type { Obstacle } from '../entities/Obstacle';
@@ -37,10 +37,30 @@ export class CollisionSystem {
     const nearMissWindowMeters = speed * COLLISION.NEAR_MISS_TIME_WINDOW;
 
     for (const obs of obstacles) {
-      if (!obs.active || obs.pushedAside) continue;
+      if (!obs.collidable) continue;
 
       const dz = player.z - obs.worldZ;
       if (Math.abs(dz) > obs.spec.length + nearMissWindowMeters + 4) {
+        continue;
+      }
+
+      // Xe tải: chạy lên dốc / trên nóc an toàn, chỉ thua khi thấp hơn mặt nóc (tông hông / đầu xe)
+      if (obs.isTruck) {
+        if (obs.overlapsTruckX(player.x, PLAYER.WIDTH / 2)) {
+          const surface = obs.truckSurfaceAt(player.z);
+          if (surface > 0 && player.y >= surface - 0.05 && !obs.surfAwarded && surface >= 2) {
+            obs.surfAwarded = true;
+            this.events.emit('score:truckSurf', { z: player.z });
+          }
+          if (!options.invincible && surface > 0 && player.y < surface - PLAYER.SIDE_HIT_TOLERANCE) {
+            if (options.tryAbsorbCrash?.(obs.type)) {
+              obs.shatter();
+              continue;
+            }
+            this.events.emit('player:crash', { source: obs.type, z: player.z });
+            return true;
+          }
+        }
         continue;
       }
 

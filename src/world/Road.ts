@@ -1,226 +1,545 @@
 import * as THREE from 'three';
-import { COLORS, ROAD } from '../config';
+import { COLORS, ROAD, type Biome } from '../config';
+
+type RoadBiome = Biome | 'dyke';
+
+/** Chữ graffiti phun sơn ngẫu nhiên trên tường nhà */
+const GRAFFITI_WORDS: ReadonlyArray<[string, string]> = [
+  ['141', '#f5d90a'],
+  ['CHẠY ĐI!', '#ff4d9d'],
+  ['SÀI GÒN', '#29e3f0'],
+  ['HÀ NỘI ƠI', '#a3e635'],
+  ['XE ÔM', '#fb923c'],
+  ['YÊU', '#f472b6'],
+  ['ĐÊM NAY', '#60a5fa'],
+  ['PHỞ 24H', '#facc15'],
+  ['TỰ DO', '#34d399'],
+  ['BỐ ĐỜI', '#f87171'],
+];
+
+const SLOTS_PER_SIDE = 2;
+const SLOT_LEN = ROAD.TILE_LENGTH / SLOTS_PER_SIDE;
+
+interface TileInfo {
+  z: number;
+}
 
 /**
- * Con đường 3 làn tái sử dụng tile tối ưu bằng InstancedMesh.
- * Toàn bộ 10 tile (330 mesh cũ) được gộp xuống chỉ còn 6 draw calls duy nhất,
- * dùng MeshLambertMaterial nhẹ cho GPU mobile (60fps ổn định).
+ * Con đường 3 làn tái sử dụng tile, toàn bộ trang trí dùng InstancedMesh (~25 draw call):
+ * - city: nhà phố ống cao có cửa sổ sáng đèn, biển hiệu neon, cột đèn xanh lạnh
+ * - residential: nhà thấp, mái hiên quán cóc, dây điện chằng chịt, đèn vàng ấm
+ * - dyke (Phase 3): ruộng cỏ, lan can đê, trăng
+ * Graffiti chữ ngẫu nhiên trên tường; vùng ngã tư được để trống nhà cửa.
  */
 export class Road {
   readonly group = new THREE.Group();
 
-  private readonly tileZs: number[] = [];
-  private readonly sharedGeometries: THREE.BufferGeometry[] = [];
-  private readonly sharedMaterials: THREE.Material[] = [];
-
-  private readonly asphaltMesh: THREE.InstancedMesh;
-  private readonly edgeLineMesh: THREE.InstancedMesh;
-  private readonly dashMesh: THREE.InstancedMesh;
-  private readonly sidewalkMesh: THREE.InstancedMesh;
-  private readonly curbLightMesh: THREE.InstancedMesh;
-  private readonly curbDarkMesh: THREE.InstancedMesh;
-
-  private readonly dashCountPerLane: number;
-  private readonly curbBlocksPerSide: number;
+  private readonly tiles: TileInfo[] = [];
+  private readonly geos: THREE.BufferGeometry[] = [];
+  private readonly mats: THREE.Material[] = [];
+  private readonly texs: THREE.Texture[] = [];
+  private readonly meshes: THREE.InstancedMesh[] = [];
   private readonly dummy = new THREE.Object3D();
-
-  /** Tọa độ Z (âm nhất) của tile đang nằm xa nhất phía trước */
+  private readonly color = new THREE.Color();
   private frontTileZ = 0;
+
+  // Mặt đường
+  private readonly asphalt: THREE.InstancedMesh;
+  private readonly edgeLine: THREE.InstancedMesh;
+  private readonly dash: THREE.InstancedMesh;
+  private readonly sidewalk: THREE.InstancedMesh;
+  private readonly curb: THREE.InstancedMesh;
+  private readonly dashPerTile: number;
+
+  // Trang trí
+  private readonly bldgCity: THREE.InstancedMesh;
+  private readonly bldgRes: THREE.InstancedMesh;
+  private readonly neon: THREE.InstancedMesh;
+  private readonly awning: THREE.InstancedMesh;
+  private readonly graffiti: THREE.InstancedMesh[] = [];
+  private readonly pole: THREE.InstancedMesh;
+  private readonly arm: THREE.InstancedMesh;
+  private readonly bulbCool: THREE.InstancedMesh;
+  private readonly bulbWarm: THREE.InstancedMesh;
+  private readonly poolCool: THREE.InstancedMesh;
+  private readonly poolWarm: THREE.InstancedMesh;
+  private readonly wire: THREE.InstancedMesh;
+  private readonly grass: THREE.InstancedMesh;
+  private readonly rail: THREE.InstancedMesh;
+  private readonly moon: THREE.Mesh;
+
+  /** Mốc đổi biome theo Z (Z giảm dần về phía trước) */
+  private biomeMarkers: Array<{ z: number; biome: RoadBiome }> = [];
+  /** Vùng ngã tư cần để trống nhà / cột đèn */
+  private clearZones: Array<[number, number]> = [];
 
   constructor() {
     this.group.name = 'Road';
+    const T = ROAD.TILE_COUNT;
+    const L = ROAD.TILE_LENGTH;
 
-    const roadWidth = ROAD.WIDTH;
-    const tileLength = ROAD.TILE_LENGTH;
-    const sidewalkWidth = ROAD.SIDEWALK_WIDTH;
-    const sidewalkHeight = ROAD.SIDEWALK_HEIGHT;
-    const curbWidth = ROAD.CURB_WIDTH;
-    const tileCount = ROAD.TILE_COUNT;
-
-    const dashStep = ROAD.DASH_LENGTH + ROAD.DASH_GAP;
-    this.dashCountPerLane = Math.floor(tileLength / dashStep);
-    const curbBlockLength = 2;
-    this.curbBlocksPerSide = Math.floor(tileLength / curbBlockLength);
-
-    // Geometry dùng chung
-    const asphaltGeo = new THREE.PlaneGeometry(roadWidth, tileLength);
+    // ===== Mặt đường =====
+    const asphaltGeo = this.g(new THREE.PlaneGeometry(ROAD.WIDTH, L));
     asphaltGeo.rotateX(-Math.PI / 2);
+    this.asphalt = this.im(asphaltGeo, this.m(new THREE.MeshLambertMaterial({ map: this.makeAsphaltTexture() })), T);
 
-    const edgeLineGeo = new THREE.PlaneGeometry(0.1, tileLength);
-    edgeLineGeo.rotateX(-Math.PI / 2);
+    const edgeGeo = this.g(new THREE.PlaneGeometry(0.12, L));
+    edgeGeo.rotateX(-Math.PI / 2);
+    this.edgeLine = this.im(edgeGeo, this.m(new THREE.MeshLambertMaterial({ color: COLORS.EDGE_LINE })), T * 2);
 
-    const dashGeo = new THREE.PlaneGeometry(ROAD.DASH_WIDTH, ROAD.DASH_LENGTH);
+    const dashGeo = this.g(new THREE.PlaneGeometry(ROAD.DASH_WIDTH, ROAD.DASH_LENGTH));
     dashGeo.rotateX(-Math.PI / 2);
+    this.dashPerTile = Math.floor(L / (ROAD.DASH_LENGTH + ROAD.DASH_GAP));
+    this.dash = this.im(dashGeo, this.m(new THREE.MeshLambertMaterial({ color: COLORS.LANE_MARKING })), T * 2 * this.dashPerTile);
 
-    const sidewalkGeo = new THREE.BoxGeometry(sidewalkWidth, sidewalkHeight, tileLength);
-    const curbGeo = new THREE.BoxGeometry(curbWidth, sidewalkHeight + 0.02, curbBlockLength);
+    const swGeo = this.g(new THREE.BoxGeometry(ROAD.SIDEWALK_WIDTH, ROAD.SIDEWALK_HEIGHT, L));
+    this.sidewalk = this.im(swGeo, this.m(new THREE.MeshLambertMaterial({ map: this.makeTileTexture() })), T * 2);
 
-    this.sharedGeometries.push(asphaltGeo, edgeLineGeo, dashGeo, sidewalkGeo, curbGeo);
+    const curbGeo = this.g(new THREE.BoxGeometry(ROAD.CURB_WIDTH, ROAD.SIDEWALK_HEIGHT + 0.03, L));
+    this.curb = this.im(curbGeo, this.m(new THREE.MeshLambertMaterial({ map: this.makeCurbTexture() })), T * 2);
 
-    // MeshLambertMaterial nhẹ hơn MeshStandardMaterial gấp 2–3 lần trên GPU mobile, vẫn nhận đủ đèn pha
-    const asphaltMat = new THREE.MeshLambertMaterial({ color: COLORS.ASPHALT });
-    const edgeLineMat = new THREE.MeshLambertMaterial({ color: COLORS.EDGE_LINE });
-    const dashMat = new THREE.MeshLambertMaterial({ color: COLORS.LANE_MARKING });
-    const sidewalkMat = new THREE.MeshLambertMaterial({ color: COLORS.SIDEWALK });
-    const curbDarkMat = new THREE.MeshLambertMaterial({ color: COLORS.CURB_DARK });
-    const curbLightMat = new THREE.MeshLambertMaterial({ color: COLORS.CURB_LIGHT });
+    // ===== Nhà cửa =====
+    const unitBox = this.g(new THREE.BoxGeometry(1, 1, 1));
+    unitBox.translate(0, 0.5, 0);
+    const roofMat = this.m(new THREE.MeshLambertMaterial({ color: 0x3b4466 }));
+    const cityFacade = this.m(new THREE.MeshLambertMaterial({ map: this.makeCityFacade(), emissive: 0xffffff, emissiveMap: this.texs[this.texs.length - 1], emissiveIntensity: 0.55 }));
+    const resFacade = this.m(new THREE.MeshLambertMaterial({ map: this.makeHouseFacade(), emissive: 0xffffff, emissiveMap: this.texs[this.texs.length - 1], emissiveIntensity: 0.4 }));
+    this.bldgCity = this.im(unitBox, [cityFacade, cityFacade, roofMat, roofMat, cityFacade, cityFacade], T * 2 * SLOTS_PER_SIDE, true);
+    this.bldgRes = this.im(unitBox, [resFacade, resFacade, roofMat, roofMat, resFacade, resFacade], T * 2 * SLOTS_PER_SIDE, true);
 
-    this.sharedMaterials.push(
-      asphaltMat,
-      edgeLineMat,
-      dashMat,
-      sidewalkMat,
-      curbDarkMat,
-      curbLightMat,
-    );
+    const neonGeo = this.g(new THREE.BoxGeometry(0.16, 1.3, 3.0));
+    this.neon = this.im(neonGeo, this.m(new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false })), T * 2 * SLOTS_PER_SIDE, true);
+    const awningGeo = this.g(new THREE.BoxGeometry(2.0, 0.1, 3.4));
+    this.awning = this.im(awningGeo, this.m(new THREE.MeshLambertMaterial({ color: 0xffffff })), T * 2 * SLOTS_PER_SIDE, true);
 
-    const lightCurbsPerSide = Math.ceil(this.curbBlocksPerSide / 2);
-    const darkCurbsPerSide = Math.floor(this.curbBlocksPerSide / 2);
-
-    this.asphaltMesh = new THREE.InstancedMesh(asphaltGeo, asphaltMat, tileCount);
-    this.edgeLineMesh = new THREE.InstancedMesh(edgeLineGeo, edgeLineMat, tileCount * 2);
-    this.dashMesh = new THREE.InstancedMesh(
-      dashGeo,
-      dashMat,
-      tileCount * 2 * this.dashCountPerLane,
-    );
-    this.sidewalkMesh = new THREE.InstancedMesh(sidewalkGeo, sidewalkMat, tileCount * 2);
-    this.curbLightMesh = new THREE.InstancedMesh(
-      curbGeo,
-      curbLightMat,
-      tileCount * 2 * lightCurbsPerSide,
-    );
-    this.curbDarkMesh = new THREE.InstancedMesh(
-      curbGeo,
-      curbDarkMat,
-      tileCount * 2 * darkCurbsPerSide,
-    );
-
-    // Tắt frustumCulled vì các instance di chuyển theo trục -Z xa gốc tọa độ
-    for (const im of [
-      this.asphaltMesh,
-      this.edgeLineMesh,
-      this.dashMesh,
-      this.sidewalkMesh,
-      this.curbLightMesh,
-      this.curbDarkMesh,
-    ]) {
-      im.frustumCulled = false;
-      this.group.add(im);
+    // Graffiti: mỗi chữ 1 InstancedMesh, mỗi ô nhà chỉ hiện tối đa 1 chữ
+    const grafGeo = this.g(new THREE.PlaneGeometry(3.2, 1.6));
+    for (const [word, col] of GRAFFITI_WORDS) {
+      const mat = this.m(
+        new THREE.MeshBasicMaterial({ map: this.makeGraffiti(word, col), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+      );
+      this.graffiti.push(this.im(grafGeo, mat, T * 2 * SLOTS_PER_SIDE));
     }
+
+    // ===== Cột đèn đường + quầng sáng hắt xuống mặt đường =====
+    const poleGeo = this.g(new THREE.CylinderGeometry(0.08, 0.11, 6.2, 6));
+    poleGeo.translate(0, 3.1, 0);
+    const poleMat = this.m(new THREE.MeshLambertMaterial({ color: 0x6b7280 }));
+    this.pole = this.im(poleGeo, poleMat, T * 2);
+    const armGeo = this.g(new THREE.BoxGeometry(1.7, 0.1, 0.1));
+    this.arm = this.im(armGeo, poleMat, T * 2);
+    const bulbGeo = this.g(new THREE.BoxGeometry(0.6, 0.14, 0.3));
+    this.bulbCool = this.im(bulbGeo, this.m(new THREE.MeshBasicMaterial({ color: 0xd9fbff, toneMapped: false })), T * 2);
+    this.bulbWarm = this.im(bulbGeo, this.m(new THREE.MeshBasicMaterial({ color: 0xffe3a0, toneMapped: false })), T * 2);
+    const poolTex = this.makeRadialTexture();
+    const poolGeo = this.g(new THREE.PlaneGeometry(9, 13));
+    poolGeo.rotateX(-Math.PI / 2);
+    const additive = (color: number, opacity: number): THREE.MeshBasicMaterial =>
+      this.m(new THREE.MeshBasicMaterial({ color, map: poolTex, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false }));
+    this.poolCool = this.im(poolGeo, additive(0xa7f3ff, 0.5), T * 2);
+    this.poolWarm = this.im(poolGeo, additive(0xffc46b, 0.55), T * 2);
+    for (const p of [this.poolCool, this.poolWarm]) p.renderOrder = 1;
+
+    // Dây điện giăng ngang (khu dân cư)
+    const wireGeo = this.g(new THREE.CylinderGeometry(0.025, 0.025, ROAD.WIDTH + 6, 4));
+    wireGeo.rotateZ(Math.PI / 2);
+    this.wire = this.im(wireGeo, this.m(new THREE.MeshBasicMaterial({ color: 0x1e293b })), T * 3);
+
+    // Đường đê: ruộng + lan can
+    const grassGeo = this.g(new THREE.PlaneGeometry(26, L));
+    grassGeo.rotateX(-Math.PI / 2);
+    this.grass = this.im(grassGeo, this.m(new THREE.MeshLambertMaterial({ color: 0x3d7a4f })), T * 2);
+    const railGeo = this.g(new THREE.BoxGeometry(0.12, 0.12, L));
+    this.rail = this.im(railGeo, this.m(new THREE.MeshLambertMaterial({ color: 0xe5e7eb })), T * 2);
+
+    // Mặt trăng
+    const moonGeo = this.g(new THREE.CircleGeometry(7, 24));
+    this.moon = new THREE.Mesh(moonGeo, this.m(new THREE.MeshBasicMaterial({ color: 0xfff7d6, fog: false, toneMapped: false })));
+    this.moon.position.set(26, 40, -170);
+    this.group.add(this.moon);
 
     this.reset();
   }
 
-  private writeTileMatrices(tileIndex: number, tileZ: number): void {
-    const roadHalfW = ROAD.WIDTH / 2;
-    const tileLength = ROAD.TILE_LENGTH;
-    const curbWidth = ROAD.CURB_WIDTH;
-    const sidewalkWidth = ROAD.SIDEWALK_WIDTH;
-    const sidewalkHeight = ROAD.SIDEWALK_HEIGHT;
-
-    // 1. Mặt đường nhựa
-    this.dummy.position.set(0, 0, tileZ);
-    this.dummy.rotation.set(0, 0, 0);
-    this.dummy.scale.set(1, 1, 1);
-    this.dummy.updateMatrix();
-    this.asphaltMesh.setMatrixAt(tileIndex, this.dummy.matrix);
-
-    // 2. Hai vạch viền vàng & hai vỉa hè
-    let sideIdx = tileIndex * 2;
-    for (const side of [-1, 1] as const) {
-      this.dummy.position.set(side * (roadHalfW - 0.12), 0.006, tileZ);
-      this.dummy.updateMatrix();
-      this.edgeLineMesh.setMatrixAt(sideIdx, this.dummy.matrix);
-
-      this.dummy.position.set(
-        side * (roadHalfW + curbWidth + sidewalkWidth / 2),
-        sidewalkHeight / 2,
-        tileZ,
-      );
-      this.dummy.updateMatrix();
-      this.sidewalkMesh.setMatrixAt(sideIdx, this.dummy.matrix);
-      sideIdx += 1;
+  // ===== Tiện ích tạo tài nguyên (tự ghi lại để dispose) =====
+  private g<T extends THREE.BufferGeometry>(geo: T): T {
+    this.geos.push(geo);
+    return geo;
+  }
+  private m<T extends THREE.Material>(mat: T): T {
+    this.mats.push(mat);
+    return mat;
+  }
+  private im(geo: THREE.BufferGeometry, mat: THREE.Material | THREE.Material[], count: number, colored = false): THREE.InstancedMesh {
+    const mesh = new THREE.InstancedMesh(geo, mat, count);
+    mesh.frustumCulled = false; // instance trải dài theo -Z, bbox gốc không đúng
+    if (colored) {
+      for (let i = 0; i < count; i++) mesh.setColorAt(i, this.color.set(0xffffff));
     }
+    this.meshes.push(mesh);
+    this.group.add(mesh);
+    return mesh;
+  }
+  private canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void, repeat = false): THREE.CanvasTexture {
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const g = c.getContext('2d');
+    if (g) draw(g);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    if (repeat) {
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    }
+    this.texs.push(t);
+    return t;
+  }
 
-    // 3. Hai hàng vạch kẻ làn nét đứt
-    const dashStep = ROAD.DASH_LENGTH + ROAD.DASH_GAP;
-    const laneDividerXs = [-ROAD.LANE_WIDTH / 2, ROAD.LANE_WIDTH / 2];
-    let dashIdx = tileIndex * 2 * this.dashCountPerLane;
-    for (const x of laneDividerXs) {
-      for (let d = 0; d < this.dashCountPerLane; d++) {
-        const localZ = -tileLength / 2 + dashStep * (d + 0.5);
-        this.dummy.position.set(x, 0.008, tileZ + localZ);
-        this.dummy.updateMatrix();
-        this.dashMesh.setMatrixAt(dashIdx++, this.dummy.matrix);
+  private makeAsphaltTexture(): THREE.CanvasTexture {
+    const base = '#' + new THREE.Color(COLORS.ASPHALT).getHexString();
+    return this.canvasTex(256, 512, (g) => {
+      g.fillStyle = base;
+      g.fillRect(0, 0, 256, 512);
+      for (let i = 0; i < 2600; i++) {
+        const v = 60 + Math.floor(Math.random() * 40);
+        g.fillStyle = `rgba(${v},${v + 4},${v + 16},0.35)`;
+        g.fillRect(Math.random() * 256, Math.random() * 512, 2, 2);
       }
+      // Vệt bánh xe sẫm màu giữa mỗi làn
+      g.fillStyle = 'rgba(20,22,30,0.18)';
+      for (const x of [42, 128, 214]) g.fillRect(x - 14, 0, 28, 512);
+    });
+  }
+
+  private makeTileTexture(): THREE.CanvasTexture {
+    const base = '#' + new THREE.Color(COLORS.SIDEWALK).getHexString();
+    const t = this.canvasTex(
+      128,
+      128,
+      (g) => {
+        g.fillStyle = base;
+        g.fillRect(0, 0, 128, 128);
+        g.strokeStyle = 'rgba(20,24,40,0.45)';
+        g.lineWidth = 3;
+        for (let i = 0; i <= 128; i += 32) {
+          g.beginPath();
+          g.moveTo(i, 0);
+          g.lineTo(i, 128);
+          g.moveTo(0, i);
+          g.lineTo(128, i);
+          g.stroke();
+        }
+      },
+      true,
+    );
+    t.repeat.set(1, 6);
+    return t;
+  }
+
+  private makeCurbTexture(): THREE.CanvasTexture {
+    const t = this.canvasTex(
+      16,
+      64,
+      (g) => {
+        g.fillStyle = '#e5e7eb';
+        g.fillRect(0, 0, 16, 64);
+        g.fillStyle = '#dc2626';
+        g.fillRect(0, 0, 16, 32);
+      },
+      true,
+    );
+    t.repeat.set(1, 10);
+    return t;
+  }
+
+  /** Mặt tiền nhà phố: cửa cuốn tầng trệt + lưới cửa sổ sáng đèn ngẫu nhiên */
+  private makeCityFacade(): THREE.CanvasTexture {
+    return this.canvasTex(256, 512, (g) => {
+      g.fillStyle = '#4a5378';
+      g.fillRect(0, 0, 256, 512);
+      for (let row = 0; row < 7; row++) {
+        for (let col = 0; col < 3; col++) {
+          const lit = Math.random() < 0.55;
+          g.fillStyle = lit ? (Math.random() < 0.5 ? '#ffe08a' : '#fff4d1') : '#1f2540';
+          g.fillRect(22 + col * 78, 24 + row * 62, 56, 40);
+          g.fillStyle = '#2c3352';
+          g.fillRect(18 + col * 78, 66 + row * 62, 64, 6); // ban công
+        }
+      }
+      // Tầng trệt: cửa cuốn + đèn cửa hàng
+      g.fillStyle = '#9aa3b8';
+      g.fillRect(10, 450, 236, 62);
+      g.fillStyle = '#7b8399';
+      for (let y = 452; y < 512; y += 7) g.fillRect(10, y, 236, 2);
+      g.fillStyle = '#fff1b8';
+      g.fillRect(10, 440, 236, 8);
+    });
+  }
+
+  /** Nhà thấp khu dân cư: cửa sắt xếp, cửa sổ gỗ, ban công */
+  private makeHouseFacade(): THREE.CanvasTexture {
+    return this.canvasTex(256, 256, (g) => {
+      g.fillStyle = '#d6c7a1';
+      g.fillRect(0, 0, 256, 256);
+      g.fillStyle = '#b9a77e';
+      g.fillRect(0, 118, 256, 10);
+      // Cửa sổ tầng trên
+      for (const x of [34, 150]) {
+        g.fillStyle = Math.random() < 0.6 ? '#ffd27a' : '#3b3f55';
+        g.fillRect(x, 30, 72, 60);
+        g.strokeStyle = '#6b4f2a';
+        g.lineWidth = 6;
+        g.strokeRect(x, 30, 72, 60);
+      }
+      // Cửa sắt xếp tầng trệt
+      g.fillStyle = '#5b6b7f';
+      g.fillRect(30, 140, 196, 116);
+      g.fillStyle = '#788aa1';
+      for (let x = 30; x < 226; x += 12) g.fillRect(x, 140, 4, 116);
+      g.fillStyle = '#ffe9a8';
+      g.fillRect(100, 150, 56, 40);
+    });
+  }
+
+  private makeGraffiti(word: string, color: string): THREE.CanvasTexture {
+    return this.canvasTex(512, 256, (g) => {
+      g.clearRect(0, 0, 512, 256);
+      g.translate(256, 128);
+      g.rotate((Math.random() - 0.5) * 0.18);
+      g.font = 'bold 118px "Anton SC", Impact, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.lineJoin = 'round';
+      // Viền đen dày + chữ màu + sơn chảy
+      g.lineWidth = 22;
+      g.strokeStyle = '#111318';
+      g.strokeText(word, 0, 0);
+      g.fillStyle = color;
+      g.fillText(word, 0, 0);
+      g.lineWidth = 4;
+      g.strokeStyle = '#ffffff';
+      g.strokeText(word, -3, -3);
+      g.fillStyle = color;
+      for (let i = 0; i < 9; i++) {
+        const x = -200 + Math.random() * 400;
+        g.fillRect(x, 40, 5, 20 + Math.random() * 50);
+      }
+    });
+  }
+
+  private makeRadialTexture(): THREE.CanvasTexture {
+    return this.canvasTex(128, 128, (g) => {
+      const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+      grad.addColorStop(0, 'rgba(255,255,255,1)');
+      grad.addColorStop(0.4, 'rgba(255,255,255,0.5)');
+      grad.addColorStop(0.75, 'rgba(255,255,255,0.12)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 128, 128);
+    });
+  }
+
+  // ===== Biome & ngã tư =====
+  biomeAt(z: number): RoadBiome {
+    let b: RoadBiome = 'city';
+    for (const mk of this.biomeMarkers) {
+      if (z <= mk.z) b = mk.biome;
+      else break;
+    }
+    return b;
+  }
+
+  /** Từ tọa độ `fromZ` trở về phía trước dùng biome mới */
+  addBiomeMarker(biome: RoadBiome, fromZ: number): void {
+    this.biomeMarkers.push({ z: fromZ, biome });
+    this.biomeMarkers.sort((a, b) => b.z - a.z);
+    this.rewriteAll();
+  }
+
+  addClearZone(zNear: number, zFar: number): void {
+    this.clearZones.push([zNear, zFar]);
+    this.rewriteAll();
+  }
+
+  private inClearZone(z: number, half: number): boolean {
+    for (const [zn, zf] of this.clearZones) {
+      if (z - half <= zn + 2 && z + half >= zf - 2) return true;
+    }
+    return false;
+  }
+
+  // ===== Ghi ma trận instance cho 1 tile =====
+  private hash(n: number): number {
+    const x = Math.sin(n * 127.1) * 43758.5453;
+    return x - Math.floor(x);
+  }
+
+  private put(mesh: THREE.InstancedMesh, idx: number, x: number, y: number, z: number, sx = 1, sy = 1, sz = 1, ry = 0): void {
+    this.dummy.position.set(x, y, z);
+    this.dummy.rotation.set(0, ry, 0);
+    this.dummy.scale.set(sx, sy, sz);
+    this.dummy.updateMatrix();
+    mesh.setMatrixAt(idx, this.dummy.matrix);
+  }
+
+  private hide(mesh: THREE.InstancedMesh, idx: number): void {
+    this.put(mesh, idx, 0, -50, 0, 0.0001, 0.0001, 0.0001);
+  }
+
+  private writeTile(i: number, tileZ: number): void {
+    const L = ROAD.TILE_LENGTH;
+    const halfRoad = ROAD.WIDTH / 2;
+    const swW = ROAD.SIDEWALK_WIDTH;
+    const centerZ = tileZ - L / 2;
+    const biome = this.biomeAt(centerZ);
+    const seed = Math.round(tileZ);
+
+    // Mặt đường
+    this.put(this.asphalt, i, 0, 0, centerZ);
+    let k = i * 2;
+    for (const side of [-1, 1]) {
+      this.put(this.edgeLine, k, side * (halfRoad - 0.14), 0.006, centerZ);
+      this.put(this.curb, k, side * (halfRoad + ROAD.CURB_WIDTH / 2), (ROAD.SIDEWALK_HEIGHT + 0.03) / 2, centerZ);
+      if (biome === 'dyke') {
+        this.hide(this.sidewalk, k);
+        this.put(this.grass, k, side * (halfRoad + 13.2), -0.02, centerZ);
+        this.put(this.rail, k, side * (halfRoad + 0.6), 0.75, centerZ);
+      } else {
+        this.put(this.sidewalk, k, side * (halfRoad + ROAD.CURB_WIDTH + swW / 2), ROAD.SIDEWALK_HEIGHT / 2, centerZ);
+        this.hide(this.grass, k);
+        this.hide(this.rail, k);
+      }
+      k++;
+    }
+    const step = ROAD.DASH_LENGTH + ROAD.DASH_GAP;
+    let d = i * 2 * this.dashPerTile;
+    for (const x of [-ROAD.LANE_WIDTH / 2, ROAD.LANE_WIDTH / 2]) {
+      for (let n = 0; n < this.dashPerTile; n++) this.put(this.dash, d++, x, 0.008, tileZ - step * (n + 0.5));
     }
 
-    // 4. Bó vỉa hai màu xen kẽ
-    const curbBlockLength = 2;
-    const lightPerTile = 2 * Math.ceil(this.curbBlocksPerSide / 2);
-    const darkPerTile = 2 * Math.floor(this.curbBlocksPerSide / 2);
-    let lightIdx = tileIndex * lightPerTile;
-    let darkIdx = tileIndex * darkPerTile;
+    // Cột đèn: mỗi bên 1 cột, lệch pha 2 bên
+    let p = i * 2;
+    for (const side of [-1, 1]) {
+      const z = tileZ - (side < 0 ? L * 0.25 : L * 0.75);
+      const hidden = this.inClearZone(z, 1);
+      const warm = biome !== 'city';
+      const bulbX = side * (halfRoad - 0.55);
+      if (hidden) {
+        for (const mesh of [this.pole, this.arm, this.bulbCool, this.bulbWarm, this.poolCool, this.poolWarm]) this.hide(mesh, p);
+      } else {
+        this.put(this.pole, p, side * (halfRoad + 0.45), 0, z);
+        this.put(this.arm, p, side * (halfRoad - 0.05), 6.05, z);
+        this.put(warm ? this.bulbWarm : this.bulbCool, p, bulbX, 5.95, z);
+        this.hide(warm ? this.bulbCool : this.bulbWarm, p);
+        this.put(warm ? this.poolWarm : this.poolCool, p, bulbX * 0.8, 0.02, z);
+        this.hide(warm ? this.poolCool : this.poolWarm, p);
+      }
+      p++;
+    }
 
-    for (const side of [-1, 1] as const) {
-      const curbX = side * (roadHalfW + curbWidth / 2);
-      const curbY = (sidewalkHeight + 0.02) / 2;
-      for (let c = 0; c < this.curbBlocksPerSide; c++) {
-        const localZ = -tileLength / 2 + curbBlockLength * (c + 0.5);
-        this.dummy.position.set(curbX, curbY, tileZ + localZ);
-        this.dummy.updateMatrix();
-        if (c % 2 === 0) {
-          this.curbLightMesh.setMatrixAt(lightIdx++, this.dummy.matrix);
+    // Dây điện ngang (khu dân cư)
+    for (let w = 0; w < 3; w++) {
+      const idx = i * 3 + w;
+      if (biome === 'residential' && w < 2) this.put(this.wire, idx, 0, 5.4 + w * 0.35 + this.hash(seed + w) * 0.3, tileZ - L * (0.3 + w * 0.4));
+      else this.hide(this.wire, idx);
+    }
+
+    // Nhà cửa + biển hiệu + mái hiên + graffiti
+    for (let s = 0; s < 2; s++) {
+      const side = s === 0 ? -1 : 1;
+      for (let b = 0; b < SLOTS_PER_SIDE; b++) {
+        const idx = (i * 2 + s) * SLOTS_PER_SIDE + b;
+        const z = tileZ - SLOT_LEN * (b + 0.5);
+        const r = this.hash(seed * 3.1 + s * 7.7 + b * 13.3);
+        const r2 = this.hash(seed * 1.7 + s * 3.3 + b * 5.9);
+        const hidden = biome === 'dyke' || this.inClearZone(z, SLOT_LEN / 2);
+        const faceX = side * (halfRoad + ROAD.CURB_WIDTH + swW + 0.02);
+        const ry = side < 0 ? Math.PI / 2 : -Math.PI / 2;
+
+        // Ẩn mặc định
+        this.hide(this.bldgCity, idx);
+        this.hide(this.bldgRes, idx);
+        this.hide(this.neon, idx);
+        this.hide(this.awning, idx);
+        for (const gm of this.graffiti) this.hide(gm, idx);
+        if (hidden) continue;
+
+        const depth = 6;
+        const bx = side * (halfRoad + ROAD.CURB_WIDTH + swW + depth / 2);
+        if (biome === 'city') {
+          const h = 9 + r * 9;
+          this.put(this.bldgCity, idx, bx, 0, z, depth, h, SLOT_LEN - 0.6);
+          this.bldgCity.setColorAt(idx, this.color.setHSL(0.6 + r2 * 0.15, 0.25, 0.75 + r * 0.2));
+          if (r2 < 0.65) {
+            this.put(this.neon, idx, faceX - side * 0.12, 3.4 + r * 2, z);
+            this.neon.setColorAt(idx, this.color.setHSL([0.92, 0.5, 0.15, 0.78][Math.floor(r * 4)], 1, 0.6));
+          }
         } else {
-          this.curbDarkMesh.setMatrixAt(darkIdx++, this.dummy.matrix);
+          const h = 4 + r * 2.5;
+          this.put(this.bldgRes, idx, bx, 0, z, depth, h, SLOT_LEN - 0.8);
+          this.bldgRes.setColorAt(idx, this.color.setHSL(r2, 0.35, 0.78));
+          if (r < 0.5) {
+            this.put(this.awning, idx, side * (halfRoad + ROAD.CURB_WIDTH + swW - 0.9), 2.5, z);
+            this.awning.setColorAt(idx, this.color.setHSL([0, 0.58, 0.1][Math.floor(r2 * 3)], 0.75, 0.5));
+          }
+        }
+        // Graffiti ngẫu nhiên ở tường tầng trệt / lửng
+        if (r2 > 0.45) {
+          const gi = Math.floor(this.hash(seed * 9.1 + idx) * this.graffiti.length);
+          this.put(this.graffiti[gi], idx, faceX, biome === 'city' ? 2.2 : 1.7, z + (r - 0.5) * 2, 1, 1, 1, ry);
         }
       }
     }
   }
 
-  private markAllMatricesUpdated(): void {
-    this.asphaltMesh.instanceMatrix.needsUpdate = true;
-    this.edgeLineMesh.instanceMatrix.needsUpdate = true;
-    this.dashMesh.instanceMatrix.needsUpdate = true;
-    this.sidewalkMesh.instanceMatrix.needsUpdate = true;
-    this.curbLightMesh.instanceMatrix.needsUpdate = true;
-    this.curbDarkMesh.instanceMatrix.needsUpdate = true;
+  private markDirty(): void {
+    for (const mesh of this.meshes) {
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+  }
+
+  private rewriteAll(): void {
+    for (let i = 0; i < this.tiles.length; i++) this.writeTile(i, this.tiles[i].z);
+    this.markDirty();
   }
 
   update(playerZ: number): void {
-    const recycleThreshold = playerZ + ROAD.RECYCLE_BEHIND_PLAYER;
-    let dirty = false;
+    // Bỏ mốc / vùng ngã tư đã ra sau camera
+    while (this.clearZones.length > 0 && this.clearZones[0][1] > playerZ + 60) this.clearZones.shift();
+    while (this.biomeMarkers.length > 1 && this.biomeMarkers[1].z > playerZ + 60) this.biomeMarkers.shift();
+    this.moon.position.z = playerZ - 170;
 
-    for (let i = 0; i < this.tileZs.length; i++) {
-      if (this.tileZs[i] - ROAD.TILE_LENGTH / 2 > recycleThreshold) {
+    let dirty = false;
+    for (let i = 0; i < this.tiles.length; i++) {
+      if (this.tiles[i].z - ROAD.TILE_LENGTH > playerZ + ROAD.RECYCLE_BEHIND_PLAYER) {
         this.frontTileZ -= ROAD.TILE_LENGTH;
-        this.tileZs[i] = this.frontTileZ;
-        this.writeTileMatrices(i, this.frontTileZ);
+        this.tiles[i].z = this.frontTileZ;
+        this.writeTile(i, this.frontTileZ);
         dirty = true;
       }
     }
-
-    if (dirty) {
-      this.markAllMatricesUpdated();
-    }
+    if (dirty) this.markDirty();
   }
 
   reset(): void {
-    this.tileZs.length = ROAD.TILE_COUNT;
+    this.biomeMarkers = [{ z: Infinity, biome: 'city' }];
+    this.clearZones = [];
+    this.tiles.length = 0;
     for (let i = 0; i < ROAD.TILE_COUNT; i++) {
-      const tileZ = ROAD.TILE_LENGTH - i * ROAD.TILE_LENGTH;
-      this.tileZs[i] = tileZ;
-      this.frontTileZ = tileZ;
-      this.writeTileMatrices(i, tileZ);
+      const z = ROAD.TILE_LENGTH * 2 - i * ROAD.TILE_LENGTH;
+      this.tiles.push({ z });
+      this.frontTileZ = z;
     }
-    this.markAllMatricesUpdated();
+    this.rewriteAll();
+    this.moon.position.z = -170;
   }
 
   dispose(): void {
-    for (const geo of this.sharedGeometries) geo.dispose();
-    for (const mat of this.sharedMaterials) mat.dispose();
-    this.sharedGeometries.length = 0;
-    this.sharedMaterials.length = 0;
+    for (const g of this.geos) g.dispose();
+    for (const m of this.mats) m.dispose();
+    for (const t of this.texs) t.dispose();
+    for (const mesh of this.meshes) mesh.dispose();
   }
 }

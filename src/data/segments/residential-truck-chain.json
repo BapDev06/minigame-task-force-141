@@ -1,0 +1,24 @@
+{
+  "id": "residential-truck-chain",
+  "biome": "residential",
+  "difficulty": 2,
+  "length": 120,
+  "obstacles": [
+    { "type": "rampTruck", "lane": 0, "z": 26 },
+    { "type": "containerTruck", "lane": 0, "z": 40 },
+    { "type": "streetVendor", "lane": 2, "z": 32 },
+    { "type": "clothesline", "lane": 1, "z": 68, "lanes": [0, 1, 2] },
+    { "type": "cargoTricycle", "lane": 1, "z": 94 },
+    { "type": "barrels", "lane": 2, "z": 94 }
+  ],
+  "money": [
+    { "lane": 0, "z": 24, "kind": "trail", "count": 4 },
+    { "lane": 0, "z": 38, "kind": "trail", "count": 4 },
+    { "lane": 1, "z": 68, "kind": "bundle" },
+    { "lane": 0, "z": 94, "kind": "stack" }
+  ],
+  "buffSlots": [
+    { "lane": 0, "z": 42 },
+    { "lane": 2, "z": 80 }
+  ]
+}

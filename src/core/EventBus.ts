@@ -12,6 +12,7 @@ export interface GameEvents {
   'player:crash': { source: ObstacleType | ProjectileType; z: number };
   'score:nearMiss': { obstacleType: ObstacleType; z: number };
   'score:dodgeProjectile': { projectileType: ProjectileType };
+  'score:truckSurf': { z: number };
   'money:collect': { kind: MoneyKind; amount: number; z: number };
   'buff:collect': { type: BuffType; z: number };
   'buff:shieldBreak': { source: ObstacleType | ProjectileType };
@@ -21,7 +22,6 @@ export interface GameEvents {
   'phase:end': { phase: 1 | 2; finalGap: number };
   'phase3:win': { remainingSec: number };
   'phase3:escape': Record<string, never>;
-  'endless:stageChange': { round: number; stage: 'chase' | 'closeup' };
 }
 
 type EventKey = keyof GameEvents;

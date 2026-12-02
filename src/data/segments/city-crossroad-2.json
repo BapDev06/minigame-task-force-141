@@ -1,0 +1,23 @@
+{
+  "id": "city-crossroad-2",
+  "biome": "city",
+  "difficulty": 2,
+  "length": 120,
+  "obstacles": [
+    { "type": "rampTruck", "lane": 2, "z": 25 },
+    { "type": "barrels", "lane": 0, "z": 25 },
+    { "type": "crossroad", "lane": 1, "z": 60 },
+    { "type": "bus", "lane": 1, "z": 60, "enter": "right" },
+    { "type": "hangingSign", "lane": 1, "z": 90, "lanes": [0, 1, 2] }
+  ],
+  "money": [
+    { "lane": 2, "z": 23, "kind": "trail", "count": 4 },
+    { "lane": 0, "z": 56, "kind": "trail", "count": 5 },
+    { "lane": 0, "z": 76, "kind": "bundle" },
+    { "lane": 1, "z": 90, "kind": "stack" }
+  ],
+  "buffSlots": [
+    { "lane": 2, "z": 26 },
+    { "lane": 0, "z": 74 }
+  ]
+}

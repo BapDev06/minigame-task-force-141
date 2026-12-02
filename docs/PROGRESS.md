@@ -185,3 +185,65 @@
 
 ### Việc còn lại
 - Sang **Phase 8a**: nạp model cáo 3D (`public/models/*.glb`, dùng `import.meta.env.BASE_URL`) cho các vai nhân vật và hệ thống animation theo trạng thái.
+
+---
+
+## Kế hoạch đợt tiếp theo (nhánh `feat/phase-7-9-polish`, 2026-12-02)
+
+Làm nối tiếp Phase 7 → 8a → 8 → 9 trong kiến trúc hiện tại của repo, tham khảo và port các module tự chứa từ prototype (`G:\code\task-force-141`), sau đó áp dụng gói phản hồi gameplay.
+
+### Phase 7 — Endless + nâng cấp
+- `src/save/Storage.ts`: 1 object save có version (`cd141.save`), migrate từ các key `cd141.*` cũ, bọc try/catch.
+- `src/systems/UpgradeSystem.ts`: 0–10 cấp/buff, giá 500.000 × 1,5^(n−1) làm tròn 1.000đ; `getBuffDuration()` chỉ cộng cấp trong Endless.
+- `src/modes/CasualMode.ts`, `src/modes/EndlessMode.ts`: công thức tốc độ / nhịp ném / chọn segment theo vòng (Truy đuổi 60s + Áp sát 30s, 16 m/s +2/vòng, trần 40, nhịp ném −10%/vòng, tối thiểu 1,5s).
+- Menu: Casual / Endless / Nâng cấp + ví. Màn Nâng cấp 3 thẻ. HUD Endless: quãng đường + vòng. Lưu kỷ lục.
+
+### Phase 8a — Nhân vật cáo
+- Port `src/characters/*` + `src/data/roles.json` từ prototype (dùng bộ GLB riêng từng vai đã có trong `public/models/`). Player/Thief/CSGT/CSCĐ dùng model, hitbox giữ nguyên. Trang `?anim=1`.
+
+### Phase 8 — Art pass
+- Màn loading có %, font tự host (`@fontsource/anton-sc`, `@fontsource-variable/playpen-sans`).
+- Đường: nhà phố hai bên (InstancedMesh), cột đèn + quầng sáng, graffiti chữ ngẫu nhiên trên tường, ngã tư. Ánh sáng sáng hơn.
+- Vật cản dựng hình chi tiết (port `ObstacleMeshes` từ prototype), âm thanh Web Audio + nhạc nền `public/music/bg.mp3`.
+
+### Phase 9 — Cutscene + polish
+- Cutscene in-engine với model: CS0 (bà đi bộ bị giật túi → cướp phóng đi → công an từ lề leo lên xe đuổi theo), CS2, CS3, CS4, CS5a (ngã xe văng người), CS5b. Bỏ qua được từ lần 2.
+- Cài đặt (âm thanh, rung, chất lượng), hướng dẫn lần đầu, thẻ chia sẻ kết quả, xử lý mất WebGL context, meta Open Graph.
+
+### Gói phản hồi gameplay
+1. Nhạc nền chỉ phát khi bắt đầu chạy.
+2. Lần đầu nhặt CSGT: thay hộp thoại 10s bằng cutscene camera (2 CSGT phóng lên hộ tống), dừng sinh vật cản, không hiện đếm giờ.
+3. Phase Áp sát: cướp chạy xa hơn (hình ảnh ~22–30 m) để kịp né đồ ném.
+4. Súng laser → súng phóng lựu: đạn bay chậm từ đúng vị trí xe cướp dọc làn, né được.
+5. Thêm vật cản đa dạng (xe tải có dốc, chuỗi xe tải lướt nóc thùng, ngã tư, thùng phuy, cột điện đổ) và thêm segment.
+6. Khiên CSCĐ có thời hạn ở cả Casual; xe CSCĐ chạy phía trước cầm khiên chắn (bỏ khối đi kèm).
+7. Bỏ toast giữa màn khi nhặt buff / né đòn / khiên vỡ.
+8. Game sáng hơn.
+9. Graffiti chữ ngẫu nhiên trên tường nhà.
+
+---
+
+## Hoàn thành Phase 7 → 8a → 8 → 9 + Gói phản hồi gameplay (2026-12-02)
+
+### Đã hoàn thiện
+- **Phase 7 (Endless + Nâng cấp)**: `Storage.ts` (save gộp có version + migrate), `UpgradeSystem.ts` (0–10 cấp, chỉ cộng thời lượng ở Endless), `CasualMode.ts` & `EndlessMode.ts`, `PhaseSystem.ts` hỗ trợ cả 2 chế độ, màn hình Menu/Nâng cấp/Kết quả + lưu kỷ lục.
+- **Phase 8a (Nhân vật cáo 3D)**: `src/characters/*` + `src/data/roles.json`, load toàn bộ model GLB trong `public/models/`, hỗ trợ `?anim=1` (AnimViewer).
+- **Phase 8 (Art pass + Âm thanh)**: màn loading có `%`, font tự host (`@fontsource/anton-sc`, `@fontsource-variable/playpen-sans`), `Road.ts` (nhà phố InstancedMesh, biển neon, cột đèn, graffiti chữ ngẫu nhiên, vùng trống ngã tư), `ObstacleMeshes.ts` + `Obstacle.ts`, `Pickup.ts` (cọc tiền GLB), `AudioSystem.ts` (Web Audio SFX + `public/music/bg.mp3` chỉ phát khi vào chạy).
+- **Phase 9 (Cutscene + Polish)**: `CutsceneSystem.ts` in-engine (`CS0` bà đi bộ bị giật túi → công an từ lề leo lên xe đuổi, `CSGT_INTRO` camera di chuyển ngừng gen vật cản không đếm giờ, `CS2`, `CS3`, `CS4`, `CS5a` ngã xe văng người, `CS5b`), cài đặt (âm thanh/rung/chất lượng), hướng dẫn lần đầu, thẻ chia sẻ kết quả PNG, xử lý `webglcontextlost`, meta Open Graph.
+- **Gói phản hồi gameplay**: 13 segment (bao gồm chuỗi xe tải lướt nóc `rampTruck` + `containerTruck`, ngã tư `crossroad`, thùng phuy `barrels`, cột điện đổ `fallenPole`/`brokenPole`), súng phóng lựu bay chậm từ đúng vị trí xe cướp, cướp chạy xa hơn ở Áp sát, 2 xe CSGT hộ tống, xe CSCĐ cầm khiên có thời hạn ở cả 2 chế độ, bỏ toast giữa màn, ánh sáng đêm sáng rõ hơn.
+
+### Kiểm tra
+- `npm run validate:segments`: 13 segment, 0 lỗi.
+- `npm run lint`: 0 lỗi, 0 cảnh báo.
+- `npm run build` (`tsc -b && vite build`): pass sạch.
+
+---
+
+## Merge `origin/main` (Phase 7 của đồng đội) vào `feat/phase-7-9-polish` (2026-12-02)
+
+Hai bên cùng làm Phase 7. Nền giữ bản của nhánh này (đã có đủ 7 → 9 + model 3D, cutscene, âm thanh), áp lại kiến trúc tốt hơn từ phía đồng đội:
+- **Mode strategy** (`src/modes/`): `CasualMode` / `EndlessMode` là class cài `ModeStrategy` (`src/modes/ModeStrategy.ts`), tự giữ segment picker + cấp nâng cấp buff. `PhaseSystem` bỏ hẳn phần chọn segment, chỉ còn đồng hồ / tốc độ / gap. Công thức cân bằng tách thành `CasualBalance`, `EndlessBalance` (hàm thuần).
+- **`UpgradeSystem.getCards()`**: dữ liệu thẻ cho UI. Màn Nâng cấp hiện đủ 10 vạch cấp, thời lượng "hiện tại → sau khi nâng" và dòng "Chỉ áp dụng trong Endless" (đúng tiêu chí Phase 7).
+- **Phím debug** của đồng đội: `M` (+5.000.000đ vào ví), `N` (Endless: nhảy lên vòng 13, 40 m/s).
+- Bỏ `src/ui/Dialogue.ts` (hộp thoại EV-CSGT 10s đã được thay bằng cutscene camera) và sự kiện `endless:stageChange` không còn ai dùng.
+- Giữ `Storage` có version của nhánh này (cùng key `cd141.save`, có thêm `tutorialSeen`, `settings`), vẫn migrate từ các key `cd141.*` cũ.

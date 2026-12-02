@@ -1,5 +1,13 @@
 import * as THREE from 'three';
 import { MONEY } from '../config';
+import { AnimationLibrary } from '../characters/AnimationLibrary';
+
+/** Cọc tiền trong cash_stacks.glb cho từng mệnh giá */
+const CASH_NODE: Record<'trail' | 'bundle' | 'stack', { node: string; scale: number; count: number }> = {
+  trail: { node: 'Cash_10000', scale: 3.0, count: 1 },
+  bundle: { node: 'Cash_100000', scale: 3.4, count: 2 },
+  stack: { node: 'Cash_500000', scale: 3.8, count: 3 },
+};
 
 export type MoneyKind = 'trail' | 'bundle' | 'stack';
 
@@ -29,7 +37,41 @@ export class PickupAssets {
     emissiveIntensity: 0.85,
   });
 
+  private readonly cashMats = new Map<MoneyKind, THREE.MeshStandardMaterial>();
+
+  /** Dựng hình 1 mệnh giá: cọc tiền GLB dựng đứng, tự phát sáng nhẹ; thiếu model → khối màu */
+  buildKind(kind: MoneyKind): THREE.Object3D {
+    const gltf = AnimationLibrary.getInstance().getModel('cash_stacks');
+    const src = gltf?.scene.getObjectByName(CASH_NODE[kind].node) as THREE.Mesh | undefined;
+    if (!src?.isMesh) {
+      const geo = kind === 'trail' ? this.trailGeo : kind === 'bundle' ? this.bundleGeo : this.stackGeo;
+      const mat = kind === 'trail' ? this.trailMat : kind === 'bundle' ? this.bundleMat : this.stackMat;
+      return new THREE.Mesh(geo, mat);
+    }
+    let mat = this.cashMats.get(kind);
+    if (!mat) {
+      mat = (src.material as THREE.MeshStandardMaterial).clone();
+      mat.emissive = new THREE.Color(0xffffff);
+      mat.emissiveMap = mat.map;
+      mat.emissiveIntensity = 0.5;
+      mat.metalness = 0;
+      this.cashMats.set(kind, mat);
+    }
+    const g = new THREE.Group();
+    const { scale, count } = CASH_NODE[kind];
+    for (let i = 0; i < count; i++) {
+      const cash = new THREE.Mesh(src.geometry, mat);
+      cash.scale.copy(src.scale).multiplyScalar(scale);
+      cash.rotation.x = Math.PI / 2;
+      cash.position.set((i - (count - 1) / 2) * 0.08, i * 0.06 - 0.2, -i * 0.05);
+      cash.rotation.z = (i - (count - 1) / 2) * 0.25;
+      g.add(cash);
+    }
+    return g;
+  }
+
   dispose(): void {
+    for (const m of this.cashMats.values()) m.dispose();
     this.trailGeo.dispose();
     this.bundleGeo.dispose();
     this.stackGeo.dispose();
@@ -44,7 +86,8 @@ export class PickupAssets {
  * Tự xoay tròn + lắc lư nhấp nhô, hitbox rộng để người chơi dễ nhặt.
  */
 export class Pickup {
-  readonly mesh: THREE.Mesh;
+  readonly mesh = new THREE.Group();
+  private readonly kindMeshes = new Map<MoneyKind, THREE.Object3D>();
   readonly hitbox = new THREE.Box3();
 
   kind: MoneyKind = 'trail';
@@ -56,8 +99,7 @@ export class Pickup {
 
   private phaseOffset = 0;
 
-  constructor(assets: PickupAssets) {
-    this.mesh = new THREE.Mesh(assets.trailGeo, assets.trailMat);
+  constructor() {
     this.mesh.visible = false;
   }
 
@@ -76,16 +118,13 @@ export class Pickup {
     this.active = true;
     this.phaseOffset = worldZ * 0.35;
 
-    if (kind === 'trail') {
-      this.mesh.geometry = assets.trailGeo;
-      this.mesh.material = assets.trailMat;
-    } else if (kind === 'bundle') {
-      this.mesh.geometry = assets.bundleGeo;
-      this.mesh.material = assets.bundleMat;
-    } else {
-      this.mesh.geometry = assets.stackGeo;
-      this.mesh.material = assets.stackMat;
+    let child = this.kindMeshes.get(kind);
+    if (!child) {
+      child = assets.buildKind(kind);
+      this.kindMeshes.set(kind, child);
+      this.mesh.add(child);
     }
+    for (const [k, m] of this.kindMeshes) m.visible = k === kind;
 
     this.mesh.position.set(worldX, baseY, worldZ);
     this.mesh.rotation.set(0.18, this.phaseOffset, 0);

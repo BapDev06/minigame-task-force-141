@@ -1,48 +1,41 @@
-import { STORAGE_KEYS, UPGRADE, type BuffType } from '../config';
+import { BUFF, STORAGE_KEYS, UPGRADE, type BuffType } from '../config';
 
-export const SAVE_VERSION = 1;
-
-export interface UpgradeLevels {
-  csgt: number;
-  cscd: number;
-  vacuum: number;
-}
+export type GraphicsQuality = 'high' | 'low';
 
 export interface SaveSettings {
   muted: boolean;
+  vibrate: boolean;
+  quality: GraphicsQuality;
 }
 
 export interface SaveData {
   version: number;
   wallet: number;
-  upgrades: UpgradeLevels;
+  upgrades: Record<BuffType, number>;
   bestScoreCasual: number;
   bestDistance: number;
-  playCount: number;
   csgtIntroSeen: boolean;
+  tutorialSeen: boolean;
+  playCount: number;
   settings: SaveSettings;
 }
 
-function createDefaultSave(): SaveData {
+function defaultSave(): SaveData {
   return {
-    version: SAVE_VERSION,
+    version: STORAGE_KEYS.SAVE_VERSION,
     wallet: 0,
     upgrades: { csgt: 0, cscd: 0, vacuum: 0 },
     bestScoreCasual: 0,
     bestDistance: 0,
-    playCount: 0,
     csgtIntroSeen: false,
-    settings: { muted: false },
+    tutorialSeen: false,
+    playCount: 0,
+    settings: { muted: false, vibrate: true, quality: 'high' },
   };
 }
 
-function clampInt(val: unknown, min: number, max: number): number {
-  const num = Number(val);
-  if (!Number.isFinite(num)) return min;
-  return Math.max(min, Math.min(max, Math.floor(num)));
-}
-
-function safeGetItem(key: string): string | null {
+/** Đọc 1 key localStorage, trả null nếu trình duyệt chặn storage */
+function readRaw(key: string): string | null {
   try {
     return window.localStorage.getItem(key);
   } catch {
@@ -50,191 +43,180 @@ function safeGetItem(key: string): string | null {
   }
 }
 
-function safeSetItem(key: string, value: string): void {
-  try {
-    window.localStorage.setItem(key, value);
-  } catch {
-    // Bỏ qua nếu trình duyệt chặn localStorage (ẩn danh / đầy bộ nhớ)
-  }
+function safeInt(value: unknown, min = 0, max = Number.MAX_SAFE_INTEGER): number {
+  const n = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(n)) return min;
+  return Math.max(min, Math.min(max, Math.floor(n)));
 }
 
-function safeRemoveItem(key: string): void {
-  try {
-    window.localStorage.removeItem(key);
-  } catch {
-    // Bỏ qua
-  }
-}
-
-/**
- * Làm sạch dữ liệu đọc từ localStorage và nâng cấp schema nếu version cũ.
- */
-function normalizeAndMigrate(raw: unknown): SaveData {
-  const base = createDefaultSave();
-  if (!raw || typeof raw !== 'object') {
-    return base;
-  }
-
-  const obj = raw as Record<string, unknown>;
-  const rawUpgrades =
-    obj.upgrades && typeof obj.upgrades === 'object'
-      ? (obj.upgrades as Record<string, unknown>)
-      : {};
-  const rawSettings =
-    obj.settings && typeof obj.settings === 'object'
-      ? (obj.settings as Record<string, unknown>)
-      : {};
-
+/** Chuẩn hóa dữ liệu đọc được (thiếu trường / sai kiểu → dùng mặc định) */
+function sanitize(raw: Partial<SaveData>): SaveData {
+  const d = defaultSave();
+  const up = (raw.upgrades ?? {}) as Partial<Record<BuffType, number>>;
+  const st = (raw.settings ?? {}) as Partial<SaveSettings>;
   return {
-    version: SAVE_VERSION,
-    wallet: clampInt(obj.wallet, 0, Number.MAX_SAFE_INTEGER),
+    version: STORAGE_KEYS.SAVE_VERSION,
+    wallet: safeInt(raw.wallet),
     upgrades: {
-      csgt: clampInt(rawUpgrades.csgt, 0, UPGRADE.MAX_LEVEL),
-      cscd: clampInt(rawUpgrades.cscd, 0, UPGRADE.MAX_LEVEL),
-      vacuum: clampInt(rawUpgrades.vacuum, 0, UPGRADE.MAX_LEVEL),
+      csgt: safeInt(up.csgt, 0, UPGRADE.MAX_LEVEL),
+      cscd: safeInt(up.cscd, 0, UPGRADE.MAX_LEVEL),
+      vacuum: safeInt(up.vacuum, 0, UPGRADE.MAX_LEVEL),
     },
-    bestScoreCasual: clampInt(obj.bestScoreCasual, 0, Number.MAX_SAFE_INTEGER),
-    bestDistance: clampInt(obj.bestDistance, 0, Number.MAX_SAFE_INTEGER),
-    playCount: clampInt(obj.playCount, 0, Number.MAX_SAFE_INTEGER),
-    csgtIntroSeen: Boolean(obj.csgtIntroSeen),
+    bestScoreCasual: safeInt(raw.bestScoreCasual),
+    bestDistance: safeInt(raw.bestDistance),
+    csgtIntroSeen: raw.csgtIntroSeen === true,
+    tutorialSeen: raw.tutorialSeen === true,
+    playCount: safeInt(raw.playCount),
     settings: {
-      muted: Boolean(rawSettings.muted),
+      muted: st.muted === true,
+      vibrate: st.vibrate !== false,
+      quality: st.quality === 'low' ? 'low' : d.settings.quality,
     },
   };
 }
 
 /**
- * Lưu trữ toàn bộ dữ liệu người chơi vào một object có version (`cd141.save`).
- * Tự động migrate các key `cd141.*` cũ và chịu lỗi hoàn toàn khi xóa localStorage giữa chừng.
+ * Migrate từ các key lẻ của Phase 4–6 (`cd141.wallet`, `cd141.playCount`, `cd141.csgtIntroSeen`)
+ * sang 1 object save có version.
+ */
+function migrateLegacy(): SaveData {
+  const d = defaultSave();
+  d.wallet = safeInt(readRaw(STORAGE_KEYS.WALLET));
+  d.playCount = safeInt(readRaw(STORAGE_KEYS.PLAY_COUNT));
+  d.csgtIntroSeen = readRaw(BUFF.STORAGE_KEY_CSGT_INTRO) === '1';
+  return d;
+}
+
+let cache: SaveData | null = null;
+
+function load(): SaveData {
+  if (cache) return cache;
+  const raw = readRaw(STORAGE_KEYS.SAVE);
+  if (raw) {
+    try {
+      const parsed = JSON.parse(raw) as Partial<SaveData>;
+      cache = sanitize(parsed);
+      return cache;
+    } catch {
+      // JSON hỏng → thử migrate key cũ bên dưới
+    }
+  }
+  cache = migrateLegacy();
+  persist();
+  return cache;
+}
+
+function persist(): void {
+  if (!cache) return;
+  try {
+    window.localStorage.setItem(STORAGE_KEYS.SAVE, JSON.stringify(cache));
+  } catch {
+    // Bỏ qua nếu không thể ghi (ẩn danh / đầy bộ nhớ)
+  }
+}
+
+/**
+ * Lưu trữ dữ liệu người chơi: 1 object có version trong `cd141.save`.
+ * Mọi thao tác đều an toàn khi localStorage bị chặn hoặc bị xóa giữa chừng.
  */
 export const Storage = {
-  load(): SaveData {
-    const rawJson = safeGetItem(STORAGE_KEYS.SAVE);
-    if (rawJson) {
-      try {
-        const parsed = JSON.parse(rawJson) as unknown;
-        const normalized = normalizeAndMigrate(parsed);
-        // Nếu version khác hoặc thiếu trường, ghi lại bản chuẩn hóa
-        if ((parsed as { version?: number })?.version !== SAVE_VERSION) {
-          this.save(normalized);
-        }
-        return normalized;
-      } catch {
-        // Dữ liệu JSON hỏng → trả về mặc định, không crash
-        return createDefaultSave();
-      }
-    }
-
-    // Migrate từ các key cũ của Phase 5–6 nếu có
-    const legacyWallet = safeGetItem(STORAGE_KEYS.LEGACY_WALLET);
-    const legacyPlayCount = safeGetItem(STORAGE_KEYS.LEGACY_PLAY_COUNT);
-    const legacyCsgtSeen = safeGetItem(STORAGE_KEYS.LEGACY_CSGT_INTRO_SEEN);
-
-    const data = createDefaultSave();
-    if (legacyWallet || legacyPlayCount || legacyCsgtSeen) {
-      data.wallet = clampInt(legacyWallet, 0, Number.MAX_SAFE_INTEGER);
-      data.playCount = clampInt(legacyPlayCount, 0, Number.MAX_SAFE_INTEGER);
-      data.csgtIntroSeen = legacyCsgtSeen === '1';
-      this.save(data);
-      safeRemoveItem(STORAGE_KEYS.LEGACY_WALLET);
-      safeRemoveItem(STORAGE_KEYS.LEGACY_PLAY_COUNT);
-      safeRemoveItem(STORAGE_KEYS.LEGACY_CSGT_INTRO_SEEN);
-    }
-
-    return data;
+  /** Đọc lại từ localStorage (gọi khi nghi dữ liệu bị xóa từ bên ngoài) */
+  reload(): void {
+    cache = null;
+    load();
   },
 
-  save(data: SaveData): void {
-    const clean = normalizeAndMigrate(data);
-    safeSetItem(STORAGE_KEYS.SAVE, JSON.stringify(clean));
+  get data(): Readonly<SaveData> {
+    return load();
   },
 
   getWallet(): number {
-    return this.load().wallet;
+    return load().wallet;
   },
 
   addWallet(amount: number): number {
-    const data = this.load();
-    data.wallet += Math.max(0, Math.floor(amount));
-    this.save(data);
-    return data.wallet;
+    const s = load();
+    s.wallet += Math.max(0, Math.floor(amount));
+    persist();
+    return s.wallet;
   },
 
+  /** Trừ tiền nếu đủ, trả về true khi thành công */
   spendWallet(amount: number): boolean {
-    const cost = Math.max(0, Math.floor(amount));
-    const data = this.load();
-    if (data.wallet < cost) return false;
-    data.wallet -= cost;
-    this.save(data);
+    const s = load();
+    if (s.wallet < amount) return false;
+    s.wallet -= amount;
+    persist();
     return true;
   },
 
-  getUpgrades(): UpgradeLevels {
-    return { ...this.load().upgrades };
-  },
-
   getUpgradeLevel(buff: BuffType): number {
-    return this.load().upgrades[buff];
+    return load().upgrades[buff];
   },
 
   setUpgradeLevel(buff: BuffType, level: number): void {
-    const data = this.load();
-    data.upgrades[buff] = clampInt(level, 0, UPGRADE.MAX_LEVEL);
-    this.save(data);
-  },
-
-  getBestScoreCasual(): number {
-    return this.load().bestScoreCasual;
-  },
-
-  updateBestScoreCasual(score: number): { best: number; isNewRecord: boolean } {
-    const data = this.load();
-    const clean = Math.max(0, Math.floor(score));
-    const isNewRecord = clean > data.bestScoreCasual;
-    if (isNewRecord) {
-      data.bestScoreCasual = clean;
-      this.save(data);
-    }
-    return { best: data.bestScoreCasual, isNewRecord };
-  },
-
-  getBestDistance(): number {
-    return this.load().bestDistance;
-  },
-
-  updateBestDistance(distance: number): { best: number; isNewRecord: boolean } {
-    const data = this.load();
-    const clean = Math.max(0, Math.floor(distance));
-    const isNewRecord = clean > data.bestDistance;
-    if (isNewRecord) {
-      data.bestDistance = clean;
-      this.save(data);
-    }
-    return { best: data.bestDistance, isNewRecord };
+    load().upgrades[buff] = safeInt(level, 0, UPGRADE.MAX_LEVEL);
+    persist();
   },
 
   getPlayCount(): number {
-    return this.load().playCount;
+    return load().playCount;
   },
 
   incrementPlayCount(): number {
-    const data = this.load();
-    data.playCount += 1;
-    this.save(data);
-    return data.playCount;
+    const s = load();
+    s.playCount += 1;
+    persist();
+    return s.playCount;
   },
 
+  /** Cutscene bỏ qua được bằng 1 chạm từ lần chơi thứ 2 trở đi */
   canSkipCutscene(): boolean {
-    return this.getPlayCount() >= 1;
+    return load().playCount >= 1;
   },
 
   hasSeenCsgtIntro(): boolean {
-    return this.load().csgtIntroSeen;
+    return load().csgtIntroSeen;
   },
 
   markCsgtIntroSeen(): void {
-    const data = this.load();
-    data.csgtIntroSeen = true;
-    this.save(data);
+    load().csgtIntroSeen = true;
+    persist();
+  },
+
+  hasSeenTutorial(): boolean {
+    return load().tutorialSeen;
+  },
+
+  markTutorialSeen(): void {
+    load().tutorialSeen = true;
+    persist();
+  },
+
+  /** Cập nhật kỷ lục, trả về true nếu là kỷ lục mới */
+  submitCasualScore(score: number): boolean {
+    const s = load();
+    if (score <= s.bestScoreCasual) return false;
+    s.bestScoreCasual = Math.floor(score);
+    persist();
+    return true;
+  },
+
+  submitEndlessDistance(meters: number): boolean {
+    const s = load();
+    if (meters <= s.bestDistance) return false;
+    s.bestDistance = Math.floor(meters);
+    persist();
+    return true;
+  },
+
+  getSettings(): Readonly<SaveSettings> {
+    return load().settings;
+  },
+
+  updateSettings(patch: Partial<SaveSettings>): void {
+    const s = load();
+    s.settings = { ...s.settings, ...patch };
+    persist();
   },
 };

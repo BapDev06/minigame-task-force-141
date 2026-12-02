@@ -1,18 +1,8 @@
 import * as THREE from 'three';
-import {
-  BUFF,
-  COLORS,
-  MONEY,
-  OBSTACLES,
-  PHASE_1,
-  ROAD,
-  SEGMENT,
-  type Biome,
-  type BuffType,
-} from '../config';
+import { BUFF, COLORS, MONEY, OBSTACLES, PHASE_1, PLAYER, ROAD, SEGMENT, TRUCK, type Biome, type BuffType, type ObstacleType } from '../config';
 import type { Rng } from '../core/Rng';
 import { BuffPickup, BuffPickupAssets } from '../entities/BuffPickup';
-import { Obstacle, ObstacleAssets } from '../entities/Obstacle';
+import { Obstacle } from '../entities/Obstacle';
 import { Pickup, PickupAssets, type MoneyKind } from '../entities/Pickup';
 import { LaneSystem, type LaneIndex } from './LaneSystem';
 import {
@@ -40,7 +30,6 @@ export type SegmentPickResult =
 export type SegmentPicker = (ctx: SegmentPickContext) => SegmentPickResult;
 
 export interface BuffSlotResolver {
-  /** Nhận thời điểm dự kiến người chơi chạm buffSlot (giây), trả về loại buff hoặc null */
   pickBuffForSlot: (slotEtaSec: number) => BuffType | null;
   getTiming: () => { elapsed: number; playerZ: number; speed: number };
 }
@@ -51,6 +40,16 @@ export interface WorldBuffEffects {
   playerX: number;
   playerY: number;
   playerZ: number;
+  speed: number;
+}
+
+export interface SegmentWorldHooks {
+  /** Có ngã tư mới (Road ẩn nhà/cột đèn trong vùng này) */
+  onCrossroad?: (zNear: number, zFar: number) => void;
+  /** Xe ngã tư vừa lao ra (còi + cảnh báo trên các làn bị chặn) */
+  onCrossTrigger?: (lanes: LaneIndex[]) => void;
+  /** Biome của đoạn đường phía trước đổi (Road đổi trang trí) */
+  onBiome?: (biome: Biome | 'dyke', fromZ: number) => void;
 }
 
 interface ActiveSegment {
@@ -70,21 +69,23 @@ const segmentModules = import.meta.glob<SegmentData>('../data/segments/*.json', 
 });
 
 /**
- * Quản lý map ghép từ segment JSON thiết kế sẵn + cổng chào chuyển khu vực.
- * - Object pooling cho Obstacle, Pickup (tiền) và BuffPickup (3 buff).
- * - Xử lý đẩy vật cản dạt lề khi CSGT Dọn đường và hút tiền trong bán kính 15m khi Máy hút bụi chạy.
+ * Quản lý map ghép từ segment JSON + cổng chào chuyển khu vực + đường đê.
+ * - Object pooling: vật cản theo khóa loại + số làn, tiền, buff.
+ * - CSGT Dọn đường đẩy vật cản dạt lề; Máy hút bụi hút tiền bán kính 15m.
+ * - Cung cấp mặt đỡ (dốc / nóc xe tải) cho Player và vật cản động do cướp thả.
  */
 export class SegmentManager {
   readonly group = new THREE.Group();
 
-  private readonly obstacleAssets = new ObstacleAssets();
   private readonly pickupAssets = new PickupAssets();
   private readonly buffAssets = new BuffPickupAssets();
   private readonly catalog: SegmentData[] = [];
   private readonly activeSegments: ActiveSegment[] = [];
 
-  private readonly obstaclePool: Obstacle[] = [];
+  private readonly obstaclePools = new Map<string, Obstacle[]>();
   private readonly allObstacles: Obstacle[] = [];
+  /** Vật cản động (cướp thả) không thuộc segment nào */
+  private readonly looseObstacles: Obstacle[] = [];
 
   private readonly pickupPool: Pickup[] = [];
   private readonly allPickups: Pickup[] = [];
@@ -93,28 +94,29 @@ export class SegmentManager {
   private readonly buffPool: BuffPickup[] = [];
   private readonly allBuffPickups: BuffPickup[] = [];
 
-  // Mảng đệm tái sử dụng để tránh cấp phát mảng mới mỗi frame (giảm GC)
   private readonly activeObstaclesBuf: Obstacle[] = [];
   private readonly activePickupsBuf: Pickup[] = [];
   private readonly activeBuffsBuf: BuffPickup[] = [];
 
   private readonly gateGroup = new THREE.Group();
-  private readonly gateDisposables: {
-    geos: THREE.BufferGeometry[];
-    mats: THREE.Material[];
-  } = { geos: [], mats: [] };
+  private readonly gateDisposables: { geos: THREE.BufferGeometry[]; mats: THREE.Material[] } = { geos: [], mats: [] };
 
   private readonly scene: THREE.Scene;
   private readonly rng: Rng;
   private readonly debug: boolean;
+  private readonly hooks: SegmentWorldHooks;
 
   private picker: SegmentPicker;
   private readonly buffResolver?: BuffSlotResolver;
-  private nextSpawnZ = -24;
+  private nextSpawnZ = -40;
   private spawnedCount = 0;
   private currentBiome: Biome = 'city';
   private readonly recentIds: string[] = [];
   private animTime = 0;
+  /** Cutscene CSGT lần đầu: ngừng sinh vật cản */
+  private suppressObstacles = false;
+  /** ?debug=1&seg=<id>: luôn dùng 1 segment */
+  private readonly forcedSegmentId: string | null;
 
   constructor(
     scene: THREE.Scene,
@@ -122,49 +124,44 @@ export class SegmentManager {
     debug: boolean,
     picker?: SegmentPicker,
     buffResolver?: BuffSlotResolver,
+    hooks: SegmentWorldHooks = {},
   ) {
     this.scene = scene;
     this.rng = rng;
     this.debug = debug;
     this.buffResolver = buffResolver;
+    this.hooks = hooks;
     this.group.name = 'Segments';
     this.scene.add(this.group);
+    this.forcedSegmentId = debug ? new URLSearchParams(window.location.search).get('seg') : null;
 
     this.buildTransitionGate();
     this.loadAndValidateCatalog();
     this.picker = picker ?? this.defaultPicker;
-    this.ensureAheadSegments(0);
   }
 
   get activeObstacles(): readonly Obstacle[] {
     this.activeObstaclesBuf.length = 0;
     for (const seg of this.activeSegments) {
-      for (const obs of seg.obstacles) {
-        if (obs.active) this.activeObstaclesBuf.push(obs);
-      }
+      for (const obs of seg.obstacles) if (obs.active) this.activeObstaclesBuf.push(obs);
     }
+    for (const obs of this.looseObstacles) if (obs.active) this.activeObstaclesBuf.push(obs);
     return this.activeObstaclesBuf;
   }
 
   get activePickups(): readonly Pickup[] {
     this.activePickupsBuf.length = 0;
     for (const seg of this.activeSegments) {
-      for (const p of seg.pickups) {
-        if (p.active) this.activePickupsBuf.push(p);
-      }
+      for (const p of seg.pickups) if (p.active) this.activePickupsBuf.push(p);
     }
-    for (const p of this.loosePickups) {
-      if (p.active) this.activePickupsBuf.push(p);
-    }
+    for (const p of this.loosePickups) if (p.active) this.activePickupsBuf.push(p);
     return this.activePickupsBuf;
   }
 
   get activeBuffPickups(): readonly BuffPickup[] {
     this.activeBuffsBuf.length = 0;
     for (const seg of this.activeSegments) {
-      for (const b of seg.buffPickups) {
-        if (b.active) this.activeBuffsBuf.push(b);
-      }
+      for (const b of seg.buffPickups) if (b.active) this.activeBuffsBuf.push(b);
     }
     return this.activeBuffsBuf;
   }
@@ -181,35 +178,43 @@ export class SegmentManager {
     this.picker = picker;
   }
 
+  setSuppressObstacles(suppress: boolean): void {
+    this.suppressObstacles = suppress;
+  }
+
   private buildTransitionGate(): void {
     const halfSpan = ROAD.WIDTH / 2 + 0.55;
     const pillarGeo = new THREE.BoxGeometry(0.45, 5.2, 0.45);
-    const pillarMat = new THREE.MeshStandardMaterial({
-      color: COLORS.GATE_PILLAR,
-      emissive: COLORS.GATE_PILLAR,
-      emissiveIntensity: 0.35,
-      roughness: 0.4,
-    });
-
+    const pillarMat = new THREE.MeshLambertMaterial({ color: COLORS.GATE_PILLAR, emissive: COLORS.GATE_PILLAR, emissiveIntensity: 0.35 });
     const leftPillar = new THREE.Mesh(pillarGeo, pillarMat);
     leftPillar.position.set(-halfSpan, 2.6, 0);
     const rightPillar = new THREE.Mesh(pillarGeo, pillarMat);
     rightPillar.position.set(halfSpan, 2.6, 0);
 
-    const beamGeo = new THREE.BoxGeometry(ROAD.WIDTH + 1.6, 0.85, 0.5);
-    const beamMat = new THREE.MeshStandardMaterial({
-      color: COLORS.GATE_BANNER,
-      emissive: COLORS.GATE_BANNER,
-      emissiveIntensity: 0.8,
-      roughness: 0.3,
-    });
+    // Biển cổng chào có chữ
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 96;
+    const g = c.getContext('2d');
+    if (g) {
+      g.fillStyle = '#0e7490';
+      g.fillRect(0, 0, 512, 96);
+      g.fillStyle = '#fef9c3';
+      g.font = 'bold 54px "Anton SC", Impact, sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText('KHU DÂN CƯ VĂN HÓA', 256, 50);
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const beamGeo = new THREE.BoxGeometry(ROAD.WIDTH + 1.6, 0.95, 0.5);
+    const beamMat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
     const beam = new THREE.Mesh(beamGeo, beamMat);
     beam.position.set(0, 4.9, 0);
 
     this.gateGroup.add(leftPillar, rightPillar, beam);
     this.gateGroup.visible = false;
     this.group.add(this.gateGroup);
-
     this.gateDisposables.geos.push(pillarGeo, beamGeo);
     this.gateDisposables.mats.push(pillarMat, beamMat);
   }
@@ -217,16 +222,10 @@ export class SegmentManager {
   private loadAndValidateCatalog(): void {
     for (const [path, data] of Object.entries(segmentModules)) {
       const errors = validateSegmentData(data);
-      if (errors.length > 0) {
-        throw new Error(`Segment lỗi (${path}):\n- ${errors.join('\n- ')}`);
-      }
+      if (errors.length > 0) throw new Error(`Segment lỗi (${path}):\n- ${errors.join('\n- ')}`);
       this.catalog.push(data);
     }
-
-    if (this.catalog.length === 0) {
-      throw new Error('Không tìm thấy segment JSON nào trong src/data/segments/');
-    }
-
+    if (this.catalog.length === 0) throw new Error('Không tìm thấy segment JSON nào trong src/data/segments/');
     this.catalog.sort((a, b) => a.id.localeCompare(b.id));
   }
 
@@ -234,40 +233,37 @@ export class SegmentManager {
     const targetBiome: Biome = Math.floor(ctx.spawnedCount / 4) % 2 === 0 ? 'city' : 'residential';
     const byBiome = ctx.allSegments.filter((s) => s.biome === targetBiome);
     const pool = byBiome.length > 0 ? byBiome : ctx.allSegments;
-
     const notRecent = pool.filter((s) => !ctx.recentIds.includes(s.id));
-    if (notRecent.length > 0) {
-      return { kind: 'segment', data: ctx.rng.pick(notRecent) };
-    }
-
-    const lastId = ctx.recentIds[ctx.recentIds.length - 1];
-    const notLast = pool.filter((s) => s.id !== lastId);
-    return { kind: 'segment', data: ctx.rng.pick(notLast.length > 0 ? notLast : pool) };
+    if (notRecent.length > 0) return { kind: 'segment', data: ctx.rng.pick(notRecent) };
+    return { kind: 'segment', data: ctx.rng.pick(pool) };
   };
 
-  private acquireObstacle(): Obstacle {
-    const reused = this.obstaclePool.pop();
+  private acquireObstacle(type: ObstacleType, span: number): Obstacle {
+    const key = Obstacle.poolKey(type, span);
+    const reused = this.obstaclePools.get(key)?.pop();
     if (reused) return reused;
-
-    const created = new Obstacle(this.obstacleAssets, this.debug);
+    const created = new Obstacle(type, span, this.debug);
     this.allObstacles.push(created);
     this.group.add(created.group);
-    if (created.debugHelper) {
-      this.scene.add(created.debugHelper);
-    }
+    if (created.debugHelper) this.scene.add(created.debugHelper);
     return created;
   }
 
   private releaseObstacle(obs: Obstacle): void {
     obs.deactivate();
-    this.obstaclePool.push(obs);
+    const key = Obstacle.poolKey(obs.type, obs.laneSpan);
+    let list = this.obstaclePools.get(key);
+    if (!list) {
+      list = [];
+      this.obstaclePools.set(key, list);
+    }
+    list.push(obs);
   }
 
   private acquirePickup(): Pickup {
     const reused = this.pickupPool.pop();
     if (reused) return reused;
-
-    const created = new Pickup(this.pickupAssets);
+    const created = new Pickup();
     this.allPickups.push(created);
     this.group.add(created.mesh);
     return created;
@@ -281,7 +277,6 @@ export class SegmentManager {
   private acquireBuffPickup(): BuffPickup {
     const reused = this.buffPool.pop();
     if (reused) return reused;
-
     const created = new BuffPickup(this.buffAssets);
     this.allBuffPickups.push(created);
     this.group.add(created.group);
@@ -293,15 +288,26 @@ export class SegmentManager {
     this.buffPool.push(buff);
   }
 
-  private resolveSafeMoneyY(
-    lane: LaneIndex,
-    localZ: number,
-    obstacles: readonly ObstaclePlacement[],
-  ): number | null {
+  /**
+   * Độ cao an toàn đặt tiền: trên nóc xe tải, trên đầu vật nhảy, dưới vật chui; null nếu trùng xe đổi làn.
+   */
+  private resolveSafeMoneyY(lane: LaneIndex, localZ: number, obstacles: readonly ObstaclePlacement[]): number | null {
     for (const obs of obstacles) {
       const spec = OBSTACLES[obs.type];
+      if (spec.avoid === 'none' || obs.enter) continue;
       const lanes = resolveObstacleLanes(obs);
       if (!lanes.includes(lane)) continue;
+
+      if (spec.avoid === 'ramp') {
+        // Tiền trên dốc / nóc thùng xe tải (đuôi xe ở obs.z - L/2, localZ tăng về phía trước)
+        const back = obs.z - spec.length / 2;
+        const into = localZ - back;
+        if (into >= 0 && into <= spec.length) {
+          const surface = this.truckProfileLocal(obs.type, into);
+          return surface + MONEY.GROUND_Y;
+        }
+        continue;
+      }
 
       const halfLen = spec.length / 2 + 0.8;
       if (Math.abs(localZ - obs.z) <= halfLen) {
@@ -313,8 +319,17 @@ export class SegmentManager {
     return MONEY.GROUND_Y;
   }
 
+  /** Mặt nóc xe tải theo khoảng cách tính từ đuôi xe (dùng khi đặt tiền) */
+  private truckProfileLocal(type: ObstacleType, d: number): number {
+    const L = OBSTACLES[type].length;
+    const R = type === 'rampTruck' ? TRUCK.RAMP_LEN : 0;
+    if (d < R) return (TRUCK.DECK_H * d) / R;
+    if (d < L - TRUCK.CAB_LEN) return TRUCK.DECK_H;
+    return TRUCK.CAB_H;
+  }
+
   private spawnNextSegment(): void {
-    const pick = this.picker({
+    let pick = this.picker({
       spawnedCount: this.spawnedCount,
       currentBiome: this.currentBiome,
       recentIds: this.recentIds,
@@ -322,57 +337,36 @@ export class SegmentManager {
       rng: this.rng,
       nextSpawnZ: this.nextSpawnZ,
     });
+    if (this.forcedSegmentId && pick.kind === 'segment') {
+      const forced = this.catalog.find((s) => s.id === this.forcedSegmentId);
+      if (forced) pick = { kind: 'segment', data: forced };
+    }
 
     if (pick.kind === 'transitionGate') {
       const len = PHASE_1.TRANSITION_GATE_LENGTH;
       const startZ = this.nextSpawnZ;
       const endZ = startZ - len;
-
       this.gateGroup.position.set(0, 0, startZ - len / 2);
       this.gateGroup.visible = true;
 
       const pickups: Pickup[] = [];
       for (let i = 0; i < 6; i++) {
         const p = this.acquirePickup();
-        p.activate(
-          this.pickupAssets,
-          'trail',
-          LaneSystem.laneToX(1),
-          MONEY.GROUND_Y,
-          startZ - 10 - i * MONEY.TRAIL_SPACING,
-        );
+        p.activate(this.pickupAssets, 'trail', LaneSystem.laneToX(1), MONEY.GROUND_Y, startZ - 10 - i * MONEY.TRAIL_SPACING);
         pickups.push(p);
       }
-
-      this.activeSegments.push({
-        id: 'transition-gate',
-        biome: pick.toBiome,
-        startZ,
-        endZ,
-        obstacles: [],
-        pickups,
-        buffPickups: [],
-        isGate: true,
-      });
+      this.activeSegments.push({ id: 'transition-gate', biome: pick.toBiome, startZ, endZ, obstacles: [], pickups, buffPickups: [], isGate: true });
+      this.hooks.onBiome?.(pick.toBiome, startZ - len / 2);
       this.nextSpawnZ = endZ;
       this.currentBiome = pick.toBiome;
       return;
     }
 
     if (pick.kind === 'emptyDyke') {
-      // Phase 3: đoạn đường đê trống hoàn toàn vật cản
       const startZ = this.nextSpawnZ;
       const endZ = startZ - SEGMENT.LENGTH;
-      this.activeSegments.push({
-        id: 'empty-dyke',
-        biome: 'residential',
-        startZ,
-        endZ,
-        obstacles: [],
-        pickups: [],
-        buffPickups: [],
-        isGate: false,
-      });
+      this.activeSegments.push({ id: 'empty-dyke', biome: 'residential', startZ, endZ, obstacles: [], pickups: [], buffPickups: [], isGate: false });
+      this.hooks.onBiome?.('dyke', startZ);
       this.nextSpawnZ = endZ;
       return;
     }
@@ -385,115 +379,138 @@ export class SegmentManager {
     const pickups: Pickup[] = [];
     const buffPickups: BuffPickup[] = [];
 
+    if (data.biome !== this.currentBiome || this.spawnedCount === 0) this.hooks.onBiome?.(data.biome, startZ);
+
     let vehicleSeen = 0;
     for (const placement of data.obstacles) {
       const spec = OBSTACLES[placement.type];
-      // Phase 2 giảm 50% xe cộ (nhóm 'lane') để nhường chỗ cho đồ cướp ném
+      if (spec.avoid === 'none') {
+        // Cảnh ngã tư vẫn dựng kể cả khi ngừng sinh vật cản
+        const obs = this.acquireObstacle(placement.type, 3);
+        const worldZ = startZ - placement.z;
+        obs.activate([0, 1, 2], worldZ);
+        obstacles.push(obs);
+        this.hooks.onCrossroad?.(worldZ + spec.length / 2, worldZ - spec.length / 2);
+        continue;
+      }
+      if (this.suppressObstacles) continue;
+      // Áp sát giảm 50% xe cộ (nhóm 'lane') để nhường chỗ cho đồ cướp ném
       if (vehicleKeepRatio < 1 && spec.avoid === 'lane') {
         vehicleSeen += 1;
         if (vehicleSeen % 2 === 0) continue;
       }
-
-      const obs = this.acquireObstacle();
       const lanes = resolveObstacleLanes(placement);
-      const worldZ = startZ - placement.z;
-      obs.activate(this.obstacleAssets, placement.type, lanes, worldZ);
+      const obs = this.acquireObstacle(placement.type, lanes.length);
+      obs.activate(lanes, startZ - placement.z, { enter: placement.enter });
       obstacles.push(obs);
     }
 
     for (const m of data.money) {
       const count = m.kind === 'trail' ? Math.max(1, m.count ?? 5) : 1;
       const worldX = LaneSystem.laneToX(m.lane);
-
       for (let i = 0; i < count; i++) {
         const localZ = m.z + i * MONEY.TRAIL_SPACING;
         if (localZ > data.length - 4) break;
         const safeY = this.resolveSafeMoneyY(m.lane, localZ, data.obstacles);
         if (safeY === null) continue;
-
         const p = this.acquirePickup();
         p.activate(this.pickupAssets, m.kind, worldX, safeY, startZ - localZ);
         pickups.push(p);
       }
     }
 
-    // Spawn buff vào `buffSlots` theo bộ đếm pity của BuffSystem
     if (this.buffResolver && data.buffSlots.length > 0) {
       const timing = this.buffResolver.getTiming();
       const refSpeed = Math.max(14, timing.speed);
-
       for (const slot of data.buffSlots) {
         const worldZ = startZ - slot.z;
         const distAhead = Math.max(0, timing.playerZ - worldZ);
-        const slotEtaSec = timing.elapsed + distAhead / refSpeed;
-        const chosenBuff = this.buffResolver.pickBuffForSlot(slotEtaSec);
+        const chosenBuff = this.buffResolver.pickBuffForSlot(timing.elapsed + distAhead / refSpeed);
         if (!chosenBuff) continue;
-
+        const y = this.resolveSafeMoneyY(slot.lane, slot.z, data.obstacles);
         const b = this.acquireBuffPickup();
-        b.activate(this.buffAssets, chosenBuff, LaneSystem.laneToX(slot.lane), worldZ);
+        b.activate(this.buffAssets, chosenBuff, LaneSystem.laneToX(slot.lane), worldZ, y !== null && y > 1.5 ? y - MONEY.GROUND_Y : 0);
         buffPickups.push(b);
       }
     }
 
-    this.activeSegments.push({
-      id: data.id,
-      biome: data.biome,
-      startZ,
-      endZ,
-      obstacles,
-      pickups,
-      buffPickups,
-      isGate: false,
-    });
+    this.activeSegments.push({ id: data.id, biome: data.biome, startZ, endZ, obstacles, pickups, buffPickups, isGate: false });
     this.nextSpawnZ = endZ;
     this.spawnedCount += 1;
     this.currentBiome = data.biome;
-
     this.recentIds.push(data.id);
-    if (this.recentIds.length > SEGMENT.NO_REPEAT_HISTORY) {
-      this.recentIds.shift();
-    }
+    if (this.recentIds.length > SEGMENT.NO_REPEAT_HISTORY) this.recentIds.shift();
   }
 
   spawnMoneyBurst(lane: LaneIndex, startWorldZ: number): void {
     const worldX = LaneSystem.laneToX(lane);
     for (let i = 0; i < 8; i++) {
-      const worldZ = startWorldZ - i * 2.2;
       const kind: MoneyKind = i === 7 ? 'bundle' : 'trail';
       const p = this.acquirePickup();
-      p.activate(this.pickupAssets, kind, worldX, MONEY.GROUND_Y, worldZ);
+      p.activate(this.pickupAssets, kind, worldX, MONEY.GROUND_Y, startWorldZ - i * 2.2);
       this.loosePickups.push(p);
     }
   }
 
+  /** Khu vực quanh worldZ không có vật cản (để cướp thả đồ không chồng lên segment) */
+  isAreaClear(worldZ: number, radius: number): boolean {
+    for (const obs of this.activeObstacles) {
+      if (obs.spec.avoid === 'none') continue;
+      if (Math.abs(obs.worldZ - worldZ) < radius + obs.spec.length / 2) return false;
+    }
+    return true;
+  }
+
+  /** Vật cản động do cướp thả (cột điện đổ / thùng phuy) */
+  spawnDynamicObstacle(type: ObstacleType, lanes: LaneIndex[], worldZ: number, falling: boolean): void {
+    const obs = this.acquireObstacle(type, lanes.length);
+    obs.activate(lanes, worldZ, { falling });
+    this.looseObstacles.push(obs);
+  }
+
+  /** Độ cao mặt đỡ (dốc / nóc xe tải) tại (x, z) */
+  groundHeightAt(x: number, z: number): number {
+    let h = 0;
+    const halfW = PLAYER.WIDTH / 2;
+    for (const seg of this.activeSegments) {
+      if (z > seg.startZ + 2 || z < seg.endZ - 2) continue;
+      for (const obs of seg.obstacles) {
+        if (!obs.active || !obs.isTruck || obs.pushedAside) continue;
+        if (!obs.overlapsTruckX(x, halfW)) continue;
+        const s = obs.truckSurfaceAt(z);
+        if (s > h) h = s;
+      }
+    }
+    return h;
+  }
+
   private ensureAheadSegments(playerZ: number): void {
     const requiredFrontZ = playerZ - SEGMENT.ACTIVE_AHEAD_COUNT * SEGMENT.LENGTH;
-    while (this.nextSpawnZ > requiredFrontZ) {
-      this.spawnNextSegment();
+    while (this.nextSpawnZ > requiredFrontZ) this.spawnNextSegment();
+  }
+
+  /** Đẩy dạt mọi vật cản phía trước trong `range` mét (cutscene CSGT) */
+  pushAsideAhead(playerZ: number, range: number): void {
+    for (const obs of this.activeObstacles) {
+      const d = playerZ - obs.worldZ;
+      if (d > -6 && d < range) obs.triggerPushAside();
     }
   }
 
   update(dt: number, effects: WorldBuffEffects): void {
     this.animTime += dt;
-    const { playerX, playerY, playerZ, csgtActive, vacuumActive } = effects;
+    const { playerX, playerY, playerZ, csgtActive, vacuumActive, speed } = effects;
 
-    // 1. Dọn segment cũ đã đi qua sau lưng người chơi
+    // 1. Dọn segment cũ
     while (this.activeSegments.length > 0) {
       const oldest = this.activeSegments[0];
-      if (oldest.endZ > playerZ + SEGMENT.DESPAWN_BEHIND_PLAYER) {
-        for (const obs of oldest.obstacles) this.releaseObstacle(obs);
-        for (const p of oldest.pickups) this.releasePickup(p);
-        for (const b of oldest.buffPickups) this.releaseBuffPickup(b);
-        if (oldest.isGate) {
-          this.gateGroup.visible = false;
-        }
-        this.activeSegments.shift();
-      } else {
-        break;
-      }
+      if (oldest.endZ <= playerZ + SEGMENT.DESPAWN_BEHIND_PLAYER) break;
+      for (const obs of oldest.obstacles) this.releaseObstacle(obs);
+      for (const p of oldest.pickups) this.releasePickup(p);
+      for (const b of oldest.buffPickups) this.releaseBuffPickup(b);
+      if (oldest.isGate) this.gateGroup.visible = false;
+      this.activeSegments.shift();
     }
-
-    // 2. Dọn tiền rời đã đi qua sau lưng
     for (let i = this.loosePickups.length - 1; i >= 0; i--) {
       const p = this.loosePickups[i];
       if (!p.active || p.worldZ > playerZ + SEGMENT.DESPAWN_BEHIND_PLAYER) {
@@ -501,82 +518,80 @@ export class SegmentManager {
         this.loosePickups.splice(i, 1);
       }
     }
+    for (let i = this.looseObstacles.length - 1; i >= 0; i--) {
+      const o = this.looseObstacles[i];
+      if (!o.active || o.worldZ > playerZ + SEGMENT.DESPAWN_BEHIND_PLAYER) {
+        this.releaseObstacle(o);
+        this.looseObstacles.splice(i, 1);
+      }
+    }
 
-    // 3. Spawn thêm segment phía trước
+    // 2. Spawn thêm segment phía trước
     this.ensureAheadSegments(playerZ);
 
-    // 4. Hiệu ứng CSGT đẩy vật cản dạt sang lề + cập nhật tween trượt lề
-    for (const seg of this.activeSegments) {
-      for (const obs of seg.obstacles) {
-        if (!obs.active) continue;
-        if (csgtActive && !obs.pushedAside) {
-          const distAhead = playerZ - obs.worldZ;
-          if (distAhead > -4 && distAhead <= BUFF.CSGT_PUSH_RANGE) {
-            obs.triggerPushAside();
-          }
-        }
-        if (obs.pushedAside) {
-          obs.updatePush(dt);
+    // 3. Vật cản: CSGT đẩy dạt, xe ngã tư, cột đổ, hiệu ứng
+    const all = this.activeObstacles;
+    for (const obs of all) {
+      if (csgtActive && !obs.pushedAside) {
+        const distAhead = playerZ - obs.worldZ;
+        if (distAhead > -4 - obs.spec.length / 2 && distAhead <= BUFF.CSGT_PUSH_RANGE) obs.triggerPushAside();
+      }
+      obs.update(dt, playerZ, speed);
+      if (obs.crossJustTriggered) {
+        obs.crossJustTriggered = false;
+        if (!obs.pushedAside) {
+          const lanes = obs.enter === 'left' ? ([0, 1, 2] as LaneIndex[]).filter((l) => l <= obs.lanes[0]) : ([0, 1, 2] as LaneIndex[]).filter((l) => l >= obs.lanes[0]);
+          this.hooks.onCrossTrigger?.(lanes);
         }
       }
     }
 
-    // 5. Hiệu ứng Máy hút bụi hút toàn bộ tiền cả 3 làn trong bán kính 15m + xoay tiền
+    // 4. Máy hút bụi hút tiền 3 làn bán kính 15m + xoay tiền
     const vacuumRadiusSq = BUFF.VACUUM_RADIUS * BUFF.VACUUM_RADIUS;
     const handlePickup = (p: Pickup): void => {
       if (!p.active) return;
       if (vacuumActive) {
         const dx = p.worldX - playerX;
         const dz = p.worldZ - playerZ;
-        if (dx * dx + dz * dz <= vacuumRadiusSq) {
-          p.pullTowards(playerX, playerY + 0.85, playerZ, dt, BUFF.VACUUM_PULL_SPEED);
-        }
+        if (dx * dx + dz * dz <= vacuumRadiusSq) p.pullTowards(playerX, playerY + 0.85, playerZ, dt, BUFF.VACUUM_PULL_SPEED);
       }
       p.animate(this.animTime);
     };
-
     for (const seg of this.activeSegments) {
       for (const p of seg.pickups) handlePickup(p);
-      for (const b of seg.buffPickups) {
-        if (b.active) b.animate(this.animTime);
-      }
+      for (const b of seg.buffPickups) if (b.active) b.animate(this.animTime);
     }
     for (const p of this.loosePickups) handlePickup(p);
   }
 
   /** Dọn toàn bộ vật cản/tiền/buff hiện có và spawn lại phía trước `playerZ` (khi chuyển Phase) */
-  clearAndRefillAhead(playerZ: number): void {
-    for (const seg of this.activeSegments) {
-      for (const obs of seg.obstacles) this.releaseObstacle(obs);
-      for (const p of seg.pickups) this.releasePickup(p);
-      for (const b of seg.buffPickups) this.releaseBuffPickup(b);
-    }
-    for (const p of this.loosePickups) {
-      this.releasePickup(p);
-    }
-    this.loosePickups.length = 0;
-    this.activeSegments.length = 0;
-    this.gateGroup.visible = false;
-    this.nextSpawnZ = playerZ - 26;
+  clearAndRefillAhead(playerZ: number, gap = 26): void {
+    this.releaseAll();
+    this.nextSpawnZ = playerZ - gap;
     this.ensureAheadSegments(playerZ);
   }
 
-  reset(): void {
+  private releaseAll(): void {
     for (const seg of this.activeSegments) {
       for (const obs of seg.obstacles) this.releaseObstacle(obs);
       for (const p of seg.pickups) this.releasePickup(p);
       for (const b of seg.buffPickups) this.releaseBuffPickup(b);
     }
-    for (const p of this.loosePickups) {
-      this.releasePickup(p);
-    }
+    for (const p of this.loosePickups) this.releasePickup(p);
+    for (const o of this.looseObstacles) this.releaseObstacle(o);
     this.loosePickups.length = 0;
+    this.looseObstacles.length = 0;
     this.activeSegments.length = 0;
-    this.recentIds.length = 0;
     this.gateGroup.visible = false;
+  }
+
+  reset(): void {
+    this.releaseAll();
+    this.recentIds.length = 0;
     this.spawnedCount = 0;
     this.currentBiome = 'city';
-    this.nextSpawnZ = -24;
+    this.suppressObstacles = false;
+    this.nextSpawnZ = -40;
     this.animTime = 0;
     this.ensureAheadSegments(0);
   }
@@ -587,18 +602,17 @@ export class SegmentManager {
       obs.dispose();
     }
     this.allObstacles.length = 0;
-    this.obstaclePool.length = 0;
+    this.obstaclePools.clear();
     this.allPickups.length = 0;
     this.pickupPool.length = 0;
     this.loosePickups.length = 0;
+    this.looseObstacles.length = 0;
     this.allBuffPickups.length = 0;
     this.buffPool.length = 0;
     this.activeSegments.length = 0;
-
     for (const geo of this.gateDisposables.geos) geo.dispose();
     for (const mat of this.gateDisposables.mats) mat.dispose();
     this.scene.remove(this.group);
-    this.obstacleAssets.dispose();
     this.pickupAssets.dispose();
     this.buffAssets.dispose();
   }

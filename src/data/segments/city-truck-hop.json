@@ -1,0 +1,25 @@
+{
+  "id": "city-truck-hop",
+  "biome": "city",
+  "difficulty": 3,
+  "length": 120,
+  "obstacles": [
+    { "type": "rampTruck", "lane": 0, "z": 24 },
+    { "type": "containerTruck", "lane": 0, "z": 38 },
+    { "type": "containerTruck", "lane": 1, "z": 50 },
+    { "type": "barrels", "lane": 2, "z": 38 },
+    { "type": "boomGate", "lane": 1, "z": 76, "lanes": [0, 1, 2] },
+    { "type": "rampTruck", "lane": 1, "z": 100 },
+    { "type": "taxi", "lane": 2, "z": 100 }
+  ],
+  "money": [
+    { "lane": 0, "z": 24, "kind": "trail", "count": 4 },
+    { "lane": 0, "z": 38, "kind": "bundle" },
+    { "lane": 1, "z": 50, "kind": "stack" },
+    { "lane": 1, "z": 100, "kind": "stack" }
+  ],
+  "buffSlots": [
+    { "lane": 1, "z": 52 },
+    { "lane": 0, "z": 86 }
+  ]
+}

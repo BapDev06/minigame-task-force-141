@@ -1,14 +1,15 @@
 import { PHASE_1, PHASE_3 } from '../config';
-import type { BuffHudState, GameMode } from '../systems/BuffSystem';
+import type { BuffHudState } from '../systems/BuffSystem';
 import type { CasualPhase } from '../systems/PhaseSystem';
 import { formatVnd } from '../systems/ScoreSystem';
+import type { GameMode } from '../systems/UpgradeSystem';
 
 export interface HudSnapshot {
   mode: GameMode;
+  loop: number;
+  distance: number;
   phase: CasualPhase;
   phaseLabel: string;
-  round: number;
-  distance: number;
   remainingSec: number;
   gap: number;
   money: number;
@@ -19,9 +20,8 @@ export interface HudSnapshot {
 }
 
 /**
- * HUD tạm thời (HTML overlay trên canvas) đặt sát mép trên để ngón tay vuốt không che.
- * Gồm: thanh khoảng cách (ta ←→ cướp), đồng hồ + phase, tiền nhặt được, điểm,
- * góc dưới trái hiện icon + đồng hồ đếm lùi từng buff, thanh húc Phase 3 và bong bóng thoại.
+ * HUD đặt sát mép trên để ngón tay vuốt không che.
+ * Không hiện toast giữa màn khi nhặt buff / né đòn / vỡ khiên để giữ tầm nhìn sạch.
  */
 export class Hud {
   private readonly root: HTMLDivElement;
@@ -33,9 +33,8 @@ export class Hud {
   private readonly gapPlayerIconEl: HTMLSpanElement;
   private readonly gapValueEl: HTMLSpanElement;
   private readonly thiefBubbleEl: HTMLDivElement;
-  private readonly buffToastEl: HTMLDivElement;
 
-  // Khu vực hiển thị buff góc dưới trái
+  // Góc dưới trái: thẻ buff + đồng hồ đếm lùi
   private readonly buffCsgtEl: HTMLDivElement;
   private readonly buffCscdEl: HTMLDivElement;
   private readonly buffVacuumEl: HTMLDivElement;
@@ -55,13 +54,11 @@ export class Hud {
   private lastCscdText = '';
   private lastVacText = '';
   private bubbleTimer = 0;
-  private buffToastTimer = 0;
 
   constructor(container: HTMLElement) {
     this.root = document.createElement('div');
     this.root.className = 'hud-root hidden';
 
-    // 1. Hàng trên 2 tầng (mobile-first)
     const topBar = document.createElement('div');
     topBar.className = 'hud-topbar';
 
@@ -109,7 +106,7 @@ export class Hud {
     rightBox.append(this.moneyEl, this.scoreEl);
     topBar.append(this.phaseClockEl, gapWrap, rightBox);
 
-    // 2. Góc dưới trái: icon + đồng hồ đếm lùi từng buff
+    // Góc dưới trái: 3 thẻ buff
     const buffsWrap = document.createElement('div');
     buffsWrap.className = 'hud-buffs';
 
@@ -124,7 +121,7 @@ export class Hud {
 
     buffsWrap.append(this.buffCsgtEl, this.buffCscdEl, this.buffVacuumEl);
 
-    // 3. Thanh húc Phase 3 giữa màn hình
+    // Thanh húc Phase 3
     this.mashPanelEl = document.createElement('div');
     this.mashPanelEl.className = 'phase3-mash hidden';
 
@@ -148,20 +145,11 @@ export class Hud {
 
     this.mashPanelEl.append(mashLabel, this.mashTimerEl, mashTrack, this.mashCountEl);
 
-    // 4. Bong bóng thoại cướp nghỉ mệt & toast buff ngắn
+    // Bong bóng thoại cướp nghỉ mệt (nhỏ, nằm sát top bar)
     this.thiefBubbleEl = document.createElement('div');
     this.thiefBubbleEl.className = 'thief-bubble';
 
-    this.buffToastEl = document.createElement('div');
-    this.buffToastEl.className = 'buff-toast';
-
-    this.root.append(
-      topBar,
-      buffsWrap,
-      this.mashPanelEl,
-      this.thiefBubbleEl,
-      this.buffToastEl,
-    );
+    this.root.append(topBar, buffsWrap, this.mashPanelEl, this.thiefBubbleEl);
     container.appendChild(this.root);
   }
 
@@ -169,32 +157,33 @@ export class Hud {
     this.root.classList.toggle('hidden', !visible);
   }
 
-  /** Rung thanh húc mỗi lần người chơi bấm ở Phase 3 */
   pulseMashBar(): void {
     this.mashPanelEl.classList.remove('bump');
     void this.mashPanelEl.offsetWidth;
     this.mashPanelEl.classList.add('bump');
   }
 
+  showThiefBubble(text: string, durationSec: number): void {
+    this.thiefBubbleEl.textContent = text;
+    this.thiefBubbleEl.classList.add('visible');
+    this.bubbleTimer = durationSec;
+  }
+
   update(snapshot: HudSnapshot, dt: number): void {
-    // Chỉ chạm DOM khi nội dung thực sự thay đổi (tránh ghi DOM 60 lần/giây)
-    let clockText: string;
-    if (snapshot.mode === 'endless') {
-      const distStr = Math.floor(snapshot.distance).toLocaleString('vi-VN');
-      clockText = `${distStr} m · Vòng ${snapshot.round}`;
-    } else {
-      const totalSec = Math.ceil(snapshot.remainingSec);
-      const min = Math.floor(totalSec / 60);
-      const sec = totalSec % 60;
-      clockText =
-        `${snapshot.phaseLabel} · ${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
-    }
+    const totalSec = Math.ceil(snapshot.remainingSec);
+    const min = Math.floor(totalSec / 60);
+    const sec = totalSec % 60;
+    const clockText =
+      snapshot.mode === 'endless'
+        ? `VÒNG ${snapshot.loop} · ${snapshot.phaseLabel} · ${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`
+        : `${snapshot.phaseLabel} · ${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+
     if (clockText !== this.lastClockText) {
       this.lastClockText = clockText;
       this.phaseClockEl.textContent = clockText;
     }
 
-    // Thanh khoảng cách (làm tròn 1% để tránh layout/repaint liên tục mỗi frame)
+    // Thanh khoảng cách (ẩn ở Endless nếu muốn gọn, hoặc vẫn hiện khoảng cách cướp)
     const closeness =
       snapshot.phase === 1
         ? 1 -
@@ -214,14 +203,19 @@ export class Hud {
       this.gapFillEl.style.transform = `scaleX(${Math.max(0.08, c).toFixed(3)})`;
     }
 
-    const gapText = `${Math.max(0, Math.round(snapshot.gap))} m`;
+    const gapText =
+      snapshot.mode === 'endless'
+        ? `${Math.floor(snapshot.distance).toLocaleString('vi-VN')} m`
+        : `${Math.max(0, Math.round(snapshot.gap))} m`;
     if (gapText !== this.lastGapText) {
       this.lastGapText = gapText;
       this.gapValueEl.textContent = gapText;
-      this.gapBarEl.classList.toggle('danger', snapshot.phase === 1 && snapshot.gap > 110);
+      this.gapBarEl.classList.toggle(
+        'danger',
+        snapshot.mode === 'casual' && snapshot.phase === 1 && snapshot.gap > 110,
+      );
     }
 
-    // Tiền & điểm
     if (snapshot.money !== this.lastMoney) {
       this.lastMoney = snapshot.money;
       this.moneyEl.textContent = formatVnd(snapshot.money);
@@ -237,7 +231,7 @@ export class Hud {
     }
 
     // Thanh húc Phase 3
-    const isPhase3 = snapshot.phase === 3;
+    const isPhase3 = snapshot.mode === 'casual' && snapshot.phase === 3;
     this.mashPanelEl.classList.toggle('hidden', !isPhase3);
     if (isPhase3) {
       this.mashTimerEl.textContent = `${snapshot.remainingSec.toFixed(1)}s`;
@@ -245,7 +239,7 @@ export class Hud {
       this.mashCountEl.textContent = `${Math.floor(snapshot.mashCount)} / ${PHASE_3.TARGET_TAPS}`;
     }
 
-    // 3 thẻ buff góc dưới trái (chỉ cập nhật khi thay đổi 0.1s)
+    // 3 thẻ buff góc dưới trái
     const { buffs } = snapshot;
     const csgtText =
       buffs.csgtRemaining > 0
@@ -260,9 +254,7 @@ export class Hud {
     }
 
     const cscdText = buffs.hasShield
-      ? Number.isFinite(buffs.shieldRemaining)
-        ? `KHIÊN CSCĐ · ${buffs.shieldRemaining.toFixed(1)}s`
-        : 'KHIÊN CSCĐ · SẴN SÀNG'
+      ? `KHIÊN CSCĐ · ${buffs.shieldRemaining.toFixed(1)}s`
       : buffs.shieldPostInvincible > 0
         ? `BẤT TỬ · ${buffs.shieldPostInvincible.toFixed(1)}s`
         : '';
@@ -286,25 +278,6 @@ export class Hud {
         this.thiefBubbleEl.classList.remove('visible');
       }
     }
-
-    if (this.buffToastTimer > 0) {
-      this.buffToastTimer = Math.max(0, this.buffToastTimer - dt);
-      if (this.buffToastTimer === 0) {
-        this.buffToastEl.classList.remove('visible');
-      }
-    }
-  }
-
-  showThiefBubble(text: string, durationSec: number): void {
-    this.thiefBubbleEl.textContent = text;
-    this.thiefBubbleEl.classList.add('visible');
-    this.bubbleTimer = durationSec;
-  }
-
-  showBuffToast(text: string, durationSec = 1.2): void {
-    this.buffToastEl.textContent = text;
-    this.buffToastEl.classList.add('visible');
-    this.buffToastTimer = durationSec;
   }
 
   reset(): void {
@@ -317,13 +290,11 @@ export class Hud {
     this.lastCscdText = '';
     this.lastVacText = '';
     this.bubbleTimer = 0;
-    this.buffToastTimer = 0;
     this.thiefBubbleEl.classList.remove('visible');
-    this.buffToastEl.classList.remove('visible');
+    this.mashPanelEl.classList.add('hidden');
     this.buffCsgtEl.classList.add('hidden');
     this.buffCscdEl.classList.add('hidden');
     this.buffVacuumEl.classList.add('hidden');
-    this.mashPanelEl.classList.add('hidden');
   }
 
   dispose(): void {

@@ -1,34 +1,36 @@
 import { ENDLESS, PHASE_1, PHASE_2, PHASE_3 } from '../config';
 import type { EventBus } from '../core/EventBus';
+import { CasualBalance } from '../modes/CasualMode';
+import { EndlessBalance } from '../modes/EndlessMode';
 import type { LaneIndex } from '../world/LaneSystem';
-import type { GameMode } from './BuffSystem';
+import type { GameMode } from './UpgradeSystem';
 
 export type CasualPhase = 1 | 2 | 3;
 
 /**
- * Hệ thống điều phối nhịp phase dùng chung cho cả CasualMode và EndlessMode:
- * - Casual: Phase 1 (120s) → Phase 2 (60s) → Phase 3 (10s)
- * - Endless: vòng lặp vô tận Truy đuổi (Phase 1, 60s) → Áp sát (Phase 2, 30s) → tăng round
+ * Đồng hồ, tốc độ và khoảng cách theo chế độ (chọn segment do ModeStrategy trong src/modes/ đảm nhiệm):
+ * - Casual 190s: P1 Truy đuổi 120s (14→26 m/s, gap 150→≥30m, nghỉ mệt 45s & 90s, city→cổng→residential)
+ *   → P2 Áp sát 60s (28 m/s, gap 12–20m) → P3 Hạ gục 10s (đường đê, bấm liên tục 30 nấc).
+ * - Endless: vòng = Truy đuổi 60s (phase 1) + Áp sát 30s (phase 2), lặp vô tận, không có phase 3.
  */
 export class PhaseSystem {
   private readonly events: EventBus;
 
   private _mode: GameMode = 'casual';
   private _phase: CasualPhase = 1;
-  private _round = 1;
+  private _loop = 1;
   private _elapsed = 0;
   private _totalGameplayElapsed = 0;
   private _clockPaused = false;
   private _ended = false;
   private _gap: number = PHASE_1.GAP_INITIAL;
 
-  // Phase 1 Casual: nghỉ mệt ở giây 45 và 90
+  // Phase 1 (Casual): nghỉ mệt ở giây 45 và 90
   private nextRestIndex = 0;
   private _isThiefResting = false;
   private restTimer = 0;
   private postRestBoostTimer = 0;
-
-  // Phase 3 Casual: thanh húc 0..30 nấc
+  // Phase 3: thanh húc 0..30 nấc
   private _mashCount = 0;
   private mashIdleTimer = 0;
 
@@ -44,8 +46,9 @@ export class PhaseSystem {
     return this._phase;
   }
 
-  get round(): number {
-    return this._round;
+  /** Số vòng Endless hiện tại (Casual luôn = 1) */
+  get loop(): number {
+    return this._loop;
   }
 
   get elapsed(): number {
@@ -58,11 +61,9 @@ export class PhaseSystem {
 
   get duration(): number {
     if (this._mode === 'endless') {
-      return this._phase === 1 ? ENDLESS.CHASE_DURATION : ENDLESS.CLOSEUP_DURATION;
+      return this._phase === 1 ? ENDLESS.CHASE_SEC : ENDLESS.CLOSE_SEC;
     }
-    if (this._phase === 1) return PHASE_1.DURATION;
-    if (this._phase === 2) return PHASE_2.DURATION;
-    return PHASE_3.DURATION;
+    return CasualBalance.durationOf(this._phase);
   }
 
   get remaining(): number {
@@ -95,40 +96,37 @@ export class PhaseSystem {
 
   get phaseLabel(): string {
     if (this._mode === 'endless') {
-      return this._phase === 1 ? `VÒNG ${this._round} · ĐUỔI` : `VÒNG ${this._round} · ÁP SÁT`;
+      return `VÒNG ${this._loop} · ${this._phase === 1 ? 'TRUY ĐUỔI' : 'ÁP SÁT'}`;
     }
     return `PHASE ${this._phase}`;
   }
 
-  /** Tốc độ nền hiện tại theo chế độ chơi & phase */
-  get currentSpeed(): number {
-    if (this._mode === 'endless') {
-      // Vòng 1 = 16 m/s, +2 m/s mỗi vòng, trần 40 m/s (từ vòng 13 trở đi)
-      return Math.min(
-        ENDLESS.MAX_SPEED,
-        ENDLESS.START_SPEED + (this._round - 1) * ENDLESS.SPEED_PER_ROUND,
-      );
-    }
+  /** Đang ở pha cướp ném đồ (Casual P2 hoặc Endless Áp sát) */
+  get isThrowPhase(): boolean {
+    return this._phase === 2;
+  }
 
-    if (this._phase === 1) {
-      const totalSteps = Math.floor(PHASE_1.DURATION / PHASE_1.SPEED_STEP_INTERVAL) - 1;
-      const step = Math.min(totalSteps, Math.floor(this._elapsed / PHASE_1.SPEED_STEP_INTERVAL));
-      const ratio = totalSteps > 0 ? step / totalSteps : 1;
-      return PHASE_1.START_SPEED + (PHASE_1.END_SPEED - PHASE_1.START_SPEED) * ratio;
-    }
+  /** Nhịp ném đồ hiện tại (giây) */
+  get throwInterval(): number {
+    if (this._mode === 'endless') return EndlessBalance.throwIntervalForLoop(this._loop);
+    return CasualBalance.throwInterval(this._elapsed);
+  }
+
+  /** Có đang trong cửa sổ ném 2 món liên tiếp không */
+  get doubleThrowWindow(): boolean {
+    return this.isThrowPhase && this.remaining <= PHASE_2.DOUBLE_THROW_LAST_SEC;
+  }
+
+  /** Tốc độ nền hiện tại theo chế độ & phase */
+  get currentSpeed(): number {
+    if (this._mode === 'endless') return EndlessBalance.speedForLoop(this._loop);
+    if (this._phase === 1) return CasualBalance.phase1Speed(this._elapsed);
     if (this._phase === 2) return PHASE_2.SPEED;
     return PHASE_3.SPEED;
   }
 
-  /** Nhịp ném đồ của tên cướp khi đang ở pha Áp sát (Phase 2) */
-  get projectileThrowInterval(): number {
-    if (this._mode === 'endless') {
-      return Math.max(
-        ENDLESS.THROW_MIN_INTERVAL,
-        ENDLESS.THROW_BASE_INTERVAL * Math.pow(ENDLESS.THROW_DECAY_PER_ROUND, this._round - 1),
-      );
-    }
-    return this._elapsed < 30 ? PHASE_2.THROW_INTERVAL_EARLY : PHASE_2.THROW_INTERVAL_LATE;
+  setMode(mode: GameMode): void {
+    this._mode = mode;
   }
 
   pauseClock(): void {
@@ -139,11 +137,9 @@ export class PhaseSystem {
     this._clockPaused = false;
   }
 
-  setMode(mode: GameMode): void {
-    this._mode = mode;
-  }
-
+  /** Chuyển sang Phase 1 / 2 / 3 (dùng cho luồng chơi và phím debug 1/2/3) */
   startPhase(phase: CasualPhase): void {
+    if (this._mode === 'endless' && phase === 3) phase = 2;
     this._phase = phase;
     this._elapsed = 0;
     this._ended = false;
@@ -152,25 +148,31 @@ export class PhaseSystem {
     this.postRestBoostTimer = 0;
 
     if (phase === 1) {
-      this._gap = this._mode === 'endless' ? 95 : PHASE_1.GAP_INITIAL;
+      this._gap = this._mode === 'endless' ? ENDLESS.CHASE_GAP_START : PHASE_1.GAP_INITIAL;
       this.nextRestIndex = 0;
     } else if (phase === 2) {
       this._gap = 16;
     } else {
+      // Phase 3: sát đuôi cướp, xe nhích lên húc theo % thanh
       this._gap = 6;
       this._mashCount = 0;
       this.mashIdleTimer = 0;
     }
   }
 
-  /** Nhảy nhanh tới vòng cụ thể trong Endless (dùng khi debug) */
-  debugSetEndlessRound(round: number): void {
-    if (this._mode !== 'endless') return;
-    this._round = Math.max(1, Math.floor(round));
+  /** Endless: hết Áp sát thì sang vòng mới (Truy đuổi) */
+  advanceEndless(): void {
+    if (this._phase === 2) {
+      this._loop += 1;
+      this.startPhase(1);
+    } else {
+      this.startPhase(2);
+    }
   }
 
+  /** Ghi nhận 1 lần bấm liên tục ở Phase 3 (+1 nấc, đủ 30 nấc = thắng ngay) */
   registerPhase3Tap(): void {
-    if (this._mode !== 'casual' || this._phase !== 3 || this._ended || this._clockPaused) return;
+    if (this._phase !== 3 || this._ended || this._clockPaused) return;
     this._mashCount = Math.min(PHASE_3.TARGET_TAPS, this._mashCount + 1);
     this.mashIdleTimer = 0;
 
@@ -186,52 +188,19 @@ export class PhaseSystem {
     this._elapsed += dt;
     this._totalGameplayElapsed += dt;
 
-    if (this._mode === 'endless') {
-      this.updateEndless(dt, extraGapCloseRate);
-      return;
-    }
-
     if (this._phase === 1) {
-      this.updateCasualPhase1(dt, thiefLane, extraGapCloseRate);
+      this.updatePhase1(dt, thiefLane, extraGapCloseRate);
     } else if (this._phase === 2) {
-      this.updateCasualPhase2();
+      this.updatePhase2();
     } else {
-      this.updateCasualPhase3(dt);
+      this.updatePhase3(dt);
     }
   }
 
-  private updateEndless(dt: number, extraGapCloseRate: number): void {
-    if (this._phase === 1) {
-      // Truy đuổi 60s: gap thu hẹp dần về 30m
-      const closeRate =
-        extraGapCloseRate > 0 ? extraGapCloseRate : PHASE_1.GAP_NATURAL_CLOSE_RATE;
-      this._gap = Math.max(PHASE_1.GAP_MIN, this._gap - closeRate * dt);
-
-      if (this._elapsed >= ENDLESS.CHASE_DURATION) {
-        this._phase = 2;
-        this._elapsed = 0;
-        this._gap = 16;
-        this.events.emit('endless:stageChange', { round: this._round, stage: 'closeup' });
-      }
-      return;
-    }
-
-    // Áp sát 30s: bám sát 12–20m, hết 30s tăng vòng mới → quay lại Truy đuổi
-    const mid = (PHASE_2.GAP_MIN + PHASE_2.GAP_MAX) / 2;
-    const amp = (PHASE_2.GAP_MAX - PHASE_2.GAP_MIN) / 2;
-    this._gap = mid + Math.sin(this._elapsed * 1.1) * amp;
-
-    if (this._elapsed >= ENDLESS.CLOSEUP_DURATION) {
-      this._round += 1;
-      this._phase = 1;
-      this._elapsed = 0;
-      this._gap = 95;
-      this.events.emit('endless:stageChange', { round: this._round, stage: 'chase' });
-    }
-  }
-
-  private updateCasualPhase1(dt: number, thiefLane: LaneIndex, extraGapCloseRate: number): void {
+  private updatePhase1(dt: number, thiefLane: LaneIndex, extraGapCloseRate: number): void {
+    const casual = this._mode === 'casual';
     if (
+      casual &&
       !this._isThiefResting &&
       this.nextRestIndex < PHASE_1.REST_TIMES.length &&
       this._elapsed >= PHASE_1.REST_TIMES[this.nextRestIndex]
@@ -242,12 +211,14 @@ export class PhaseSystem {
       this.events.emit('thief:restStart', { index: this.nextRestIndex });
     }
 
+    // Endless: gap tự thu hẹp đều từ 110m về 30m trong 60s
+    const naturalRate = casual
+      ? PHASE_1.GAP_NATURAL_CLOSE_RATE
+      : (ENDLESS.CHASE_GAP_START - PHASE_1.GAP_MIN) / ENDLESS.CHASE_SEC;
+
     if (this._isThiefResting) {
       this.restTimer += dt;
-      this._gap = Math.max(
-        PHASE_1.GAP_MIN,
-        this._gap - (this.currentSpeed + extraGapCloseRate) * dt,
-      );
+      this._gap = Math.max(PHASE_1.GAP_MIN, this._gap - (this.currentSpeed + extraGapCloseRate) * dt);
 
       if (this._gap <= PHASE_1.GAP_MIN || this.restTimer >= PHASE_1.REST_MAX_DURATION) {
         const finishedIndex = this.nextRestIndex;
@@ -255,10 +226,7 @@ export class PhaseSystem {
         this._isThiefResting = false;
         this.restTimer = 0;
         this.postRestBoostTimer = PHASE_1.POST_REST_BOOST_DURATION;
-        this.events.emit('thief:restEnd', {
-          index: finishedIndex,
-          burstLane: thiefLane,
-        });
+        this.events.emit('thief:restEnd', { index: finishedIndex, burstLane: thiefLane });
       }
     } else if (extraGapCloseRate > 0) {
       this._gap = Math.max(PHASE_1.GAP_MIN, this._gap - extraGapCloseRate * dt);
@@ -266,36 +234,39 @@ export class PhaseSystem {
       this.postRestBoostTimer = Math.max(0, this.postRestBoostTimer - dt);
       this._gap = Math.min(PHASE_1.GAP_MAX, this._gap + PHASE_1.POST_REST_BOOST_RATE * dt);
     } else {
-      this._gap = Math.max(PHASE_1.GAP_MIN, this._gap - PHASE_1.GAP_NATURAL_CLOSE_RATE * dt);
+      this._gap = Math.max(PHASE_1.GAP_MIN, this._gap - naturalRate * dt);
     }
 
     if (this._gap < PHASE_1.GAP_MIN) this._gap = PHASE_1.GAP_MIN;
 
-    if (this._elapsed >= PHASE_1.DURATION) {
-      this._elapsed = PHASE_1.DURATION;
+    if (this._elapsed >= this.duration) {
+      this._elapsed = this.duration;
       this._ended = true;
       this.events.emit('phase:end', { phase: 1, finalGap: this._gap });
     }
   }
 
-  private updateCasualPhase2(): void {
+  private updatePhase2(): void {
+    // Giữ khoảng cách bám sát cướp trong 12–20m
     const mid = (PHASE_2.GAP_MIN + PHASE_2.GAP_MAX) / 2;
     const amp = (PHASE_2.GAP_MAX - PHASE_2.GAP_MIN) / 2;
     this._gap = mid + Math.sin(this._elapsed * 1.1) * amp;
 
-    if (this._elapsed >= PHASE_2.DURATION) {
-      this._elapsed = PHASE_2.DURATION;
+    if (this._elapsed >= this.duration) {
+      this._elapsed = this.duration;
       this._ended = true;
       this.events.emit('phase:end', { phase: 2, finalGap: this._gap });
     }
   }
 
-  private updateCasualPhase3(dt: number): void {
+  private updatePhase3(dt: number): void {
+    // Kiểm tra thắng trước khi trừ suy giảm (tránh kẹt ở 29,97 nấc)
     this.mashIdleTimer += dt;
     if (this.mashIdleTimer > PHASE_3.IDLE_GRACE_SEC && this._mashCount > 0) {
       this._mashCount = Math.max(0, this._mashCount - PHASE_3.DECAY_PER_SEC * dt);
     }
 
+    // Khoảng cách xe người chơi nhích sát đuôi xe cướp theo % thanh húc (6m -> 2.1m)
     this._gap = 6 - this.mashRatio * 3.9;
 
     if (this._elapsed >= PHASE_3.DURATION) {
@@ -305,6 +276,14 @@ export class PhaseSystem {
     }
   }
 
+  /** Chỉ dùng khi ?debug=1: nhảy tới vòng Endless bất kỳ */
+  debugSetLoop(loop: number): void {
+    if (this._mode !== 'endless') return;
+    this._loop = Math.max(1, Math.floor(loop));
+    this.startPhase(1);
+  }
+
+  /** Chỉ dùng khi ?debug=1 để tua nhanh thời gian trong phase hiện tại */
   debugSkipTime(seconds: number): void {
     if (this._ended) return;
     this._elapsed = Math.min(this.duration - 0.5, this._elapsed + seconds);
@@ -312,7 +291,7 @@ export class PhaseSystem {
 
   reset(mode: GameMode = this._mode): void {
     this._mode = mode;
-    this._round = 1;
+    this._loop = 1;
     this._totalGameplayElapsed = 0;
     this._clockPaused = false;
     this.startPhase(1);

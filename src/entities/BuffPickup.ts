@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BUFF, COLORS, type BuffType } from '../config';
+import { AnimationLibrary } from '../characters/AnimationLibrary';
 
 /**
  * Tài nguyên dùng chung cho 3 biểu tượng buff trên đường (object pooling).
@@ -61,6 +62,8 @@ export class BuffPickup {
 
   private readonly iconMesh: THREE.Mesh;
   private readonly ringMesh: THREE.Mesh;
+  private vacuumModel: THREE.Object3D | null = null;
+  private baseY: number = BUFF.PICKUP_Y;
 
   type: BuffType = 'cscd';
   active = false;
@@ -78,7 +81,9 @@ export class BuffPickup {
     this.group.visible = false;
   }
 
-  activate(assets: BuffPickupAssets, type: BuffType, worldX: number, worldZ: number): void {
+  /** yOffset: đặt trên nóc xe tải (độ cao mặt đỡ) */
+  activate(assets: BuffPickupAssets, type: BuffType, worldX: number, worldZ: number, yOffset = 0): void {
+    this.baseY = BUFF.PICKUP_Y + yOffset;
     this.type = type;
     this.worldX = worldX;
     this.worldZ = worldZ;
@@ -95,18 +100,31 @@ export class BuffPickup {
       this.iconMesh.geometry = assets.vacuumGeo;
       this.iconMesh.material = assets.vacuumMat;
     }
+    // Máy hút bụi: dùng model item_vacuum.glb nếu có
+    if (type === 'vacuum' && !this.vacuumModel) {
+      const gltf = AnimationLibrary.getInstance().getModel('item_vacuum');
+      if (gltf) {
+        this.vacuumModel = gltf.scene.clone(true);
+        this.vacuumModel.userData.shared = true;
+        this.vacuumModel.scale.multiplyScalar(1.25);
+        this.vacuumModel.position.set(0, -0.3, 0);
+        this.group.add(this.vacuumModel);
+      }
+    }
+    if (this.vacuumModel) this.vacuumModel.visible = type === 'vacuum';
+    this.iconMesh.visible = !(type === 'vacuum' && this.vacuumModel);
 
-    this.group.position.set(worldX, BUFF.PICKUP_Y, worldZ);
+    this.group.position.set(worldX, this.baseY, worldZ);
     this.group.visible = true;
 
     this.hitbox.min.set(
       worldX - BUFF.HITBOX_HALF_WIDTH,
-      BUFF.PICKUP_Y - BUFF.HITBOX_HALF_HEIGHT,
+      this.baseY - BUFF.HITBOX_HALF_HEIGHT,
       worldZ - BUFF.HITBOX_HALF_LENGTH,
     );
     this.hitbox.max.set(
       worldX + BUFF.HITBOX_HALF_WIDTH,
-      BUFF.PICKUP_Y + BUFF.HITBOX_HALF_HEIGHT,
+      this.baseY + BUFF.HITBOX_HALF_HEIGHT,
       worldZ + BUFF.HITBOX_HALF_LENGTH,
     );
   }
@@ -114,7 +132,8 @@ export class BuffPickup {
   animate(time: number): void {
     if (!this.active) return;
     this.iconMesh.rotation.y = time * 2.6 + this.phaseOffset;
-    this.group.position.y = BUFF.PICKUP_Y + Math.sin(time * 4 + this.phaseOffset) * 0.16;
+    this.group.position.y = this.baseY + Math.sin(time * 4 + this.phaseOffset) * 0.16;
+    if (this.vacuumModel?.visible) this.vacuumModel.rotation.y = time * 2.6 + this.phaseOffset;
   }
 
   deactivate(): void {

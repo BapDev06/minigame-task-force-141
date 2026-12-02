@@ -1,88 +1,97 @@
-import { UPGRADE, type BuffType } from '../config';
+import { BUFF, UPGRADE, type BuffType } from '../config';
 import { Storage } from '../save/Storage';
-import { getBuffDuration } from './BuffSystem';
 
+export type GameMode = 'casual' | 'endless';
+
+/** Giá lên cấp n (1..10) = 500.000 × 1,5^(n−1), làm tròn đến 1.000đ */
+export function upgradeCost(level: number): number {
+  const raw = UPGRADE.BASE_COST * Math.pow(UPGRADE.COST_MULT, level - 1);
+  return Math.round(raw / UPGRADE.ROUND_TO) * UPGRADE.ROUND_TO;
+}
+
+/** Thời lượng gốc mỗi buff (giây) */
+export function baseBuffDuration(buff: BuffType): number {
+  switch (buff) {
+    case 'csgt':
+      return BUFF.CSGT_BASE_DURATION;
+    case 'cscd':
+      return BUFF.CSCD_BASE_DURATION;
+    case 'vacuum':
+      return BUFF.VACUUM_BASE_DURATION;
+  }
+}
+
+/**
+ * Thời lượng buff theo chế độ: Casual luôn mức gốc; Endless cộng thêm 1s/cấp.
+ */
+export function getBuffDuration(buff: BuffType, mode: GameMode, upgradeLevel = 0): number {
+  const level = mode === 'endless' ? Math.max(0, Math.min(UPGRADE.MAX_LEVEL, upgradeLevel)) : 0;
+  return baseBuffDuration(buff) + level;
+}
+
+/** Dữ liệu 1 thẻ nâng cấp cho UI (không chứa chữ hiển thị) */
 export interface UpgradeCardInfo {
   buff: BuffType;
-  title: string;
-  description: string;
   level: number;
   maxLevel: number;
   currentDurationSec: number;
+  /** null khi đã tối đa */
   nextDurationSec: number | null;
-  nextPrice: number | null;
+  nextCost: number | null;
   canAfford: boolean;
 }
-
-const BUFF_META: Record<BuffType, { title: string; description: string }> = {
-  csgt: {
-    title: 'CSGT — Dọn đường',
-    description: 'Tăng tốc x1,5, bất tử và đẩy dạt mọi vật cản sang lề.',
-  },
-  cscd: {
-    title: 'CSCĐ — Hộ tống',
-    description: 'Thời gian khiên tồn tại nếu chưa dùng (chỉ Endless).',
-  },
-  vacuum: {
-    title: 'Máy hút bụi',
-    description: 'Hút toàn bộ tiền ở cả 3 làn trong bán kính 15 m.',
-  },
-};
 
 const BUFF_ORDER: readonly BuffType[] = ['csgt', 'cscd', 'vacuum'];
 
 /**
- * Hệ thống nâng cấp 3 buff (0 → 10 cấp), chỉ áp dụng trong chế độ Endless.
- * Công thức giá lên cấp n: 500.000đ × 1,5^(n−1), làm tròn đến 1.000đ.
- * Kiểm tra chuẩn: cấp 1 = 500.000đ, cấp 5 = 2.531.000đ, cấp 10 = 19.222.000đ.
+ * Cửa hàng nâng cấp 3 buff (0–10 cấp), trừ tiền ví và lưu cấp vào save.
  */
 export const UpgradeSystem = {
-  getPriceForLevel(targetLevel: number): number {
-    if (targetLevel < 1 || targetLevel > UPGRADE.MAX_LEVEL) {
-      return 0;
-    }
-    const raw = UPGRADE.BASE_PRICE * Math.pow(UPGRADE.PRICE_MULTIPLIER, targetLevel - 1);
-    return Math.round(raw / UPGRADE.PRICE_ROUND_UNIT) * UPGRADE.PRICE_ROUND_UNIT;
-  },
-
-  getLevel(buff: BuffType): number {
-    return Storage.getUpgradeLevel(buff);
-  },
-
+  /** Trạng thái 3 thẻ nâng cấp (thời lượng tính theo Endless, nơi nâng cấp có hiệu lực) */
   getCards(): UpgradeCardInfo[] {
-    const wallet = Storage.getWallet();
-    const levels = Storage.getUpgrades();
-
     return BUFF_ORDER.map((buff) => {
-      const level = levels[buff];
-      const isMax = level >= UPGRADE.MAX_LEVEL;
-      const nextPrice = isMax ? null : this.getPriceForLevel(level + 1);
-      const currentDurationSec = getBuffDuration(buff, 'endless', level);
-      const nextDurationSec = isMax ? null : getBuffDuration(buff, 'endless', level + 1);
-
+      const level = this.level(buff);
+      const maxed = level >= UPGRADE.MAX_LEVEL;
       return {
         buff,
-        title: BUFF_META[buff].title,
-        description: BUFF_META[buff].description,
         level,
         maxLevel: UPGRADE.MAX_LEVEL,
-        currentDurationSec,
-        nextDurationSec,
-        nextPrice,
-        canAfford: nextPrice !== null && wallet >= nextPrice,
+        currentDurationSec: getBuffDuration(buff, 'endless', level),
+        nextDurationSec: maxed ? null : getBuffDuration(buff, 'endless', level + 1),
+        nextCost: this.nextCost(buff),
+        canAfford: this.canAfford(buff),
       };
     });
   },
 
-  /** Mua nâng cấp 1 cấp cho `buff`. Trả về true nếu giao dịch thành công. */
-  purchase(buff: BuffType): boolean {
-    const level = Storage.getUpgradeLevel(buff);
-    if (level >= UPGRADE.MAX_LEVEL) return false;
+  level(buff: BuffType): number {
+    return Storage.getUpgradeLevel(buff);
+  },
 
-    const price = this.getPriceForLevel(level + 1);
-    if (!Storage.spendWallet(price)) return false;
+  isMaxed(buff: BuffType): boolean {
+    return this.level(buff) >= UPGRADE.MAX_LEVEL;
+  },
 
-    Storage.setUpgradeLevel(buff, level + 1);
+  /** Giá cấp kế tiếp, null nếu đã tối đa */
+  nextCost(buff: BuffType): number | null {
+    const lv = this.level(buff);
+    return lv >= UPGRADE.MAX_LEVEL ? null : upgradeCost(lv + 1);
+  },
+
+  canAfford(buff: BuffType): boolean {
+    const cost = this.nextCost(buff);
+    return cost !== null && Storage.getWallet() >= cost;
+  },
+
+  /** Mua 1 cấp; trả về true nếu thành công */
+  buy(buff: BuffType): boolean {
+    const cost = this.nextCost(buff);
+    if (cost === null || !Storage.spendWallet(cost)) return false;
+    Storage.setUpgradeLevel(buff, this.level(buff) + 1);
     return true;
+  },
+
+  durationFor(buff: BuffType, mode: GameMode): number {
+    return getBuffDuration(buff, mode, this.level(buff));
   },
 };

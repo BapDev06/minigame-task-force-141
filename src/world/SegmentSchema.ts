@@ -10,6 +10,8 @@ export interface ObstaclePlacement {
   z: number;
   /** Danh sách làn bị phủ (dành cho vật cản 1–3 làn như lowBarrier, clothesline...) */
   lanes?: LaneIndex[];
+  /** Xe ở ngã tư: chờ trên đường ngang bên trái/phải rồi lao ra, chặn từ mép đường tới làn `lane` */
+  enter?: 'left' | 'right';
 }
 
 export interface MoneyPlacement {
@@ -48,6 +50,21 @@ export function resolveObstacleLanes(item: ObstaclePlacement): LaneIndex[] {
     return [...new Set(item.lanes)].sort((a, b) => a - b) as LaneIndex[];
   }
   return [item.lane];
+}
+
+/**
+ * Các làn thực sự bị chặn khi người chơi chạy tới (xe ngã tư chặn từ mép đường vào tới `lane`).
+ */
+export function blockedLanesOf(item: ObstaclePlacement): LaneIndex[] {
+  if (item.enter === 'left') return ([0, 1, 2] as LaneIndex[]).filter((l) => l <= item.lane);
+  if (item.enter === 'right') return ([0, 1, 2] as LaneIndex[]).filter((l) => l >= item.lane);
+  return resolveObstacleLanes(item);
+}
+
+/** Chiều dài theo trục Z (xe ngã tư quay ngang nên dùng bề rộng) */
+export function zLengthOf(item: ObstaclePlacement): number {
+  const spec = OBSTACLES[item.type];
+  return item.enter ? spec.width : spec.length;
 }
 
 /**
@@ -149,7 +166,19 @@ export function validateSegmentData(
       return;
     }
 
-    const halfLen = spec.length / 2;
+    if (obs.enter !== undefined) {
+      if (obs.enter !== 'left' && obs.enter !== 'right') {
+        errors.push(`obstacles[${idx}]: enter phải là "left" hoặc "right"`);
+      }
+      if (spec.avoid !== 'lane') {
+        errors.push(`obstacles[${idx}]: chỉ xe cộ (đổi làn) mới có thể lao ra từ ngã tư`);
+      }
+    }
+
+    // Cảnh trang trí (ngã tư) không tính vào hàng vật cản
+    if (spec.avoid === 'none') return;
+
+    const halfLen = zLengthOf(obs) / 2;
     const zStart = obs.z - halfLen;
     const zEnd = obs.z + halfLen;
 
@@ -160,7 +189,7 @@ export function validateSegmentData(
       );
     }
 
-    spans.push({ index: idx, item: obs, zStart, zEnd, lanes });
+    spans.push({ index: idx, item: obs, zStart, zEnd, lanes: blockedLanesOf(obs) });
   });
 
   // Kiểm tra money và buffSlots theo schema
@@ -207,7 +236,8 @@ export function validateSegmentData(
     const laneBlockedHard = [false, false, false];
     for (const entry of row.entries) {
       const spec = OBSTACLES[entry.item.type];
-      if (spec.avoid === 'lane') {
+      // Xe tải tính là chặn làn ở mặt đất (cẩn thận hơn mức cần) để luôn còn 1 làn trống
+      if (spec.avoid === 'lane' || spec.avoid === 'ramp') {
         for (const ln of entry.lanes) {
           laneBlockedHard[ln] = true;
         }

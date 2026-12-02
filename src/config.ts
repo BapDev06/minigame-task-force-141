@@ -25,7 +25,7 @@ export const ROAD = {
   /** Chiều dài mỗi tile đường tái sử dụng (mét) */
   TILE_LENGTH: 20,
   /** Số lượng tile tái sử dụng: 10 tile = 200m phủ kín tầm nhìn + vùng sau camera */
-  TILE_COUNT: 10,
+  TILE_COUNT: 12,
   /** Khoảng cách sau lưng người chơi trước khi tái chế tile lên phía trước */
   RECYCLE_BEHIND_PLAYER: 24,
   /** Kích thước vạch kẻ làn nét đứt */
@@ -83,8 +83,19 @@ export const PHASE_2 = {
   /** Thời gian cảnh báo trước khi bom nổ / súng bắn (giây) */
   BOMB_WARN_SEC: 1.2,
   BOMB_ACTIVE_SEC: 0.28,
-  GUN_WARN_SEC: 1.0,
-  GUN_ACTIVE_SEC: 0.24,
+  /** Bom ném vòng cầu từ xe cướp, rơi xuống trước mặt người chơi; nổ khi người chơi chạy tới */
+  BOMB_HIT_HALF_LENGTH: 2.4,
+  /** Súng phóng lựu: đạn bay chậm từ đúng vị trí xe cướp về phía người chơi (tốc độ tương đối m/s) */
+  ROCKET_REL_SPEED: 10,
+  ROCKET_Y: 1.0,
+  ROCKET_HALF_WIDTH: 0.45,
+  ROCKET_HALF_HEIGHT: 0.32,
+  ROCKET_HALF_LENGTH: 0.6,
+  /** Két bia / túi đinh rơi từ xe cướp: két lăn chậm ngược về phía người chơi */
+  CRATE_REL_ROLL: 3,
+  /** Cướp chạy cách xa hơn trong Áp sát để kịp né (hình ảnh, không đổi gap logic 12–20m) */
+  THIEF_VISUAL_MIN: 30,
+  THIEF_VISUAL_MAX: 37,
   /** Thông số túi đinh & két bia lăn */
   NAILS_HEIGHT: 0.34,
   NAILS_LENGTH: 1.4,
@@ -103,29 +114,6 @@ export const PHASE_3 = {
   /** Ngừng bấm > IDLE_GRACE_SEC thì thanh tụt DECAY_PER_SEC nấc/giây */
   DECAY_PER_SEC: 2,
   IDLE_GRACE_SEC: 0.38,
-} as const;
-
-export const ENDLESS = {
-  /** Mỗi vòng: Truy đuổi 60s -> Áp sát 30s */
-  CHASE_DURATION: 60,
-  CLOSEUP_DURATION: 30,
-  /** Tốc độ bắt đầu 16 m/s, +2 mỗi vòng, trần 40 m/s (vòng 13+) */
-  START_SPEED: 16,
-  SPEED_PER_ROUND: 2,
-  MAX_SPEED: 40,
-  /** Nhịp ném đồ nhanh hơn 10%/vòng, tối thiểu 1,5s */
-  THROW_BASE_INTERVAL: 4.0,
-  THROW_DECAY_PER_ROUND: 0.9,
-  THROW_MIN_INTERVAL: 1.5,
-  /** Đổi biome mỗi 4 segment */
-  SEGMENTS_PER_BIOME: 4,
-} as const;
-
-export const UPGRADE = {
-  MAX_LEVEL: 10,
-  BASE_PRICE: 500_000,
-  PRICE_MULTIPLIER: 1.5,
-  PRICE_ROUND_UNIT: 1_000,
 } as const;
 
 export const THIEF = {
@@ -180,11 +168,12 @@ export const SCORE = {
 } as const;
 
 export const STORAGE_KEYS = {
+  /** Object save gộp có version (Phase 7). Các key lẻ bên dưới chỉ dùng để migrate */
   SAVE: 'cd141.save',
-  // Các key cũ (Phase 5–6) giữ lại để migrate sang cd141.save
-  LEGACY_WALLET: 'cd141.wallet',
-  LEGACY_PLAY_COUNT: 'cd141.playCount',
-  LEGACY_CSGT_INTRO_SEEN: 'cd141.csgtIntroSeen',
+  SAVE_VERSION: 2,
+  WALLET: 'cd141.wallet',
+  PLAY_COUNT: 'cd141.playCount',
+  CSGT_INTRO_SEEN: 'cd141.csgtIntroSeen',
 } as const;
 
 export type BuffType = 'csgt' | 'cscd' | 'vacuum';
@@ -204,7 +193,14 @@ export const BUFF = {
 
   /** CSCĐ — Hộ tống (Khiên đỡ 1 lần) */
   CSCD_POST_INVINCIBLE: 1.5,
-  CSCD_ENDLESS_BASE_DURATION: 20,
+  /** Khiên có thời hạn ở cả Casual và Endless (Endless +1s/cấp) */
+  CSCD_BASE_DURATION: 20,
+  /** Xe CSCĐ chạy phía trước người chơi bao nhiêu mét */
+  CSCD_LEAD_Z: 3.4,
+  /** 2 xe CSGT hộ tống: lệch ngang, nhỉnh lên trước, thời gian phóng tới */
+  CSGT_ESCORT_SIDE_X: 1.55,
+  CSGT_ESCORT_LEAD_Z: 2.4,
+  CSGT_ESCORT_ARRIVE_SEC: 0.8,
   CSCD_DUPLICATE_BONUS: 100_000,
 
   /** Máy hút bụi */
@@ -268,9 +264,22 @@ export const PLAYER = {
   EDGE_SHAKE_AMPLITUDE: 0.2,
   /** Góc nghiêng thân xe khi đổi làn (rad) */
   LEAN_ANGLE: 0.24,
+  /** Trọng lực & vận tốc nhảy suy ra từ độ cao/thời gian: g = 8h/T², v0 = 4h/T */
+  get GRAVITY(): number {
+    return (8 * this.JUMP_HEIGHT) / (this.JUMP_DURATION * this.JUMP_DURATION);
+  },
+  get JUMP_VELOCITY(): number {
+    return (4 * this.JUMP_HEIGHT) / this.JUMP_DURATION;
+  },
+  /** Bậc cao tối đa xe tự leo lên (dốc / nóc xe tải kế tiếp) */
+  STEP_UP: 0.9,
+  /** Thấp hơn mặt nóc xe tải quá mức này = tông vào thành xe */
+  SIDE_HIT_TOLERANCE: 0.45,
+  /** Vẫn nhảy được trong khoảng ngắn sau khi rời mép nóc xe */
+  COYOTE_SEC: 0.1,
 } as const;
 
-export type AvoidAction = 'lane' | 'jump' | 'slide';
+export type AvoidAction = 'lane' | 'jump' | 'slide' | 'ramp' | 'none';
 export type Biome = 'city' | 'residential';
 
 export interface ObstacleSpec {
@@ -400,7 +409,135 @@ export const OBSTACLES = {
     multiLane: true,
     onlyBiome: 'residential',
   },
+
+  // Nhóm NHẢY bổ sung
+  barrels: {
+    // Thùng phuy đổ lăn lóc nằm ngang
+    avoid: 'jump',
+    width: 1.8,
+    height: 0.7,
+    length: 0.9,
+    yBottom: 0,
+    color: 0x2563eb,
+    accentColor: 0xf5d90a,
+    multiLane: true,
+  },
+  fallenPole: {
+    // Cột điện đổ nằm sát đất chắn ngang (nhảy)
+    avoid: 'jump',
+    width: 1.9,
+    height: 0.5,
+    length: 0.55,
+    yBottom: 0,
+    color: 0x9ca3af,
+    accentColor: 0x29e3f0,
+    multiLane: true,
+  },
+  // Nhóm CHUI bổ sung
+  brokenPole: {
+    // Cột điện gãy gác chéo ngang đường, chừa khe dưới (chui)
+    avoid: 'slide',
+    width: 1.95,
+    height: 0.5,
+    length: 0.55,
+    yBottom: 1.05,
+    color: 0x9ca3af,
+    accentColor: 0x29e3f0,
+    multiLane: true,
+  },
+  // Xe tải có dốc sau: chạy lên dốc, lướt trên nóc thùng; tông hông / đầu cabin là thua
+  rampTruck: {
+    avoid: 'ramp',
+    width: 2.0,
+    height: 2.35,
+    length: 13.6,
+    yBottom: 0,
+    color: 0x334155,
+    accentColor: 0xf5d90a,
+    multiLane: false,
+  },
+  // Xe container không dốc: chỉ lên được bằng cách chạy nối từ nóc xe trước (chuỗi xe tải)
+  containerTruck: {
+    avoid: 'ramp',
+    width: 2.0,
+    height: 2.35,
+    length: 11.4,
+    yBottom: 0,
+    color: 0x0f766e,
+    accentColor: 0x29e3f0,
+    multiLane: false,
+  },
+  // Ngã tư: chỉ là cảnh (đường ngang, vạch qua đường, đèn vàng nháy), không va chạm
+  crossroad: {
+    avoid: 'none',
+    width: 6.6,
+    height: 0,
+    length: 12,
+    yBottom: 0,
+    color: 0x343a4d,
+    accentColor: 0xf5d90a,
+    multiLane: true,
+  },
 } as const satisfies Record<string, ObstacleSpec>;
+
+/** Hình dạng xe tải (mét). Dốc ở đuôi (+Z, phía người chơi), cabin ở đầu (-Z) */
+export const TRUCK = {
+  RAMP_LEN: 3.8,
+  CARGO_LEN: 7.6,
+  CAB_LEN: 2.2,
+  DECK_H: 2.35,
+  CAB_H: 2.05,
+  /** Thưởng điểm khi lướt trên nóc thùng */
+  SURF_SCORE: 40,
+} as const;
+
+/** Ngã tư: xe từ đường ngang lao ra phanh gấp chặn làn */
+export const CROSS = {
+  /** Lao ra khi người chơi còn cách ~1,45 giây */
+  TRIGGER_SEC: 1.45,
+  DASH_SEC: 0.55,
+  /** Xe đứng chờ trên đường ngang cách mép đường bao xa */
+  WAIT_OFFSET_X: 9,
+} as const;
+
+/** Cướp thả đồ khi truy đuổi (Phase 1 / Endless Truy đuổi) */
+export const DROP = {
+  START_SEC: 14,
+  INTERVAL_MIN: 8,
+  INTERVAL_MAX: 12,
+  /** Không thả đồ chồng lên vật cản segment trong bán kính này (m) */
+  CLEAR_RADIUS: 10,
+  /** Thời gian cột điện đổ xuống (giây) */
+  POLE_FALL_SEC: 0.6,
+} as const;
+
+/** Chế độ Endless: vòng = Truy đuổi 60s + Áp sát 30s */
+export const ENDLESS = {
+  CHASE_SEC: 60,
+  CLOSE_SEC: 30,
+  SPEED_BASE: 16,
+  SPEED_STEP: 2,
+  SPEED_CAP: 40,
+  THROW_BASE_SEC: 3.6,
+  THROW_DECAY: 0.9,
+  THROW_MIN_SEC: 1.5,
+  BIOME_SWITCH_SEGMENTS: 4,
+  /** Gap đầu mỗi pha Truy đuổi & tốc độ thu hẹp tự nhiên */
+  CHASE_GAP_START: 110,
+  /** Tỉ lệ segment độ khó 3 tăng theo vòng (vòng 1 = 0.2, +0.1/vòng, tối đa 0.7) */
+  HARD_RATIO_BASE: 0.2,
+  HARD_RATIO_STEP: 0.1,
+  HARD_RATIO_MAX: 0.7,
+} as const;
+
+/** Nâng cấp buff (chỉ áp dụng trong Endless) */
+export const UPGRADE = {
+  MAX_LEVEL: 10,
+  BASE_COST: 500_000,
+  COST_MULT: 1.5,
+  /** Làm tròn giá tới 1.000đ */
+  ROUND_TO: 1_000,
+} as const;
 
 export type ObstacleType = keyof typeof OBSTACLES;
 
@@ -428,13 +565,15 @@ export const COLLISION = {
   NEAR_MISS_TIME_WINDOW: 0.2,
   /** Rung camera khi va chạm */
   CAMERA_SHAKE_DURATION: 0.4,
+  /** Rung điện thoại khi thua (ms) */
+  VIBRATE_CRASH_MS: 180,
   CAMERA_SHAKE_INTENSITY: 0.32,
 } as const;
 
 export const CAMERA = {
   FOV: 60,
   NEAR: 0.1,
-  FAR: 180,
+  FAR: 230,
   /** Vị trí camera tương đối so với người chơi (sau lưng, hơi cao) */
   OFFSET_X: 0,
   OFFSET_Y: 4.4,
@@ -461,25 +600,33 @@ export const CAMERA = {
 export const RENDER = {
   MAX_PIXEL_RATIO: 2,
   /** Màu nền đêm xanh than theo tokens.css */
-  SKY_COLOR: 0x0b1020,
-  FOG_NEAR: 28,
-  FOG_FAR: 135,
+  SKY_COLOR: 0x1c2a4f,
+  FOG_COLOR: 0x24345e,
+  FOG_NEAR: 45,
+  FOG_FAR: 165,
+  EXPOSURE: 1.25,
+  HEMI_SKY: 0x9fb4ff,
+  HEMI_GROUND: 0x3a3550,
+  HEMI_INTENSITY: 1.55,
+  AMBIENT_INTENSITY: 0.55,
+  MOON_COLOR: 0xc7d4ff,
+  MOON_INTENSITY: 1.35,
   /** Đèn pha xe máy phía trước (vàng ấm) */
   HEADLIGHT_COLOR: 0xffe49e,
-  HEADLIGHT_INTENSITY: 18,
-  HEADLIGHT_DISTANCE: 42,
+  HEADLIGHT_INTENSITY: 26,
+  HEADLIGHT_DISTANCE: 46,
   HEADLIGHT_ANGLE: Math.PI / 5.5,
   HEADLIGHT_PENUMBRA: 0.55,
 } as const;
 
 export const COLORS = {
-  ASPHALT: 0x262a34,
-  ASPHALT_ALT: 0x2a2e38,
-  LANE_MARKING: 0xd8dce6,
+  ASPHALT: 0x454c61,
+  ASPHALT_ALT: 0x4a5166,
+  LANE_MARKING: 0xe6e2d6,
   EDGE_LINE: 0xf5d90a,
-  SIDEWALK: 0x1a2030,
-  CURB_DARK: 0x151822,
-  CURB_LIGHT: 0x4b5368,
+  SIDEWALK: 0x6a7392,
+  CURB_DARK: 0x3a4157,
+  CURB_LIGHT: 0xd9dde8,
   PLAYER_BODY: 0x2f6fed,
   PLAYER_ACCENT: 0xf5d90a,
   THIEF_BODY: 0x14161f,
