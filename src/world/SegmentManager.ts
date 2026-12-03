@@ -24,6 +24,8 @@ export interface SegmentPickContext {
   rng: Rng;
   /** Tọa độ Z đầu segment sắp spawn (để PhaseSystem tính ETA chính xác) */
   nextSpawnZ: number;
+  /** Vị trí người chơi lúc chọn (tính thời gian tới segment) */
+  playerZ: number;
 }
 
 export type SegmentPickResult =
@@ -33,9 +35,13 @@ export type SegmentPickResult =
       vehicleKeepRatio?: number;
       /** Pha Áp sát: xe cộ chạy NGƯỢC CHIỀU lao về phía người chơi */
       oncoming?: boolean;
+      /** Bỏ vật cản segment cho riêng đoạn này (ngoài cờ chung setSuppressObstacles) */
+      suppressObstacles?: boolean;
     }
   | { kind: 'transitionGate'; toBiome: Biome }
-  | { kind: 'emptyDyke' };
+  | { kind: 'emptyDyke' }
+  /** Đoạn đường trống (Endless đổi pha ở giữa đoạn này) */
+  | { kind: 'breather'; length: number };
 
 export type SegmentPicker = (ctx: SegmentPickContext) => SegmentPickResult;
 
@@ -80,6 +86,8 @@ interface ActiveSegment {
   pickups: Pickup[];
   buffPickups: BuffPickup[];
   isGate: boolean;
+  /** Đoạn trống chuyển pha Endless: đã đi qua giữa đoạn chưa */
+  breather?: { passed: boolean };
 }
 
 const segmentModules = import.meta.glob<SegmentData>('../data/segments/*.json', {
@@ -134,6 +142,7 @@ export class SegmentManager {
   private animTime = 0;
   /** Cutscene CSGT lần đầu: ngừng sinh vật cản */
   private suppressObstacles = false;
+  private lastPlayerZ = 0;
   /** ?debug=1&seg=<id>: luôn dùng 1 segment */
   private readonly forcedSegmentId: string | null;
 
@@ -366,6 +375,7 @@ export class SegmentManager {
       allSegments: this.catalog,
       rng: this.rng,
       nextSpawnZ: this.nextSpawnZ,
+      playerZ: this.lastPlayerZ,
     });
     if (this.forcedSegmentId && pick.kind === 'segment') {
       const forced = this.catalog.find((s) => s.id === this.forcedSegmentId || s.id.split('+').includes(this.forcedSegmentId ?? ''));
@@ -392,6 +402,31 @@ export class SegmentManager {
       return;
     }
 
+    if (pick.kind === 'breather') {
+      const startZ = this.nextSpawnZ;
+      const endZ = startZ - pick.length;
+      // Chỉ 1 vệt tiền giữa làn giữa cho đỡ trống trải
+      const pickups: Pickup[] = [];
+      for (let i = 0; i < 8; i++) {
+        const p = this.acquirePickup();
+        p.activate(this.pickupAssets, 'trail', LaneSystem.laneToX(1), MONEY.GROUND_Y, startZ - pick.length * 0.3 - i * MONEY.TRAIL_SPACING);
+        pickups.push(p);
+      }
+      this.activeSegments.push({
+        id: 'endless-breather',
+        biome: this.currentBiome,
+        startZ,
+        endZ,
+        obstacles: [],
+        pickups,
+        buffPickups: [],
+        isGate: false,
+        breather: { passed: false },
+      });
+      this.nextSpawnZ = endZ;
+      return;
+    }
+
     if (pick.kind === 'emptyDyke') {
       const startZ = this.nextSpawnZ;
       const endZ = startZ - SEGMENT.LENGTH;
@@ -403,6 +438,7 @@ export class SegmentManager {
 
     const data = this.stretched(pick.data);
     const vehicleKeepRatio = pick.vehicleKeepRatio ?? 1;
+    const suppress = pick.suppressObstacles === true || this.suppressObstacles;
     const startZ = this.nextSpawnZ;
     const endZ = startZ - data.length;
     const obstacles: Obstacle[] = [];
@@ -422,7 +458,7 @@ export class SegmentManager {
         deck.activate([0, 1, 2], worldZ);
         obstacles.push(deck);
         this.hooks.onCrossroad?.(worldZ + 5, worldZ - 5);
-        if (this.suppressObstacles) continue;
+        if (suppress) continue;
         for (const ln of [0, 1, 2] as LaneIndex[]) {
           if (ln === placement.lane) continue;
           const pillar = this.acquireObstacle('overpassPillar', 1);
@@ -440,7 +476,7 @@ export class SegmentManager {
         continue;
       }
       // Pha ném đồ: vẫn giữ vật cản CHUI (biển treo, barie, dây phơi) và xe ngã tư lao ra cho đa dạng
-      if (this.suppressObstacles && !(spec.avoid === 'slide' || placement.enter)) continue;
+      if (suppress && !(spec.avoid === 'slide' || placement.enter)) continue;
       // Áp sát giảm 50% xe cộ (nhóm 'lane') để nhường chỗ cho đồ cướp ném
       if (vehicleKeepRatio < 1 && spec.avoid === 'lane' && MOVING_VEHICLES.has(placement.type)) {
         vehicleSeen += 1;
@@ -468,7 +504,7 @@ export class SegmentManager {
       for (let i = 0; i < count; i++) {
         const localZ = m.z + i * MONEY.TRAIL_SPACING;
         if (localZ > data.length - 4) break;
-        const safeY = this.resolveSafeMoneyY(m.lane, localZ, this.suppressObstacles ? [] : data.obstacles);
+        const safeY = this.resolveSafeMoneyY(m.lane, localZ, suppress ? [] : data.obstacles);
         if (safeY === null) continue;
         const p = this.acquirePickup();
         p.activate(this.pickupAssets, m.kind, worldX, safeY, startZ - localZ);
@@ -485,7 +521,7 @@ export class SegmentManager {
         const distAhead = Math.max(0, timing.playerZ - worldZ);
         const chosenBuff = this.buffResolver.pickBuffForSlot(timing.elapsed + distAhead / refSpeed);
         if (!chosenBuff) continue;
-        const y = this.resolveSafeMoneyY(slot.lane, slot.z, this.suppressObstacles ? [] : data.obstacles);
+        const y = this.resolveSafeMoneyY(slot.lane, slot.z, suppress ? [] : data.obstacles);
         const b = this.acquireBuffPickup();
         b.activate(this.buffAssets, chosenBuff, LaneSystem.laneToX(slot.lane), worldZ, y !== null && y > 1.5 ? y - MONEY.GROUND_Y : 0);
         this.attachToTruck(b, slot.lane, worldZ, obstacles);
@@ -659,7 +695,20 @@ export class SegmentManager {
     return h;
   }
 
+  /** Endless: người chơi vừa qua giữa đoạn đường trống chuyển pha (trả true đúng 1 lần mỗi đoạn) */
+  consumeBreatherAt(playerZ: number): boolean {
+    for (const s of this.activeSegments) {
+      if (!s.breather || s.breather.passed) continue;
+      if (playerZ <= (s.startZ + s.endZ) / 2) {
+        s.breather.passed = true;
+        return true;
+      }
+    }
+    return false;
+  }
+
   private ensureAheadSegments(playerZ: number): void {
+    this.lastPlayerZ = playerZ;
     const requiredFrontZ = playerZ - SEGMENT.ACTIVE_AHEAD_COUNT * SEGMENT.LENGTH;
     while (this.nextSpawnZ > requiredFrontZ) this.spawnNextSegment();
   }

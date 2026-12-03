@@ -251,6 +251,7 @@ export class Game {
       if (e.code === 'KeyN' && this.state.is('Playing') && this.mode === 'endless') {
         // Nhảy thẳng lên vòng 13 (40 m/s) để kiểm tra trần tốc độ
         this.phase.debugSetLoop(13);
+        this.endlessMode.syncPlan();
         this.updateDebugOverlay();
         return;
       }
@@ -879,12 +880,11 @@ export class Game {
 
     // Endless: chuyển nhịp Truy đuổi <-> Áp sát liên tục không cutscene ngắt quãng
     if (this.mode === 'endless') {
+      // Gọi khi người chơi tới giữa đoạn đường trống chuyển pha: segment phía sau đã sinh sẵn theo pha mới
       this.projectiles.clearAll();
       this.phase.advanceEndless();
-      this.segments.setSuppressObstacles(this.phase.currentPhase === 2);
       this.audio.startMusic(this.phase.currentPhase === 2 ? 'phase2' : 'phase1');
       this.buffs.resetPityForPhase();
-      this.segments.clearAndRefillAhead(this.player.z);
       return;
     }
 
@@ -971,7 +971,7 @@ export class Game {
         this.cutscenes.play('CSGT_INTRO', this.cutsceneCtx(), () => {
           this.camera.fov = CAMERA.FOV;
           this.camera.updateProjectionMatrix();
-          this.segments.setSuppressObstacles(this.phase.currentPhase === 2);
+          this.segments.setSuppressObstacles(this.mode === 'casual' && this.phase.currentPhase === 2);
           this.hud.setVisible(true);
           this.phase.resumeClock();
           this.input.setEnabled(!(this.mode === 'casual' && this.phase.currentPhase === 3));
@@ -1274,6 +1274,9 @@ export class Game {
     // 1. Cập nhật đồng hồ Phase & khoảng cách gap
     this.phase.update(dt, this.thief.lane, this.buffs.extraGapCloseRate);
     if (!this.state.is('Playing')) return;
+    if (this.mode === 'endless' && !this.tutorial.active && this.segments.consumeBreatherAt(this.player.z)) {
+      this.handlePhaseTransition(this.phase.currentPhase === 2 ? 2 : 1, this.phase.gap);
+    }
 
     const baseSpeed = this.tutorial.active ? TUTORIAL.SPEED : this.phase.currentSpeed;
     this.speed = baseSpeed * this.buffs.speedMultiplier * this.player.stunSpeedFactor;

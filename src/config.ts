@@ -897,8 +897,12 @@ export const DROP = {
 
 /** Chế độ Endless: vòng = Truy đuổi 60s + Áp sát 30s */
 export const ENDLESS = {
+  /** Thời lượng mỗi pha; hết giờ thì pha chỉ đổi khi người chơi tới giữa đoạn đường trống chuyển pha */
   CHASE_SEC: 60,
   CLOSE_SEC: 30,
+  /** Đoạn đường trống chuyển pha: dài ít nhất BREATHER_MIN_LEN m hoặc BREATHER_SEC giây chạy */
+  BREATHER_MIN_LEN: 120,
+  BREATHER_SEC: 4.5,
   SPEED_BASE: 18,
   SPEED_STEP: 2,
   SPEED_CAP: 44,
