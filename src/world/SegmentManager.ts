@@ -143,6 +143,8 @@ export class SegmentManager {
   /** Cutscene CSGT lần đầu: ngừng sinh vật cản */
   private suppressObstacles = false;
   private lastPlayerZ = 0;
+  /** Cutscene chuyển phase: đường trống hoàn toàn (không vật cản, không xe, không tiền / buff) */
+  private clearRoad = false;
   /** ?debug=1&seg=<id>: luôn dùng 1 segment */
   private readonly forcedSegmentId: string | null;
 
@@ -214,6 +216,11 @@ export class SegmentManager {
 
   setSuppressObstacles(suppress: boolean): void {
     this.suppressObstacles = suppress;
+  }
+
+  /** Bật khi chiếu cutscene chuyển phase: đoạn sinh mới để trống hoàn toàn (gọi clearAndRefillAhead sau đó) */
+  setClearRoad(clear: boolean): void {
+    this.clearRoad = clear;
   }
 
   private buildTransitionGate(): void {
@@ -390,7 +397,7 @@ export class SegmentManager {
       this.gateGroup.visible = true;
 
       const pickups: Pickup[] = [];
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < (this.clearRoad ? 0 : 6); i++) {
         const p = this.acquirePickup();
         p.activate(this.pickupAssets, 'trail', LaneSystem.laneToX(1), MONEY.GROUND_Y, startZ - 10 - i * MONEY.TRAIL_SPACING);
         pickups.push(p);
@@ -407,7 +414,7 @@ export class SegmentManager {
       const endZ = startZ - pick.length;
       // Chỉ 1 vệt tiền giữa làn giữa cho đỡ trống trải
       const pickups: Pickup[] = [];
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < (this.clearRoad ? 0 : 8); i++) {
         const p = this.acquirePickup();
         p.activate(this.pickupAssets, 'trail', LaneSystem.laneToX(1), MONEY.GROUND_Y, startZ - pick.length * 0.3 - i * MONEY.TRAIL_SPACING);
         pickups.push(p);
@@ -438,7 +445,7 @@ export class SegmentManager {
 
     const data = this.stretched(pick.data);
     const vehicleKeepRatio = pick.vehicleKeepRatio ?? 1;
-    const suppress = pick.suppressObstacles === true || this.suppressObstacles;
+    const suppress = pick.suppressObstacles === true || this.suppressObstacles || this.clearRoad;
     const startZ = this.nextSpawnZ;
     const endZ = startZ - data.length;
     const obstacles: Obstacle[] = [];
@@ -449,6 +456,8 @@ export class SegmentManager {
 
     let vehicleSeen = 0;
     for (const placement of data.obstacles) {
+      // Đường trống cho cutscene: chỉ giữ mặt cầu vượt (cảnh), bỏ mọi xe / vật cản
+      if (this.clearRoad && placement.type !== 'overpass') continue;
       const spec = OBSTACLES[placement.type];
       const worldZ = startZ - placement.z;
 
@@ -498,7 +507,7 @@ export class SegmentManager {
     }
     this.resolveTraffic(obstacles);
 
-    for (const m of data.money) {
+    for (const m of this.clearRoad ? [] : data.money) {
       const count = m.kind === 'trail' ? Math.max(1, m.count ?? 5) : 1;
       const worldX = LaneSystem.laneToX(m.lane);
       for (let i = 0; i < count; i++) {
@@ -513,7 +522,7 @@ export class SegmentManager {
       }
     }
 
-    if (this.buffResolver && data.buffSlots.length > 0) {
+    if (this.buffResolver && data.buffSlots.length > 0 && !this.clearRoad) {
       const timing = this.buffResolver.getTiming();
       const refSpeed = Math.max(14, timing.speed);
       for (const slot of data.buffSlots) {
@@ -831,6 +840,7 @@ export class SegmentManager {
     this.spawnedCount = 0;
     this.currentBiome = 'city';
     this.suppressObstacles = false;
+    this.clearRoad = false;
     this.nextSpawnZ = -40;
     this.animTime = 0;
     this.ensureAheadSegments(0);

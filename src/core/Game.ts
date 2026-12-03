@@ -890,6 +890,15 @@ export class Game {
     }
   }
 
+  /** Cutscene chuyển phase: dọn sạch xe, vật cản, tiền, buff, sự kiện đường phố; đoạn sinh tiếp để trống */
+  private clearRoadForCutscene(): void {
+    this.segments.setClearRoad(true);
+    this.segments.clearAndRefillAhead(this.player.z, 10);
+    this.street.reset();
+    this.sabotage.reset();
+    this.projectiles.clearAll();
+  }
+
   private handlePhaseTransition(endedPhase: 1 | 2, finalGap: number): void {
     if (!this.state.is('Playing')) return;
 
@@ -914,8 +923,11 @@ export class Game {
       this.hud.setVisible(false);
       this.hazards.clear();
       this.segments.setSuppressObstacles(true);
-      this.segments.clearAndRefillAhead(this.player.z, 10);
+      this.clearRoadForCutscene();
+      // Nhạc Phase 2 vào ngay từ đầu cutscene
+      this.audio.startMusic('phase2');
       this.cutscenes.play('CS2', this.cutsceneCtx(), () => {
+        this.segments.setClearRoad(false);
         this.camera.fov = CAMERA.FOV;
         this.camera.updateProjectionMatrix();
         this.camOffsetY = CAMERA.PHASE2_OFFSET_Y;
@@ -926,7 +938,6 @@ export class Game {
         // Phase 2: chỉ còn đồ cướp ném ra (không sinh vật cản segment)
         this.segments.setSuppressObstacles(true);
         this.phase.startPhase(2);
-        this.audio.startMusic('phase2');
         this.buffs.resetPityForPhase();
         this.segments.clearAndRefillAhead(this.player.z, 48);
         this.hud.setVisible(true);
@@ -941,8 +952,10 @@ export class Game {
     this.hud.setVisible(false);
     this.hazards.clear();
     this.segments.setSuppressObstacles(true);
-    this.segments.clearAndRefillAhead(this.player.z, 10);
+    this.clearRoadForCutscene();
+    this.audio.startMusic('phase3');
     this.cutscenes.play('CS3', this.cutsceneCtx(), () => {
+      this.segments.setClearRoad(false);
       this.camera.fov = CAMERA.FOV;
       this.camera.updateProjectionMatrix();
       this.camOffsetY = CAMERA.PHASE3_OFFSET_Y;
@@ -959,7 +972,6 @@ export class Game {
       this.phase.startPhase(3);
       // Mưa ngập: nước dâng ngập đường đoạn rượt cuối
       this.weather.startFlood();
-      this.audio.startMusic('phase3');
       this.segments.clearAndRefillAhead(this.player.z);
       this.phase.resumeClock();
       this.input.setEnabled(false);

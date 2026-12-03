@@ -535,7 +535,8 @@ export class BuffSystem {
     }
 
     if (this.vacuumRig.visible) {
-      this.vacuumRig.position.set(playerX, playerY + 0.95, playerZ + PLAYER.LENGTH / 2 + 0.1);
+      // Gắn ở đầu xe (người chơi chạy về -Z), ngang tay lái
+      this.vacuumRig.position.set(playerX, playerY + BUFF.VACUUM_RIG_Y, playerZ - PLAYER.LENGTH / 2 - BUFF.VACUUM_RIG_FRONT);
     }
 
     CharacterFactory.tickSirens(this.animTime);

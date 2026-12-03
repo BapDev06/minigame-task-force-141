@@ -168,6 +168,12 @@ export class MenuScene {
     if (!v) this.traffic?.hideAll();
   }
 
+  /** Ngừng sinh và ẩn ngay mọi xe trang trí (cảnh mở đầu khi cướp phóng tới) */
+  clearTraffic(): void {
+    this.traffic?.setSpawning(false);
+    this.traffic?.hideAll();
+  }
+
   start(camera: THREE.PerspectiveCamera): void {
     this.active = true;
     this.setActorsVisible(true);

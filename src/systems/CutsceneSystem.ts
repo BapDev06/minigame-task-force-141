@@ -1161,6 +1161,8 @@ export class CutsceneSystem {
         toFov: 40,
         ease: 'inOut',
         onEnter: () => {
+          // Cướp bắt đầu phóng tới: dẹp xe cộ trang trí của phố (tránh cảnh xe cướp đi xuyên qua xe khác)
+          menu?.clearTraffic();
           if (this.civBike) this.civBike.root.visible = false;
           thief.placeAt(thiefX, 24);
         },

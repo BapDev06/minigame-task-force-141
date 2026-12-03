@@ -253,6 +253,9 @@ export const BUFF = {
 
   /** Máy hút bụi */
   VACUUM_BASE_DURATION: 30,
+  /** Máy hút bụi gắn ở đầu xe: cao bấy nhiêu mét, nhô trước mũi xe bấy nhiêu mét */
+  VACUUM_RIG_Y: 0.8,
+  VACUUM_RIG_FRONT: 0.05,
   VACUUM_RADIUS: 15,
   VACUUM_PULL_SPEED: 34,
 
@@ -774,7 +777,9 @@ export const WEATHER = {
  */
 export const LEADERBOARD = {
   BASE_URL: 'https://6b102056c997849d0c516db2.mockapi.io/:endpoint',
-  ENDPOINT: 'leaderboard',
+  ENDPOINT: 'taskforce141',
+  /** Số bản ghi tối đa trên mockapi; đầy thì ghi đè bản ghi điểm thấp nhất (nếu điểm mới cao hơn) */
+  MAX_RECORDS: 100,
   TOP_LIMIT: 30,
   TIMEOUT_MS: 8000,
 } as const;
