@@ -358,6 +358,7 @@ export class Game {
     // 5. Âm thanh
     this.audio = new AudioSystem();
     this.audio.setMuted(Storage.getSettings().muted);
+    this.audio.setVolumes(Storage.getSettings().sfxVolume, Storage.getSettings().musicVolume);
     this.audio.preloadMusic();
 
     // 6. Hiệu ứng hạt, đường 3 làn, Người chơi & Tên cướp
@@ -591,6 +592,7 @@ export class Game {
 
   private applySettings(settings: Readonly<SaveSettings>): void {
     this.audio.setMuted(settings.muted);
+    this.audio.setVolumes(settings.sfxVolume, settings.musicVolume);
     this.renderer.setPixelRatio(this.getTargetPixelRatio());
     this.graphics.apply(this.perf.adjust(settings));
     this.applyQualityProfile(settings);

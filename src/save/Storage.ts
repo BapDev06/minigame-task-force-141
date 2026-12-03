@@ -4,6 +4,9 @@ export type GraphicsQuality = 'low' | 'medium' | 'high';
 
 export interface SaveSettings {
   muted: boolean;
+  /** Âm lượng hiệu ứng / nhạc (0..1) */
+  sfxVolume: number;
+  musicVolume: number;
   vibrate: boolean;
   quality: GraphicsQuality;
   /** Bóng đổ động */
@@ -55,14 +58,6 @@ export interface SaveData {
   achievementsClaimed: string[];
 }
 
-function isTouchDevice(): boolean {
-  try {
-    return window.matchMedia?.('(pointer: coarse)').matches ?? false;
-  } catch {
-    return false;
-  }
-}
-
 function defaultSave(): SaveData {
   return {
     version: STORAGE_KEYS.SAVE_VERSION,
@@ -77,7 +72,8 @@ function defaultSave(): SaveData {
     clubPromptShown: false,
     playCount: 0,
     // Điện thoại (cảm ứng): mặc định tắt bóng đổ để giữ 60fps; máy tính bật sẵn
-    settings: { muted: false, vibrate: true, quality: 'medium', shadows: !isTouchDevice(), bloom: true, dof: false, autoPlay: false },
+    // Mặc định đồ họa THẤP cho mọi máy (mượt trước, ai máy khoẻ tự nâng trong Cài đặt)
+    settings: { muted: false, sfxVolume: 0.8, musicVolume: 0.7, vibrate: true, quality: 'low', shadows: false, bloom: false, dof: false, autoPlay: false },
     profile: { playerId: '', name: '' },
     bestOverall: { score: 0, mode: '' },
     stats: {},
@@ -93,6 +89,10 @@ function readRaw(key: string): string | null {
   } catch {
     return null;
   }
+}
+
+function vol(v: unknown, fallback: number): number {
+  return typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : fallback;
 }
 
 function safeInt(value: unknown, min = 0, max = Number.MAX_SAFE_INTEGER): number {
@@ -137,6 +137,8 @@ function sanitize(raw: Partial<SaveData>): SaveData {
     playCount: safeInt(raw.playCount),
     settings: {
       muted: st.muted === true,
+      sfxVolume: vol(st.sfxVolume, d.settings.sfxVolume),
+      musicVolume: vol(st.musicVolume, d.settings.musicVolume),
       vibrate: st.vibrate !== false,
       quality: st.quality === 'low' || st.quality === 'medium' || st.quality === 'high' ? st.quality : d.settings.quality,
       shadows: typeof st.shadows === 'boolean' ? st.shadows : d.settings.shadows,

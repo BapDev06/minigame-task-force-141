@@ -11,6 +11,11 @@ import { AudioLibrary } from './AudioLibrary';
 export class AudioSystem {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  /** Kênh hiệu ứng (sfx, thoại, động cơ, mưa) và kênh nhạc — chỉnh âm lượng riêng trong Cài đặt */
+  private sfxBus: GainNode | null = null;
+  private musicBus: GainNode | null = null;
+  private sfxLevel = 0.8;
+  private musicLevel = 0.7;
   private engineOsc: OscillatorNode | null = null;
   private engineGain: GainNode | null = null;
   private muted = false;
@@ -37,6 +42,15 @@ export class AudioSystem {
     }
   }
 
+  /** Âm lượng 0..1 cho hiệu ứng và nhạc (áp dụng ngay, kể cả trước khi mở khoá âm thanh) */
+  setVolumes(sfx: number, music: number): void {
+    this.sfxLevel = Math.max(0, Math.min(1, sfx));
+    this.musicLevel = Math.max(0, Math.min(1, music));
+    if (!this.ctx) return;
+    this.sfxBus?.gain.setTargetAtTime(this.sfxLevel, this.ctx.currentTime, 0.05);
+    this.musicBus?.gain.setTargetAtTime(this.musicLevel, this.ctx.currentTime, 0.05);
+  }
+
   isMuted(): boolean {
     return this.muted;
   }
@@ -55,6 +69,12 @@ export class AudioSystem {
     this.masterGain = this.ctx.createGain();
     this.masterGain.gain.value = this.muted ? 0 : 0.35;
     this.masterGain.connect(this.ctx.destination);
+    this.sfxBus = this.ctx.createGain();
+    this.sfxBus.gain.value = this.sfxLevel;
+    this.sfxBus.connect(this.masterGain);
+    this.musicBus = this.ctx.createGain();
+    this.musicBus.gain.value = this.musicLevel;
+    this.musicBus.connect(this.masterGain);
 
     // Tiếng động cơ xe số chạy nền
     this.engineOsc = this.ctx.createOscillator();
@@ -73,7 +93,7 @@ export class AudioSystem {
 
     this.engineOsc.connect(filter);
     filter.connect(this.engineGain);
-    this.engineGain.connect(this.masterGain);
+    this.engineGain.connect(this.sfxBus ?? this.masterGain);
     this.engineOsc.start();
 
     // Lần chạm đầu tiên: phát bài đã được yêu cầu từ trước (nhạc menu)
@@ -117,7 +137,7 @@ export class AudioSystem {
     gain.gain.setValueAtTime(volume, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
     osc.connect(gain);
-    gain.connect(this.masterGain);
+    gain.connect(this.sfxBus ?? this.masterGain);
     osc.start(now);
     osc.stop(now + duration);
   }
@@ -155,7 +175,7 @@ export class AudioSystem {
     const gain = this.ctx.createGain();
     gain.gain.value = volume;
     src.connect(gain);
-    gain.connect(this.masterGain);
+    gain.connect(this.sfxBus ?? this.masterGain);
     src.start();
     return true;
   }
@@ -175,7 +195,7 @@ export class AudioSystem {
     const gain = this.ctx.createGain();
     gain.gain.value = 1.4;
     src.connect(gain);
-    gain.connect(this.masterGain);
+    gain.connect(this.sfxBus ?? this.masterGain);
     src.start();
     this.voiceSource = src;
     this.duckMusic();
@@ -347,7 +367,7 @@ export class AudioSystem {
     gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
     src.connect(filter);
     filter.connect(gain);
-    gain.connect(this.masterGain);
+    gain.connect(this.sfxBus ?? this.masterGain);
     src.start(now, Math.random() * 0.5);
     src.stop(now + duration);
   }
@@ -369,7 +389,7 @@ export class AudioSystem {
       this.skidGain.gain.value = 0;
       this.skidSource.connect(bp);
       bp.connect(this.skidGain);
-      this.skidGain.connect(this.masterGain);
+      this.skidGain.connect(this.sfxBus ?? this.masterGain);
       this.skidSource.start();
     }
     this.skidGain?.gain.setTargetAtTime(this.muted ? 0 : amount * 0.09, this.ctx.currentTime, 0.04);
@@ -392,7 +412,7 @@ export class AudioSystem {
       const gain = this.ctx.createGain();
       gain.gain.value = 0;
       this.ctx.createMediaElementSource(el).connect(gain);
-      gain.connect(this.masterGain);
+      gain.connect(this.musicBus ?? this.masterGain);
       t = { el, gain };
       this.tracks.set(url, t);
     }
@@ -621,7 +641,7 @@ export class AudioSystem {
       this.rainGain.gain.value = 0;
       this.rainSource.connect(lp);
       lp.connect(this.rainGain);
-      this.rainGain.connect(this.masterGain);
+      this.rainGain.connect(this.sfxBus ?? this.masterGain);
       this.rainSource.start();
     }
     this.rainGain?.gain.setTargetAtTime(this.muted ? 0 : amount * 0.12, this.ctx.currentTime, 0.5);

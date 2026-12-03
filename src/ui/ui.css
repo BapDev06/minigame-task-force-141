@@ -1180,3 +1180,24 @@
     transform: scale(1);
   }
 }
+
+/* Thanh kéo âm lượng trong Cài đặt */
+.set-row.set-slider {
+  gap: 10px;
+  cursor: default;
+}
+.set-row.set-slider span {
+  flex: 0 0 auto;
+}
+.set-row.set-slider input[type='range'] {
+  flex: 1 1 auto;
+  min-width: 0;
+  accent-color: var(--red);
+}
+.set-row.set-slider b {
+  flex: 0 0 3.2em;
+  text-align: right;
+}
+.set-row.set-slider:active {
+  transform: none;
+}
