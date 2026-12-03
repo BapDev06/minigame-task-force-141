@@ -51,9 +51,23 @@ function filesIn(group) {
   );
 }
 
+/**
+ * Ưu đãi voucher lấy từ src/data/ending.ts (VOUCHER.PERCENT / CUSTOM_DEAL) để lời thoại cần thu âm
+ * khớp đúng chữ đang hiện trong game. Trong manifest dùng {DEAL} / {DEAL_UPPER} / {DEAL_CAP}.
+ */
+function readDeal() {
+  const src = fs.readFileSync(path.join(root, 'src/data/ending.ts'), 'utf8');
+  const custom = /CUSTOM_DEAL:\s*'([^']*)'/.exec(src)?.[1] ?? '';
+  const percent = /PERCENT:\s*(\d+(?:\.\d+)?)/.exec(src)?.[1] ?? '50';
+  const deal = custom || `giảm ${percent}%`;
+  return { DEAL: deal, DEAL_UPPER: deal.toUpperCase(), DEAL_CAP: deal.charAt(0).toUpperCase() + deal.slice(1) };
+}
+const DEAL_VARS = readDeal();
+const fill = (t) => String(t).replace(/\{(DEAL|DEAL_UPPER|DEAL_CAP)\}/g, (_, k) => DEAL_VARS[k]);
+
 /** Mục manifest có thể là chuỗi (mô tả) hoặc { desc, hint } */
 function entry(v) {
-  return typeof v === 'string' ? { desc: v, hint: '' } : { desc: v.desc ?? '', hint: v.hint ?? '' };
+  return typeof v === 'string' ? { desc: fill(v), hint: '' } : { desc: fill(v.desc ?? ''), hint: fill(v.hint ?? '') };
 }
 
 const esc = (t) => String(t).replace(/\|/g, '\\|');

@@ -238,11 +238,11 @@
       "hint": "Giọng nam hào hứng"
     },
     "cs4_5": {
-      "desc": "CSHS Tổ 141: Ơ... trong túi nó rơi ra tấm VOUCHER GIẢM 50% gian hàng MPC!",
+      "desc": "CSHS Tổ 141: Ơ... trong túi nó rơi ra tấm VOUCHER {DEAL_UPPER} gian hàng MPC!",
       "hint": "Ngạc nhiên, hài hước"
     },
     "cs4_6": {
-      "desc": "Cô bán bánh tráng: Voucher MPC hả? Giảm 50% luôn, bánh tráng trộn nóng hổi đây anh công an ơi!",
+      "desc": "Cô bán bánh tráng: Voucher MPC hả? {DEAL_CAP} luôn, bánh tráng trộn nóng hổi đây anh công an ơi!",
       "hint": "Giọng cô bán hàng vui vẻ"
     },
     "csgt_intro_1": {
