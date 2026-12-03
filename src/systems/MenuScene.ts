@@ -41,6 +41,7 @@ export class MenuScene {
   private inited = false;
   private smokeTimer = 0;
   private traffic: MenuTraffic | null = null;
+  private campusGroup: THREE.Group | null = null;
   private time = 0;
 
   constructor(scene: THREE.Scene) {
@@ -145,6 +146,7 @@ export class MenuScene {
     campus.group.rotation.y = Math.PI;
     campus.group.visible = true;
     this.group.add(campus.group);
+    this.campusGroup = campus.group;
     this.actors.push(...campus.students);
 
     // 5. Xe cộ qua lại 2 chiều
@@ -160,6 +162,9 @@ export class MenuScene {
 
   setActorsVisible(v: boolean): void {
     for (const a of this.actors) a.root.visible = v;
+    // Qua khỏi phố xuất phát: ẩn luôn đồn + trường cho đỡ tốn draw call
+    this.station.visible = v;
+    if (this.campusGroup) this.campusGroup.visible = v;
     if (!v) this.traffic?.hideAll();
   }
 

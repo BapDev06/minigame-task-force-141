@@ -118,6 +118,7 @@ function sanitize(raw: Partial<SaveData>): SaveData {
   const d = defaultSave();
   const up = (raw.upgrades ?? {}) as Partial<Record<BuffType, number>>;
   const st = (raw.settings ?? {}) as Partial<SaveSettings>;
+  const legacy = typeof st.sfxVolume !== 'number';
   return {
     version: STORAGE_KEYS.SAVE_VERSION,
     wallet: safeInt(raw.wallet),
@@ -140,9 +141,10 @@ function sanitize(raw: Partial<SaveData>): SaveData {
       sfxVolume: vol(st.sfxVolume, d.settings.sfxVolume),
       musicVolume: vol(st.musicVolume, d.settings.musicVolume),
       vibrate: st.vibrate !== false,
-      quality: st.quality === 'low' || st.quality === 'medium' || st.quality === 'high' ? st.quality : d.settings.quality,
-      shadows: typeof st.shadows === 'boolean' ? st.shadows : d.settings.shadows,
-      bloom: typeof st.bloom === 'boolean' ? st.bloom : d.settings.bloom,
+      // Bản lưu cũ (chưa có âm lượng): chuyển 1 lần sang đồ họa THẤP mặc định
+      quality: !legacy && (st.quality === 'low' || st.quality === 'medium' || st.quality === 'high') ? st.quality : d.settings.quality,
+      shadows: !legacy && typeof st.shadows === 'boolean' ? st.shadows : d.settings.shadows,
+      bloom: !legacy && typeof st.bloom === 'boolean' ? st.bloom : d.settings.bloom,
       dof: typeof st.dof === 'boolean' ? st.dof : d.settings.dof,
       autoPlay: st.autoPlay === true,
     },

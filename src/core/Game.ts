@@ -251,6 +251,12 @@ export class Game {
         this.updateDebugOverlay();
         return;
       }
+      if (e.code === 'KeyF' && this.state.is('Playing')) {
+        // Bật mưa ngập ngay (kiểm tra easter egg / cảnh kết ĐH Mở cơ sở Nhà Bè)
+        this.weather.set('flood', Storage.getSettings().quality === 'low');
+        this.weather.startFlood();
+        return;
+      }
       if (e.code === 'KeyN' && this.state.is('Playing') && this.mode === 'endless') {
         // Nhảy thẳng lên vòng 13 (40 m/s) để kiểm tra trần tốc độ
         this.phase.debugSetLoop(13);

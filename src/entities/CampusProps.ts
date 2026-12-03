@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CharacterFactory, type CharacterInstance, type FoxRole } from '../characters/CharacterFactory';
 import { attachToHand, makeBackpack, WORN_BACKPACK_NODE } from './StoryProps';
 import { drawOuLogo } from './OuLogo';
+import { glowSprite } from './GlowSprite';
 
 /**
  * Khuôn viên Trường ĐH Mở TP.HCM dựng bằng code: dùng ở phố xuất phát (menu / cảnh mở đầu, sát lề đường)
@@ -190,9 +191,8 @@ function buildBuilding(g: THREE.Group, titleText: string, flags: boolean): void 
   g.add(box(2.4, 0.3, 9, grey, FX - 1.2, 0.15, -2));
   g.add(box(1.4, 0.6, 9, grey, FX - 0.7, 0.3, -2));
   // Đèn sảnh
-  const lamp = new THREE.PointLight(0xfff1cc, 14, 16, 1.6);
-  lamp.position.set(FX - 2, 2.6, -2);
-  g.add(lamp);
+  // Quầng sáng giả thay đèn thật (PointLight tốn GPU + biên dịch lại shader khi ẩn/hiện)
+  g.add(glowSprite(0xfff1cc, 4, FX - 2, 2.4, -2, 0.45));
 
   if (!flags) return;
   // Cờ đỏ sao vàng trước sân

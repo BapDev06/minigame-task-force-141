@@ -614,11 +614,7 @@ export class CutsceneSystem {
 
     const fov0 = shot.fromFov ?? CAMERA.FOV;
     const fov1 = shot.toFov ?? fov0;
-    const fov = THREE.MathUtils.lerp(fov0, fov1, e);
-    if (Math.abs(camera.fov - fov) > 0.05) {
-      camera.fov = fov;
-      camera.updateProjectionMatrix();
-    }
+    this.applyFov(camera, THREE.MathUtils.lerp(fov0, fov1, e));
 
     camera.position.copy(this.tmpPos);
     camera.lookAt(this.tmpLook);
@@ -1934,10 +1930,7 @@ export class CutsceneSystem {
       const vdx = this.venueDx;
       camera.position.set(-2.2 + sway + vdx * 0.6, 3.0, tb.center.z - 6.2);
       camera.lookAt(2.4 + vdx * 0.8, -0.3, tb.center.z - 0.6);
-      if (Math.abs(camera.fov - 50) > 0.1) {
-        camera.fov = 50;
-        camera.updateProjectionMatrix();
-      }
+      this.applyFov(camera, 50);
       return;
     }
     // Thua: máy quay xoay chậm; nhìn thấp hơn nhân vật để nhân vật nằm nửa trên màn hình (thẻ kết quả ở dưới)
@@ -1948,8 +1941,23 @@ export class CutsceneSystem {
     const cx = THREE.MathUtils.clamp(tb.center.x + side * Math.sin(a) * r, -maxX, maxX);
     camera.position.set(cx, 2.4, tb.center.z + Math.cos(a) * r);
     camera.lookAt(tb.center.x, -0.4, tb.center.z);
-    if (Math.abs(camera.fov - 50) > 0.1) {
-      camera.fov = 50;
+    this.applyFov(camera, 50);
+  }
+
+  /**
+   * Đặt FOV dọc cho cảnh quay. Góc quay được dựng cho màn ngang; màn dọc điện thoại (hẹp) thì nới FOV
+   * để giữ góc nhìn ngang tối thiểu như ở tỉ lệ CUTSCENE.FOV_REF_ASPECT → thấy đủ 2 bên, không bị "zoom".
+   */
+  private applyFov(camera: THREE.PerspectiveCamera, fov: number): void {
+    const aspect = camera.aspect || 1;
+    let v = fov;
+    if (aspect < CUTSCENE.FOV_REF_ASPECT) {
+      const half = THREE.MathUtils.degToRad(fov / 2);
+      const hTan = Math.tan(half) * CUTSCENE.FOV_REF_ASPECT;
+      v = Math.min(CUTSCENE.FOV_MAX, THREE.MathUtils.radToDeg(2 * Math.atan(hTan / aspect)));
+    }
+    if (Math.abs(camera.fov - v) > 0.05) {
+      camera.fov = v;
       camera.updateProjectionMatrix();
     }
   }

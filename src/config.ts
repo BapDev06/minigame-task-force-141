@@ -726,6 +726,9 @@ export const OUTLINE = {
 
 /** Nhịp cutscene & phụ đề */
 export const CUTSCENE = {
+  /** Màn hẹp hơn tỉ lệ này (dọc điện thoại) thì nới FOV cutscene để giữ góc nhìn ngang; trần FOV dọc */
+  FOV_REF_ASPECT: 0.85,
+  FOV_MAX: 82,
   /** Kết ngập nước: quầy MPC lùi sâu vào sân trường Nhà Bè thêm bấy nhiêu mét */
   FLOOD_BOOTH_DX: 4.5,
   /** Kéo dài mọi shot (cho kịp đọc) */

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { CharacterInstance } from '../characters/CharacterFactory';
 import { placeStudents, type StudentSpot } from './CampusProps';
+import { glowSprite } from './GlowSprite';
 
 /**
  * Bối cảnh cảnh kết:
@@ -131,7 +132,7 @@ function buildGrounds(g: THREE.Group): void {
     g.add(crown);
   }
 
-  // Cột đèn công viên (chỉ 1 đèn thật cho nhẹ máy, còn lại bóng phát sáng)
+  // Cột đèn công viên (bóng phát sáng + quầng sáng giả, không dùng đèn thật cho nhẹ máy)
   const lampMat = new THREE.MeshLambertMaterial({ color: 0x1f2937 });
   const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfff1cc, toneMapped: false });
   for (const z of [-8, 2, 12]) {
@@ -142,9 +143,7 @@ function buildGrounds(g: THREE.Group): void {
     bulb.position.set(2.6, 3.7, z + 2.5);
     g.add(bulb);
   }
-  const light = new THREE.PointLight(0xffe2a8, 18, 22, 1.5);
-  light.position.set(3, 4, 2);
-  g.add(light);
+  for (const z of [-8, 2, 12]) g.add(glowSprite(0xffe2a8, 2.2, 2.6, 3.7, z + 2.5, 0.6));
 
   // Dây đèn trang trí vắt qua các gian hàng
   const colors = [0xf87171, 0xfacc15, 0x4ade80, 0x60a5fa];

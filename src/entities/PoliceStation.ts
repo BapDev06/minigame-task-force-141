@@ -148,9 +148,6 @@ function buildFront(g: THREE.Group): void {
   for (const z of [-1.9, 1.9]) {
     box(g, 0.2, 0.3, 0.2, new THREE.MeshBasicMaterial({ color: 0xfff7d6, toneMapped: false }), FRONT - 0.15, 2.7, z);
   }
-  const lamp = new THREE.PointLight(0xffe7b0, 10, 12, 1.6);
-  lamp.position.set(FRONT - 1.6, 2.6, 0);
-  g.add(lamp);
 }
 
 function buildSigns(g: THREE.Group): void {
