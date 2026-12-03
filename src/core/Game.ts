@@ -194,12 +194,9 @@ export class Game {
     }
   };
 
-  /** Bấm liên tục trong Phase 3 (tap màn hình / click chuột) */
-  private readonly onPhase3PointerDown = (e: PointerEvent): void => {
+  /** Phase 3: chạm/click giờ đi qua InputManager ('TAP') để vuốt đổi làn không bị tính là đập */
+  private readonly onPhase3PointerDown = (): void => {
     this.audio.unlock();
-    if (!this.state.is('Playing') || this.mode !== 'casual' || this.phase.currentPhase !== 3) return;
-    e.preventDefault();
-    this.triggerPhase3Tap();
   };
 
   private readonly onAnyPointerDown = (): void => this.audio.unlock();
@@ -583,7 +580,7 @@ export class Game {
     if (this.screens.modal.isOpen) this.screens.modal.close();
     this.resumeScale = PAUSE.RESUME_FROM;
     this.input.clearBuffer();
-    this.input.setEnabled(!(this.mode === 'casual' && this.phase.currentPhase === 3));
+    this.input.setEnabled(true);
     this.phase.resumeClock();
     this.audio.resumeMusic();
     this.state.transition('Playing');
@@ -868,6 +865,13 @@ export class Game {
 
   /** Phase 3: mỗi lần chạm, CSHS vung gậy baton đánh trúng tên cướp chạy bên cạnh */
   private triggerPhase3Tap(): void {
+    // Phải cùng làn với cướp mới với gậy tới; lệch làn = vung hụt, không tính
+    if (!this.thief.hittableFrom(this.player.lane)) {
+      this.player.swingBaton();
+      const m = new THREE.Vector3(this.player.x, 1.8, this.player.z - 1.5).project(this.camera);
+      if (m.z < 1) this.hud.hitPop(((m.x + 1) / 2) * window.innerWidth, ((1 - m.y) / 2) * window.innerHeight, 'HỤT!');
+      return;
+    }
     this.phase.registerPhase3Tap();
     this.hud.pulseMashBar();
     this.player.swingBaton();
@@ -974,12 +978,14 @@ export class Game {
       this.buffs.reset();
       this.player.setBlinking(false, 0);
       this.player.centerForPhase3();
+      this.thief.startPhase3();
       this.phase.startPhase(3);
       // Mưa ngập: nước dâng ngập đường đoạn rượt cuối
       this.weather.startFlood();
       this.segments.clearAndRefillAhead(this.player.z);
       this.phase.resumeClock();
-      this.input.setEnabled(false);
+      // Phase 3 vẫn đổi làn được (vuốt trái/phải), chạm = vung gậy
+      this.input.setEnabled(true);
       this.state.transition('Playing');
     });
   }
@@ -1008,7 +1014,7 @@ export class Game {
           this.segments.setSuppressObstacles(this.mode === 'casual' && this.phase.currentPhase === 2);
           this.hud.setVisible(true);
           this.phase.resumeClock();
-          this.input.setEnabled(!(this.mode === 'casual' && this.phase.currentPhase === 3));
+          this.input.setEnabled(true);
           this.state.transition('Playing');
           // Nạp lại trọn thời gian CSGT sau khi hết cutscene
           this.buffs.activateBuff('csgt');
@@ -1157,7 +1163,7 @@ export class Game {
     this.camera.updateProjectionMatrix();
     this.hud.setVisible(true);
     this.input.clearBuffer();
-    this.input.setEnabled(!(this.mode === 'casual' && this.phase.currentPhase === 3));
+    this.input.setEnabled(true);
     this.phase.resumeClock();
     this.audio.startMusic(this.phase.currentPhase === 3 ? 'phase3' : this.phase.currentPhase === 2 ? 'phase2' : 'phase1');
     this.audio.playSiren();
@@ -1176,7 +1182,8 @@ export class Game {
         ? Storage.submitEndlessDistance(summary.distance)
         : Storage.submitCasualScore(summary.finalScore);
     // Điểm cao nhất mọi chế độ (cờ mode) cho bảng xếp hạng
-    if (!auto) Storage.submitOverall(summary.finalScore, this.mode);
+    // Debug (?debug=1): không ghi kỷ lục → không bao giờ đẩy điểm debug lên bảng xếp hạng
+    if (!auto && !this.isDebug) Storage.submitOverall(summary.finalScore, this.mode);
     if (!auto) MissionSystem.recordRun({
       runs: 1,
       distance: summary.distance,
@@ -1360,7 +1367,26 @@ export class Game {
 
     // 2. Cập nhật người chơi
     this.player.update(dt, this.speed);
-    if (!(this.mode === 'casual' && this.phase.currentPhase === 3)) {
+    if (this.mode === 'casual' && this.phase.currentPhase === 3) {
+      // Phase 3: chỉ đổi làn (đuổi theo làn cướp) + chạm để đập; nhảy/chui bỏ qua (Space đập ở onGlobalKeyDown)
+      this.input.consume((action) => {
+        if (action === 'TAP') {
+          if (!this.autoRun) this.triggerPhase3Tap();
+          return true;
+        }
+        if (action !== 'LEFT' && action !== 'RIGHT') return true;
+        const ok = this.player.handleAction(action);
+        if (ok) this.audio.playSwipe();
+        return ok;
+      });
+      this.input.update(dt);
+      if (this.autoRun) {
+        // Bot: bám làn cướp rồi đập
+        const d = this.thief.lane - this.player.lane;
+        if (d !== 0 && this.autopilot.mash(dt)) this.player.handleAction(d < 0 ? 'LEFT' : 'RIGHT');
+        else if (d === 0 && this.autopilot.mash(dt)) this.triggerPhase3Tap();
+      }
+    } else {
       this.input.consume((action) => {
         const ok = this.player.handleAction(action);
         if (ok) {
@@ -1385,8 +1411,6 @@ export class Game {
         );
         if (act) this.player.handleAction(act);
       }
-    } else if (this.autoRun && this.autopilot.mash(dt)) {
-      this.triggerPhase3Tap();
     }
 
     // Còi hụ CSGT lặp lại suốt lúc Dọn đường

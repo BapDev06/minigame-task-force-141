@@ -157,6 +157,16 @@ export const PHASE_3 = {
   /** Ngừng bấm > IDLE_GRACE_SEC thì thanh tụt DECAY_PER_SEC nấc/giây */
   DECAY_PER_SEC: 2,
   IDLE_GRACE_SEC: 0.38,
+  /** Cướp giữ 1 làn ngẫu nhiên MIN..MAX giây rồi lạng sang làn kề (càng đầy thanh càng lạng nhanh) */
+  THIEF_HOLD_MIN: 0.7,
+  THIEF_HOLD_MAX: 1.5,
+  /** Tốc độ lạng làn của cướp (hệ số lerp, nhỏ hơn THIEF.LANE_CHANGE_SPEED cho người chơi kịp theo) */
+  THIEF_LANE_SPEED: 6,
+  /** Cướp chạy trước mũi xe mình (m), lerp theo % thanh: đầu → cuối */
+  THIEF_DIST_START: 2.8,
+  THIEF_DIST_END: 2.0,
+  /** Chỉ đập trúng khi cùng làn và cướp lệch tâm làn không quá (m) */
+  HIT_TOLERANCE_X: 0.7,
 } as const;
 
 export const THIEF = {

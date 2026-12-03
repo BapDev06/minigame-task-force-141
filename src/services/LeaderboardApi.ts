@@ -81,6 +81,8 @@ export const LeaderboardApi = {
    * Trả về hạng hiện tại trong top (null nếu ngoài top / lỗi).
    */
   async submitBest(): Promise<number | null> {
+    // Đang debug (?debug=1): chỉ đọc bảng, không ghi gì lên API
+    if (new URLSearchParams(window.location.search).get('debug') === '1') return null;
     const profile = Storage.getProfile();
     const best = Storage.data.bestOverall;
     if (!profile.name || best.score <= 0) return null;

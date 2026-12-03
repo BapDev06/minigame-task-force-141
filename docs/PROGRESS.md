@@ -474,3 +474,8 @@ Còn lại / cần test máy thật:
 - Huy hiệu OU chỉ ở Phase 1–2. Sao chóng mặt bám xương đầu, máy quay lùi xa hơn.
 - Cảnh kết: xe cướp không còn đè lên bó vỉa, quầy / công viên / sinh viên đứng đúng mặt vỉa hè, voucher nằm phẳng trên đất (Euler `YXZ`).
 - Cần test máy thật: cảm giác né xe ưu tiên ở tốc độ cao (Endless vòng cao), hướng xe ưu tiên, khung hình cảnh kết.
+
+### Đợt 17c — Phase 3 đổi làn + debug không gửi điểm
+- Phase 3 khó hơn: cướp lạng làn ngẫu nhiên (`PHASE_3.THIEF_HOLD_MIN/MAX`, càng đầy thanh càng lạng dày), chạy trước mũi xe 2,8→2,0 m. Người chơi vuốt / phím trái-phải đổi làn; chạm (TAP của InputManager, vuốt không tính) hoặc Space để đập; chỉ trúng khi cùng làn và cướp đã vào gần tâm làn (`HIT_TOLERANCE_X`), lệch làn hiện "HỤT!" không tính. Bot Tự chơi bám làn rồi đập.
+- Debug (`?debug=1`): không ghi kỷ lục `bestOverall`, `LeaderboardApi.submitBest` bỏ qua (chỉ đọc bảng).
+- Cần test máy thật: độ khó Phase 3 (30 nhát / 10s khi phải bám làn) — chỉnh `PHASE_3.*` nếu quá khó.
