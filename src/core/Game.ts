@@ -454,7 +454,7 @@ export class Game {
     // 8. UI: Screens, HUD, CutsceneSystem (không còn toast giữa màn)
     this.hud = new Hud(this.container);
     this.badges = new BadgeSystem(this.scene, this.hud.element);
-    this.tutorial = new TutorialSystem(new TutorialOverlay(this.container));
+    this.tutorial = new TutorialSystem(new TutorialOverlay(this.container, () => this.skipTutorial()));
     this.reviveOffer = new ReviveOffer(this.container);
     this.autoBadge = document.createElement('div');
     this.autoBadge.className = 'auto-badge hidden';
@@ -672,6 +672,7 @@ export class Game {
 
   private showMenu(): void {
     this.tutorial.stop();
+    this.hud.setTutorial(false);
     this.reviveOffer.hide();
     this.cutscenes.cancelAll();
     if (this.state.current !== 'Boot' && this.state.current !== 'Menu') this.resetWorldState(this.mode);
@@ -709,15 +710,23 @@ export class Game {
     this.autoRun = false;
     this.screens.hideAll();
     this.hud.setVisible(true);
+    this.hud.setTutorial(true);
     this.phase.pauseClock();
     this.input.setEnabled(true);
     this.audio.startMusic();
     this.state.transition('Playing');
   }
 
+  /** Nút BỎ QUA trong lúc học: kết thúc luôn như học xong */
+  private skipTutorial(): void {
+    if (this.tutorial.active && this.state.is('Playing')) this.finishTutorial();
+  }
+
   private finishTutorial(): void {
+    this.hud.setTutorial(false);
     Storage.markTutorialSeen();
     this.tutorial.stop();
+    this.hud.setTutorial(false);
     this.state.transition('Cutscene');
     this.input.setEnabled(false);
     this.hud.setVisible(false);
@@ -729,6 +738,7 @@ export class Game {
 
   private startRun(mode: GameMode): void {
     this.tutorial.stop();
+    this.hud.setTutorial(false);
     this.audio.unlock();
     if (history.state?.cd141 !== 'play') history.pushState({ cd141: 'play' }, '');
     this.mode = mode;

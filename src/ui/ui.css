@@ -1130,6 +1130,31 @@
   font-size: 15px;
   line-height: 1.4;
 }
+.tut-choice .ui-btn-ghost {
+  /* Hộp thoại nền kem: nút phụ chữ đỏ sẫm, viền rõ */
+  background: transparent;
+  color: var(--red-d);
+  border: 2px solid var(--red-d);
+}
+/* Nút bỏ qua trong lúc học (góc phải dưới thẻ bài) */
+.tut-skip {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 14px);
+  right: 12px;
+  pointer-events: auto;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 2px solid #121212;
+  background: #fff;
+  color: var(--red-d);
+  font: 700 14px 'Playpen Sans', sans-serif;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+/* Màn hướng dẫn: ẩn điểm, tiền, vòng/đồng hồ, thanh khoảng cách cho trống UI */
+.hud-root.hud-tutorial .hud-topbar {
+  display: none;
+}
 .tut-replay {
   display: block;
   margin: 12px auto 0;

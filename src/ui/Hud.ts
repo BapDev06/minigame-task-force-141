@@ -179,6 +179,11 @@ export class Hud {
     return this.root;
   }
 
+  /** Màn hướng dẫn: ẩn thanh trên (điểm, tiền, vòng, khoảng cách) */
+  setTutorial(on: boolean): void {
+    this.root.classList.toggle('hud-tutorial', on);
+  }
+
   setVisible(visible: boolean): void {
     this.root.classList.toggle('hidden', !visible);
   }
