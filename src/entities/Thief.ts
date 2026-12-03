@@ -21,6 +21,8 @@ export class Thief {
   scripted = false;
   /** 1 → 0: độ loạng choạng sau khi trúng gậy */
   private hitT = 0;
+  /** Loạng choạng sau khi tông công trình (1 → 0) */
+  private staggerT = 0;
 
   private readonly placeholder = new THREE.Group();
   private readonly bag: THREE.Mesh;
@@ -216,6 +218,13 @@ export class Thief {
     this.visualRoot.rotation.z = THREE.MathUtils.clamp(-vx * 0.05, -0.25, 0.25) + this.duck * 0.5;
     this.visualRoot.rotation.y = this.duck * 0.55;
     this.visualRoot.rotation.x = !this.grounded ? THREE.MathUtils.clamp(this.vy * 0.03, -0.25, 0.25) : 0;
+    if (this.staggerT > 0) {
+      this.staggerT = Math.max(0, this.staggerT - dt / 1.3);
+      const s = this.staggerT;
+      this.visualRoot.rotation.z += Math.sin(this.animTime * 21) * 0.32 * s;
+      this.visualRoot.rotation.y += Math.sin(this.animTime * 13) * 0.22 * s;
+      this.visualRoot.rotation.x -= 0.18 * s * s;
+    }
     if (this._isResting) {
       this.visualRoot.position.y = Math.abs(Math.sin(this.animTime * 14) * 0.06);
       this.tailLightGlow.intensity = 3.5 + Math.sin(this.animTime * 10) * 1.5;
@@ -283,6 +292,12 @@ export class Thief {
         this.grounded = true;
       }
     }
+  }
+
+  /** Tông vào công trình: xe lắc mạnh, người chúi về trước rồi mới lấy lại thăng bằng */
+  stagger(): void {
+    this.staggerT = 1;
+    this.character?.controller?.playOnce('wobble_hit', 'ride_idle');
   }
 
   /** Trúng gậy baton: loạng choạng, dạt ra */

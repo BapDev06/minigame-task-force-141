@@ -63,7 +63,7 @@ export class Hud {
 
     this.phaseClockEl = document.createElement('div');
     this.phaseClockEl.className = 'hud-box hud-clock';
-    this.phaseClockEl.textContent = 'PHASE 1 · 02:00';
+    this.phaseClockEl.textContent = '01:30';
 
     const gapWrap = document.createElement('div');
     gapWrap.className = 'hud-box hud-gap';
@@ -188,8 +188,8 @@ export class Hud {
     const sec = totalSec % 60;
     const clockText =
       snapshot.mode === 'endless'
-        ? `VÒNG ${snapshot.loop} · ${snapshot.phaseLabel} · ${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`
-        : `${snapshot.phaseLabel} · ${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+        ? `VÒNG ${snapshot.loop} · ${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`
+        : `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
 
     if (clockText !== this.lastClockText) {
       this.lastClockText = clockText;

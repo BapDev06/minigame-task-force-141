@@ -556,6 +556,7 @@ export class Player {
   animateOnly(dt: number, speed: number): void {
     if (!this.character) return;
     this.character.controller?.update(dt, speed, 0);
+    this.applySwing(dt);
     CharacterFactory.spinWheels(this.character, speed, dt);
   }
 

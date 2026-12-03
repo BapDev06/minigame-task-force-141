@@ -18,7 +18,7 @@ import { GameLoop } from './GameLoop';
 import { Rng } from './Rng';
 import { StateMachine } from './StateMachine';
 import { Player } from '../entities/Player';
-import { ProjectileManager } from '../entities/Projectile';
+import { ProjectileManager, isJumpableThrow } from '../entities/Projectile';
 import { Thief } from '../entities/Thief';
 import { InputManager } from '../input/InputManager';
 import { Storage, type SaveSettings } from '../save/Storage';
@@ -34,6 +34,7 @@ import { updateOutlines } from '../systems/HighlightOutline';
 import { HazardWarning } from '../systems/HazardWarning';
 import { AutoPilot } from '../systems/AutoPilot';
 import { ThiefSabotage } from '../systems/ThiefSabotage';
+import { StreetEvents } from '../systems/StreetEvents';
 import { CasualMode } from '../modes/CasualMode';
 import { EndlessMode } from '../modes/EndlessMode';
 import type { ModeStrategy } from '../modes/ModeStrategy';
@@ -90,6 +91,7 @@ export class Game {
   private readonly menuScene: MenuScene;
   private readonly hazards: HazardWarning;
   private readonly sabotage = new ThiefSabotage();
+  private readonly street = new StreetEvents();
   private slideSparkTimer = 0;
   private csgtSirenTimer = 0;
   private readonly hud: Hud;
@@ -401,7 +403,14 @@ export class Game {
         },
         onBiome: (biome, fromZ) => this.road.addBiomeMarker(biome, fromZ),
         onDangerAhead: (lanes) => this.hazards.show(lanes, 'jump'),
-        onImpact: (x, z) => {
+        onImpact: (x, z, type) => {
+          if (type === 'wreck') {
+            // Bom cướp ném nổ trúng xe ngược chiều
+            this.fx.explosion(x, 0.5, z);
+            this.audio.playExplosion();
+            if (Math.abs(this.player.z - z) < 90) this.shakeTimer = Math.max(this.shakeTimer, 0.18);
+            return;
+          }
           // Cột điện / biển đổ chạm đất: tia điện + bụi + rung nhẹ
           this.fx.electric(x + 2.5, 1.2, z, 22);
           this.fx.dust(x, 0.3, z, 12);
@@ -714,6 +723,7 @@ export class Game {
     this.autopilot.reset();
     this.reviveOffer.hide();
     this.sabotage.reset();
+    this.street.reset();
     this.hazards.clear();
     this.fx.clear();
 
@@ -912,6 +922,9 @@ export class Game {
     this.speed = 0;
     this.shakeTimer = COLLISION.CAMERA_SHAKE_DURATION;
     this.fx.sparks(this.player.x, this.player.y + 0.5, this.player.z - 0.8, 30, -1);
+    // Đồ ném (phóng lợn, bom...) đã trúng thì biến mất, không nằm thừa trong cảnh
+    this.projectiles.clearAll();
+    this.hazards.clear();
     this.input.setEnabled(false);
     this.hud.setVisible(false);
     this.audio.playCrashMusic();
@@ -1035,6 +1048,10 @@ export class Game {
 
     this.state.transition(reason === 'win' ? 'Win' : 'GameOver');
     this.hud.setVisible(false);
+    if (reason !== 'win') {
+      this.projectiles.clearAll();
+      this.segments.hideObstaclesNear(this.player.z, 6);
+    }
     this.cutscenes.startTableau(reason === 'win' ? 'win' : 'lose', this.cutsceneCtx());
     this.screens.showResult(summary, {
       mode: this.mode,
@@ -1060,7 +1077,12 @@ export class Game {
     if (!ev) return;
     if (ev.phase === 'warn') {
       // Phase 2: bom nổ trúng cột điện → cột đổ; tạm hoãn đợt ném kế tiếp để không chặn kín đường
-      if (p2) this.projectiles.holdOff(PHASE_2.SABOTAGE_HOLD_SEC);
+      if (p2) {
+        this.projectiles.holdOff(PHASE_2.SABOTAGE_HOLD_SEC);
+        this.street.holdOff(PHASE_2.SABOTAGE_HOLD_SEC);
+      }
+      // Cướp tông vào công trình: xe loạng choạng
+      this.thief.stagger();
       // Cướp vung tay phá: chấm than nháy 3 lần đúng chỗ sắp đổ + biển cách né trên làn
       this.thief.playThrow();
       this.audio.playThrow();
@@ -1073,6 +1095,24 @@ export class Game {
     this.fx.debris(ev.impactX, 2.2, ev.z, 16, 0x9ca3af, 1.1);
     this.fx.dust(ev.impactX, 1.0, ev.z, 10);
     this.fx.sparks(ev.impactX, 2.5, ev.z, 12);
+  }
+
+  /** Pha ném đồ: xe ngược chiều bị bom mất lái chặn 2 làn / người dân sang đường */
+  private updateStreetEvents(dt: number): void {
+    const canAct =
+      this.state.is('Playing') &&
+      this.phase.isThrowPhase &&
+      !this.buffs.isCsgtActive &&
+      this.projectiles.activeCount === 0;
+    const ev = this.street.update(dt, canAct, this.player.lane, this.player.z, this.speed, this.rng, this.segments);
+    if (!ev) return;
+    this.projectiles.holdOff(PHASE_2.WRECK_HOLD_SEC);
+    // Người sang đường: biển cảnh báo hiện khi họ bước ra (hook onCrossTrigger)
+    if (ev.kind === 'crosser') return;
+    this.thief.playThrow();
+    this.audio.playThrow();
+    this.hazards.markAt(ev.lanes, ev.z, 'lane');
+    this.hazards.show(ev.lanes, 'lane');
   }
 
   private update(dt: number): void {
@@ -1208,6 +1248,7 @@ export class Game {
       speed: this.speed,
     });
     this.updateSabotage(dt);
+    this.updateStreetEvents(dt);
     this.hazards.update(dt, this.player.z, this.player.y);
     this.thief.update(
       dt,
@@ -1256,11 +1297,16 @@ export class Game {
         },
         onThrow: (type, lanes) => {
           this.thief.playThrow();
-          this.hazards.show(lanes, type === 'nails' ? 'jump' : 'lane');
+          // Túi đinh / két bia: nhảy qua được → biển NHẢY; bom / phóng lợn: biển NÉ
+          this.hazards.show(lanes, isJumpableThrow(type) ? 'jump' : 'lane');
           if (type === 'rocket') this.audio.playRocket();
           else this.audio.playThrow();
         },
         groundAt: (x, z) => this.segments.groundHeightAt(x, z),
+        dropObstacle: (type, lane, z) =>
+          type === 'barrel'
+            ? this.segments.spawnThrownObstacle('rollingBarrel', lane, z, PHASE_2.BARREL_ROLL_SPEED)
+            : this.segments.spawnThrownObstacle('sandbags', lane, z),
         truckNear: (lane, z) => this.segments.truckNear(lane, z, 16),
         onExplode: (x, z) => {
           this.fx.explosion(x, 0.2, z);

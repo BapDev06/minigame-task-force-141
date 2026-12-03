@@ -94,6 +94,26 @@ export const PHASE_2 = {
   VOLLEY_STAGGER_SEC: 0.08,
   /** Cột điện đổ ở Phase 2: tạm ngưng ném trong khoảng này để không chồng lên đợt ném (giây) */
   SABOTAGE_HOLD_SEC: 2.8,
+  /**
+   * Xe ngược chiều mất lái: cướp ném bom trúng 1 xe đang lao tới, xe xoay ngang chặn 2 làn, chừa 1 làn.
+   * Lần đầu sau WRECK_FIRST_SEC, rồi cách nhau ngẫu nhiên MIN–MAX giây.
+   */
+  WRECK_FIRST_SEC: 7,
+  WRECK_INTERVAL_MIN: 9,
+  WRECK_INTERVAL_MAX: 14,
+  /** Sinh xe cách người chơi (giây chạy) */
+  WRECK_LEAD_SEC: 2.8,
+  /** Xe chạy ngược chiều tới (m/s) trước khi trúng bom */
+  WRECK_ONCOMING_SPEED: 9,
+  WRECK_DRIVE_SEC: 0.6,
+  /** Thời gian xoay ngang trượt tới chỗ dừng */
+  WRECK_SPIN_SEC: 0.7,
+  /** Sau khi xe mất lái: tạm ngưng ném để không chồng lên nhau (giây) */
+  WRECK_HOLD_SEC: 3.2,
+  /** Sự kiện đường phố: tỉ lệ là người sang đường (còn lại là xe ngược chiều mất lái) */
+  STREET_CROSSER_CHANCE: 0.4,
+  /** Thùng phi cướp hất xuống lăn về phía người chơi (m/s) */
+  BARREL_ROLL_SPEED: 6,
   DOUBLE_THROW_DELAY: 0.45,
   /** Thời gian cảnh báo trước khi bom nổ / súng bắn (giây) */
   BOMB_WARN_SEC: 1.2,
@@ -529,6 +549,38 @@ export const OBSTACLES = {
     multiLane: true,
   },
   // Ô tô con 4 chỗ (đổi làn)
+  // Đồ cướp hất xuống đường ở pha ném: thùng phi lăn về phía người chơi / bao cát (đều nhảy qua)
+  rollingBarrel: {
+    avoid: 'jump',
+    width: 1.5,
+    height: 0.66,
+    length: 0.7,
+    yBottom: 0,
+    color: 0x2563eb,
+    accentColor: 0xf5d90a,
+    multiLane: false,
+  },
+  sandbags: {
+    avoid: 'jump',
+    width: 1.7,
+    height: 0.62,
+    length: 0.75,
+    yBottom: 0,
+    color: 0xb79a6a,
+    accentColor: 0x8b7146,
+    multiLane: false,
+  },
+  // Xe ngược chiều bị cướp ném bom mất lái: nằm ngang chặn 2 làn (chỉ sinh động ở pha ném đồ)
+  wreck: {
+    avoid: 'lane',
+    width: 1.7,
+    height: 1.42,
+    length: 1.9,
+    yBottom: 0,
+    color: 0xe5e7eb,
+    accentColor: 0xff2a1f,
+    multiLane: true,
+  },
   sedan: {
     avoid: 'lane',
     width: 1.62,

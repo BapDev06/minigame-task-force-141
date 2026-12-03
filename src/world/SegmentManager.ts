@@ -455,7 +455,7 @@ export class SegmentManager {
       for (let i = 0; i < count; i++) {
         const localZ = m.z + i * MONEY.TRAIL_SPACING;
         if (localZ > data.length - 4) break;
-        const safeY = this.resolveSafeMoneyY(m.lane, localZ, data.obstacles);
+        const safeY = this.resolveSafeMoneyY(m.lane, localZ, this.suppressObstacles ? [] : data.obstacles);
         if (safeY === null) continue;
         const p = this.acquirePickup();
         p.activate(this.pickupAssets, m.kind, worldX, safeY, startZ - localZ);
@@ -472,7 +472,7 @@ export class SegmentManager {
         const distAhead = Math.max(0, timing.playerZ - worldZ);
         const chosenBuff = this.buffResolver.pickBuffForSlot(timing.elapsed + distAhead / refSpeed);
         if (!chosenBuff) continue;
-        const y = this.resolveSafeMoneyY(slot.lane, slot.z, data.obstacles);
+        const y = this.resolveSafeMoneyY(slot.lane, slot.z, this.suppressObstacles ? [] : data.obstacles);
         const b = this.acquireBuffPickup();
         b.activate(this.buffAssets, chosenBuff, LaneSystem.laneToX(slot.lane), worldZ, y !== null && y > 1.5 ? y - MONEY.GROUND_Y : 0);
         this.attachToTruck(b, slot.lane, worldZ, obstacles);
@@ -572,10 +572,32 @@ export class SegmentManager {
   }
 
   /** Vật cản động do cướp thả (cột điện đổ / thùng phuy) */
-  spawnDynamicObstacle(type: ObstacleType, lanes: LaneIndex[], worldZ: number, falling: boolean, fallSide: -1 | 1 = -1, holdSec = 0): void {
+  spawnDynamicObstacle(type: ObstacleType, lanes: LaneIndex[], worldZ: number, falling: boolean, fallSide: -1 | 1 = -1, holdSec = 0, wreck = false): void {
     const obs = this.acquireObstacle(type, lanes.length);
-    obs.activate(lanes, worldZ, { falling, fallSide, holdSec });
+    obs.activate(lanes, worldZ, { falling, fallSide, holdSec, wreck });
     this.looseObstacles.push(obs);
+  }
+
+  /** Đồ cướp hất xuống đường (thùng phi lăn / bao cát) ở pha ném */
+  spawnThrownObstacle(type: ObstacleType, lane: LaneIndex, worldZ: number, roll = 0): void {
+    const obs = this.acquireObstacle(type, 1);
+    obs.activate([lane], worldZ, { toss: true, roll });
+    this.looseObstacles.push(obs);
+  }
+
+  /** Người đi bộ sang đường (từ lề `enter` bước vào làn `lane` khi người chơi tới gần) */
+  spawnCrosser(lane: LaneIndex, worldZ: number, enter: 'left' | 'right'): void {
+    const obs = this.acquireObstacle('pedestrian', 1);
+    obs.activate([lane], worldZ, { enter });
+    this.looseObstacles.push(obs);
+  }
+
+  /** Cảnh thua: ẩn vật cản quanh chỗ ngã (không để vật đè lên chiến sĩ đứng trong cảnh nền) */
+  hideObstaclesNear(z: number, radius: number): void {
+    for (const obs of this.activeObstacles) {
+      if (obs.spec.avoid === 'none' || obs.type === 'overpassPillar') continue;
+      if (Math.abs(obs.worldZ - z) < radius + obs.spec.length / 2) obs.group.visible = false;
+    }
   }
 
   /** Có xe tải trên làn `lane` quanh z (± nửa thân xe + margin) không */

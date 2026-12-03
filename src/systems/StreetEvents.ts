@@ -1,0 +1,56 @@
+import { PHASE_2 } from '../config';
+import type { Rng } from '../core/Rng';
+import type { LaneIndex } from '../world/LaneSystem';
+import type { SegmentManager } from '../world/SegmentManager';
+
+export interface StreetEvent {
+  kind: 'wreck' | 'crosser';
+  /** Làn bị chặn */
+  lanes: LaneIndex[];
+  /** Vị trí (gần đúng) chỗ bị chặn — để đặt biển cảnh báo */
+  z: number;
+}
+
+/**
+ * Sự kiện đường phố ở pha ném đồ (Casual Phase 2 / Endless Áp sát), xen giữa các đợt ném:
+ * - Xe ngược chiều: cướp ném bom trúng xe đang lao tới → xe mất lái xoay ngang chặn 2 làn, chừa 1 làn.
+ * - Người dân sang đường: đứng chờ ở lề rồi bước ra chặn làn sát lề (tận dụng cơ chế người đi bộ cũ).
+ */
+export class StreetEvents {
+  private timer: number = PHASE_2.WRECK_FIRST_SEC;
+
+  reset(): void {
+    this.timer = PHASE_2.WRECK_FIRST_SEC;
+  }
+
+  /** Lùi lần kế tiếp ít nhất `sec` giây (nhường chỗ cho sự kiện khác) */
+  holdOff(sec: number): void {
+    this.timer = Math.max(this.timer, sec);
+  }
+
+  update(dt: number, canAct: boolean, playerLane: LaneIndex, playerZ: number, speed: number, rng: Rng, segments: SegmentManager): StreetEvent | null {
+    if (!canAct) return null;
+    this.timer -= dt;
+    if (this.timer > 0) return null;
+    this.timer = rng.range(PHASE_2.WRECK_INTERVAL_MIN, PHASE_2.WRECK_INTERVAL_MAX);
+    const lead = Math.max(14, speed) * PHASE_2.WRECK_LEAD_SEC;
+
+    if (rng.next() < PHASE_2.STREET_CROSSER_CHANCE) {
+      // Người bước ra làn sát lề phía mình (ưu tiên làn người chơi đang đứng nếu đó là làn lề)
+      const lane: LaneIndex = playerLane === 1 ? (rng.next() < 0.5 ? 0 : 2) : playerLane;
+      segments.spawnCrosser(lane, playerZ - lead, lane === 0 ? 'left' : 'right');
+      return { kind: 'crosser', lanes: [lane], z: playerZ - lead };
+    }
+
+    // Cặp làn bị chặn luôn chứa làn người chơi đang đứng
+    const pairs: LaneIndex[][] = [
+      [0, 1],
+      [1, 2],
+    ];
+    const lanes = rng.pick(pairs.filter((p) => p.includes(playerLane)));
+    const z = playerZ - lead;
+    segments.spawnDynamicObstacle('wreck', lanes, z, false, -1, 0, true);
+    const travel = PHASE_2.WRECK_ONCOMING_SPEED * (PHASE_2.WRECK_DRIVE_SEC + PHASE_2.WRECK_SPIN_SEC / 4);
+    return { kind: 'wreck', lanes, z: z + travel };
+  }
+}

@@ -90,6 +90,8 @@ export class Pickup {
   private readonly kindMeshes = new Map<MoneyKind, THREE.Object3D>();
   /** Bản sao cọc tiền hiện ra khi đang Nhân đôi tiền */
   private readonly twinMeshes = new Map<MoneyKind, THREE.Object3D>();
+  /** Độ dày 1 cọc tiền (đo 1 lần theo loại) để chồng cọc thứ 2 lên trên */
+  private readonly stackHeight = new Map<MoneyKind, number>();
   /** 0 → 1: tiến trình tách đôi (hoạt ảnh bật nảy) */
   private split = 0;
   readonly hitbox = new THREE.Box3();
@@ -163,10 +165,20 @@ export class Pickup {
     const t = this.split;
     const c = 2.2;
     const e = t <= 0 ? 0 : 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2);
-    main.position.x = -0.26 * e;
-    twin.position.x = 0.26 * e;
+    // Cọc thứ 2 bật lên chồng đúng trên cọc gốc (xếp dọc như cọc tiền)
+    let h = this.stackHeight.get(this.kind);
+    if (h === undefined) {
+      main.updateWorldMatrix(true, true);
+      const box = new THREE.Box3().setFromObject(main);
+      const sy = this.mesh.scale.y || 1;
+      h = Math.max(0.08, ((box.max.y - box.min.y) / sy) * 0.92);
+      this.stackHeight.set(this.kind, h);
+    }
+    main.position.x = 0;
+    twin.position.x = 0;
+    twin.position.y = main.position.y + h * e;
     twin.visible = t > 0.01;
-    twin.scale.setScalar(Math.max(0.001, e));
+    twin.scale.setScalar(Math.max(0.001, Math.min(1, t * 3)));
   }
 
   /** Xoay tròn & nhấp nhô mượt mỗi frame; doubled = đang Nhân đôi tiền (tách thành 2 cọc) */

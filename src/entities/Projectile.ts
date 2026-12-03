@@ -6,7 +6,15 @@ import type { Rng } from '../core/Rng';
 import type { Player } from './Player';
 import { LaneSystem, type LaneIndex } from '../world/LaneSystem';
 
-export type ProjectileType = 'bomb' | 'rocket' | 'nails' | 'crate';
+export type ProjectileType = 'bomb' | 'rocket' | 'nails' | 'crate' | 'barrel' | 'sandbag';
+
+/** Đồ hất xuống thành vật cản thật trên đường (không bay như đạn) */
+const DROP_TYPES: readonly ProjectileType[] = ['barrel', 'sandbag'];
+
+/** Đồ nhảy qua được */
+export function isJumpableThrow(type: ProjectileType): boolean {
+  return type === 'nails' || type === 'crate' || type === 'barrel' || type === 'sandbag';
+}
 
 /** Thời gian cướp quay lại vung tay trước khi đồ rời tay (cảnh báo hiện trước) */
 const WINDUP_SEC = 0.35;
@@ -72,6 +80,8 @@ export interface ProjectileContext {
   onExplode?: (x: number, z: number) => void;
   /** Độ cao mặt đỡ (nóc xe tải) tại (x, z) — bom rơi lên nóc xe thì nổ ở đó */
   groundAt?: (x: number, z: number) => number;
+  /** Cướp hất thùng phi / bao cát xuống làn `lane` tại z (thành vật cản trên đường) */
+  dropObstacle?: (type: ProjectileType, lane: LaneIndex, z: number) => void;
   /** Có xe tải che khuất quanh (làn, z) không — tránh ném đồ ngay sau thùng xe */
   truckNear?: (lane: LaneIndex, z: number) => boolean;
 }
@@ -171,7 +181,7 @@ export class ProjectileManager {
     const out: ProjectileThreat[] = [];
     for (const it of this.items) {
       if (it.state === 'done' || (it.state === 'lob' && it.type !== 'bomb')) continue;
-      const kind = it.type === 'nails' || it.type === 'crate' ? 'jump' : 'lane';
+      const kind = isJumpableThrow(it.type) ? 'jump' : 'lane';
       out.push({ lanes: it.lanes, z: it.worldZ, kind });
     }
     for (const p of this.pending) out.push({ lanes: p.lanes, z: -1e9, kind: 'lane' });
@@ -262,8 +272,8 @@ export class ProjectileManager {
       [lanes[i], lanes[j]] = [lanes[j], lanes[i]];
     }
     const triple = rng.next() < (late ? PHASE_2.VOLLEY_TRIPLE_CHANCE_LATE : PHASE_2.VOLLEY_TRIPLE_CHANCE);
-    const any: ProjectileType[] = ['bomb', 'rocket', 'nails', 'crate', 'bomb'];
-    const jumpable: ProjectileType[] = ['nails', 'crate'];
+    const any: ProjectileType[] = ['bomb', 'rocket', 'nails', 'crate', 'bomb', 'barrel', 'sandbag'];
+    const jumpable: ProjectileType[] = ['nails', 'crate', 'barrel', 'sandbag'];
     if (!triple) {
       // làn trống: khác làn người chơi nếu được
       const freeIdx = lanes.findIndex((l) => l !== player.lane);
@@ -281,6 +291,10 @@ export class ProjectileManager {
   }
 
   private spawn(type: ProjectileType, lanes: LaneIndex[], ctx: ProjectileContext): void {
+    if (DROP_TYPES.includes(type)) {
+      ctx.dropObstacle?.(type, lanes[0], ctx.thiefZ + 3);
+      return;
+    }
     const mesh = new THREE.Group();
     const playerZ = ctx.player.z;
     const minLane = lanes[0];

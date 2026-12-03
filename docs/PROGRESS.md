@@ -365,3 +365,17 @@ Hai bên cùng làm Phase 7. Nền giữ bản của nhánh này (đã có đủ
 - Hết Phase 2 sang 3 dùng CS3 "thế giới vẫn chạy" (đợt 6).
 
 **Giả định**: Endless nhịp Áp sát cũng theo cơ chế mới cho thống nhất.
+
+### Đợt 8: Cảnh kết mới, Phase 2 đa dạng, cảnh thua (2026-12-03)
+- Cảnh kết (CS4) viết lại liền mạch với Phase 3: (1) vẫn chạy song song, nhát gậy cuối quay chậm + chớp trắng → (2) cướp mất lái, xe đổ nghiêng trượt tóe lửa, người văng về trước, bao tiền bung → (3) CSHS trượt ngang chặn đầu (vệt đèn hậu) → (4) xuống xe "Nằm im!", gọi bộ đàm, chi viện hú còi ập tới (BẮT GỌN!) → voucher → quầy MPC. Cả đoạn diễn ra phía trước điểm thắng (gốc B = oz − 12,8; cảnh nền kết quả dùng cùng gốc).
+- Không hiện tên/tiêu đề giai đoạn: bỏ tiêu đề "GIAI ĐOẠN 2/3", "TRUY ĐUỔI!" trong cutscene; đồng hồ HUD chỉ hiện mm:ss (Endless: "VÒNG n · mm:ss").
+- Phase 2:
+  - Biển cảnh báo: két bia cũng hiện NHẢY (trước đó hiện NÉ nên đợt 3 món trông như không có đường thoát).
+  - Đồ ném mới: thùng phi lăn về phía người chơi (`rollingBarrel`), bao cát (`sandbags`) — cướp hất xuống thành vật cản thật, đều nhảy qua được.
+  - Sự kiện đường phố (`StreetEvents`, xen giữa các đợt ném): xe ngược chiều bị cướp ném bom mất lái xoay ngang chặn 2 làn (luôn gồm làn đang đứng, chừa 1 làn) hoặc người dân sang đường bước ra làn sát lề (tận dụng cơ chế người đi bộ cũ).
+  - Không có vật cản segment thì tiền nằm sát mặt đường (không còn lơ lửng chỗ vật cản cũ).
+- Cướp tông công trình (cột điện…): xe loạng choạng, người chúi về trước rồi mới lấy lại thăng bằng (mọi chế độ).
+- Cảnh thua: đồ ném biến mất khi trúng; vật cản quanh chỗ ngã ẩn đi trong cảnh nền; chiến sĩ khom lưng cúi đầu, lắc đầu tiếc nuối sau mỗi tiếng thở dài.
+- Nhân đôi tiền: cọc thứ 2 bật lên chồng dọc trên cọc gốc (như cọc tiền) thay vì tách ngang.
+
+**Cần test máy thật**: nhịp sự kiện đường phố (`PHASE_2.WRECK_*`, `STREET_CROSSER_CHANCE`), tốc độ thùng phi lăn, góc máy cảnh kết, hướng cúi đầu của dáng tiếc nuối.
