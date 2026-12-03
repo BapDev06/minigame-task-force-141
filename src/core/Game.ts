@@ -34,6 +34,7 @@ import { updateOutlines } from '../systems/HighlightOutline';
 import { HazardWarning } from '../systems/HazardWarning';
 import { AutoPilot } from '../systems/AutoPilot';
 import { ThiefSabotage } from '../systems/ThiefSabotage';
+import { PerfGovernor } from '../systems/PerfGovernor';
 import { StreetEvents } from '../systems/StreetEvents';
 import { CasualMode } from '../modes/CasualMode';
 import { EndlessMode } from '../modes/EndlessMode';
@@ -132,11 +133,13 @@ export class Game {
   private debugTimer = 0;
 
   private readonly unsubscribers: Array<() => void> = [];
+  /** Tự hạ đồ hoạ khi FPS thấp */
+  private readonly perf = new PerfGovernor();
 
   private getTargetPixelRatio(): number {
     const dpr = window.devicePixelRatio || 1;
     const settings = Storage.getSettings();
-    if (settings.quality === 'low') return 1;
+    if (settings.quality === 'low' || this.perf.level >= 2) return 1;
     const isCoarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
     const cap = isCoarsePointer ? 1.5 : RENDER.MAX_PIXEL_RATIO;
     return Math.min(dpr, cap);
@@ -566,15 +569,15 @@ export class Game {
   private applySettings(settings: Readonly<SaveSettings>): void {
     this.audio.setMuted(settings.muted);
     this.renderer.setPixelRatio(this.getTargetPixelRatio());
-    this.graphics.apply(settings);
+    this.graphics.apply(this.perf.adjust(settings));
     this.applyQualityProfile(settings);
     this.onResize();
   }
 
   /** Mức đồ họa Thấp: bớt hạt, bớt người đi đường, tắt đèn động phụ cho đỡ giật */
   private applyQualityProfile(settings: Readonly<SaveSettings>): void {
-    const low = settings.quality === 'low';
-    this.fx.densityScale = low ? 0.4 : 1;
+    const low = settings.quality === 'low' || this.perf.level >= 3;
+    this.fx.densityScale = low ? 0.4 : this.perf.level >= 1 ? 0.7 : 1;
     this.crowd.setActiveCount(low ? 4 : 10);
     this.thief.setDynamicLight(!low);
   }
@@ -775,6 +778,21 @@ export class Game {
   }
 
   private readonly hitWords = ['BỐP!', 'CHÁT!', 'BỐP!', 'BỤP!', 'BINH!'];
+  /** Câu kêu la của tên cướp khi bị đánh (Phase 3) */
+  private readonly thiefOuch = [
+    'Ui da! Đau quá anh ơi!',
+    'Tha em đi mà!!',
+    'Em lạy anh, em chừa rồi!',
+    'Á á á! Nhẹ tay thôi!',
+    'Em trả tiền lại liền mà!!',
+    'Mẹ ơi cứu con!!',
+    'Đừng đánh mặt, mai em đi phỏng vấn!',
+    'Em mới đi cướp lần đầu thôi!',
+    'Oái! Cái mông của em!',
+    'Huhu... em biết lỗi rồi!',
+  ];
+  private ouchCooldown = 0;
+  private lastOuch = -1;
 
   /** Phase 3: mỗi lần chạm, CSHS vung gậy baton đánh trúng tên cướp chạy bên cạnh */
   private triggerPhase3Tap(): void {
@@ -791,7 +809,17 @@ export class Game {
     const v = new THREE.Vector3(tx, 1.9, tz).project(this.camera);
     if (v.z < 1) {
       const word = this.hitWords[Math.floor(Math.random() * this.hitWords.length)];
-      this.hud.hitPop(((v.x + 1) / 2) * window.innerWidth, ((1 - v.y) / 2) * window.innerHeight, word);
+      const sx = ((v.x + 1) / 2) * window.innerWidth;
+      const sy = ((1 - v.y) / 2) * window.innerHeight;
+      this.hud.hitPop(sx, sy, word);
+      // Cứ vài nhát lại kêu la 1 câu (không lặp câu vừa nói)
+      if (this.ouchCooldown <= 0) {
+        let i = Math.floor(Math.random() * this.thiefOuch.length);
+        if (i === this.lastOuch) i = (i + 1) % this.thiefOuch.length;
+        this.lastOuch = i;
+        this.hud.showThiefBubbleAt(sx, sy - 40, this.thiefOuch[i], 1.3);
+        this.ouchCooldown = 1.1;
+      }
     }
   }
 
@@ -1179,6 +1207,7 @@ export class Game {
     if (!this.state.is('Playing')) return;
 
     this.speed = this.phase.currentSpeed * this.buffs.speedMultiplier * this.player.stunSpeedFactor;
+    this.ouchCooldown -= dt;
     this.audio.updateEngine(this.speed, true, dt, this.phase.currentPhase >= 2);
 
     // 2. Cập nhật người chơi
@@ -1389,6 +1418,11 @@ export class Game {
   }
 
   private render(alpha: number): void {
+    // Máy yếu: tự hạ đồ hoạ từng nấc khi FPS tụt lúc đang chơi (giữ nguyên lối chơi)
+    if (this.perf.sample(performance.now(), this.state.is('Playing'))) {
+      this.applySettings(Storage.getSettings());
+      if (this.isDebug) console.info('[perf] hạ đồ hoạ xuống nấc', this.perf.level);
+    }
     this.weather.update(this.loop.lastFrameDelta, this.camera);
     const isRollingCutscene =
       this.state.is('Cutscene') &&

@@ -249,6 +249,8 @@ export class Player {
   }
 
   /** Vung gậy 1 nhát (gọi mỗi lần chạm ở Phase 3) */
+  private armBone: THREE.Object3D | null | undefined = undefined;
+
   swingBaton(): void {
     this.swingT = 0;
   }
@@ -264,7 +266,11 @@ export class Player {
       return;
     }
     const fox = this.character.foxGroup;
-    const arm = fox.getObjectByName('upper_armR') ?? fox.getObjectByName('upper_arm_R') ?? fox.getObjectByName('upper_armr');
+    // Tìm xương 1 lần rồi nhớ lại (duyệt cây xương mỗi khung hình rất tốn khi bấm liên tục)
+    if (this.armBone === undefined) {
+      this.armBone = fox.getObjectByName('upper_armR') ?? fox.getObjectByName('upper_arm_R') ?? fox.getObjectByName('upper_armr') ?? null;
+    }
+    const arm = this.armBone;
     if (!arm?.parent) return;
     // giơ cao nhanh (0–0,25) → bổ xuống quá đà (0,25–0,55) → thu về
     let angle: number;

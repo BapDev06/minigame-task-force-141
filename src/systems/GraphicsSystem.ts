@@ -50,6 +50,7 @@ export class GraphicsSystem {
 
   /** Áp lại cấu hình (gọi khi người chơi đổi Cài đặt) */
   apply(settings: Readonly<SaveSettings>): void {
+    const prevShadows = this.renderer.shadowMap.enabled;
     this.settings = settings;
     const shadows = this.shadowsOn;
     this.renderer.shadowMap.enabled = shadows;
@@ -60,8 +61,8 @@ export class GraphicsSystem {
       this.sun.shadow.map?.dispose();
       this.sun.shadow.map = null;
     }
-    // Bật/tắt bóng đổ cần biên dịch lại shader
-    this.scene.traverse((o) => {
+    // Bật/tắt bóng đổ cần biên dịch lại shader (đắt: chỉ làm khi thật sự đổi)
+    if (prevShadows !== shadows) this.scene.traverse((o) => {
       const m = (o as THREE.Mesh).material;
       if (!m) return;
       for (const mat of Array.isArray(m) ? m : [m]) mat.needsUpdate = true;

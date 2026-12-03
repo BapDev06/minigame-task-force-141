@@ -1153,3 +1153,11 @@ body,
     opacity: 0;
   }
 }
+
+/* Bong bóng thoại neo theo đầu tên cướp (Phase 3) */
+.thief-bubble.anchored {
+  transform: translate(-50%, -100%);
+  max-width: 62vw;
+  white-space: normal;
+  text-align: center;
+}

@@ -399,3 +399,9 @@ Hai bên cùng làm Phase 7. Nền giữ bản của nhánh này (đã có đủ
 - Cô bán hàng MPC đứng cạnh quầy (không bị quầy che). Cảnh nền thắng ẩn 2 xe (CSHS / cướp đã xuống xe, không còn ngồi trên xe).
 
 **Cần test máy thật**: bố cục trường trong khung hình cảnh nền thắng, hiệu năng khi hiện 7 sinh viên + toà nhà.
+
+### Đợt 12: Tối ưu hiệu năng + cướp kêu la ở Phase 3 (2026-12-03)
+- Tự hạ đồ hoạ (`PerfGovernor`): khi đang chơi mà FPS trung bình 2,5s < 48 thì hạ 1 nấc (nấc 1 tắt bloom/DOF + bớt hạt; nấc 2 độ phân giải 1x; nấc 3 tắt bóng đổ, bớt người đi đường, tắt đèn động phụ). Lối chơi giữ nguyên. Nấc đã hạ lưu `cd141.perfLevel`, lần sau bắt đầu thấp hơn 1 nấc để thử lại. `?debug=1` in log khi hạ nấc.
+- Bỏ ép tính lại layout mỗi lần nhặt tiền / chạm Phase 3 (trước dùng `offsetWidth` để chạy lại animation → giật khi thao tác nhanh): dùng `getAnimations()` chạy lại; chữ BỐP! dùng lại 6 phần tử DOM thay vì tạo mới.
+- Đổi cài đặt chỉ biên dịch lại shader khi bật/tắt bóng đổ thật sự đổi. Xương tay vung gậy tìm 1 lần rồi nhớ.
+- Phase 3: tên cướp kêu la bong bóng thoại cạnh đầu ("Ui da! Đau quá anh ơi!", "Tha em đi mà!!", "Đừng đánh mặt, mai em đi phỏng vấn!"...), mỗi ~1,1s một câu, không lặp câu vừa nói.
