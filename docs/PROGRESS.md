@@ -486,3 +486,18 @@ Còn lại / cần test máy thật:
 - Ảnh chia sẻ: thua thì chụp bằng `PhotoCamera` đặt chéo phía trước nhìn vào CSHS (trước đây chụp khung đang chơi nên bị vật che nửa ảnh); thắng chụp khung cảnh kết. Ẩn khung hitbox debug khi chụp.
 - SEO: thêm keywords, canonical, og:image/og:url/og:locale, twitter card; ảnh `public/og-image.jpg` chụp từ cảnh menu (headless Chrome) + tiêu đề. Đặt `VITE_SITE_URL` lúc build để link ảnh tuyệt đối (Facebook/Zalo cần).
 - Cần test máy thật: mở app Facebook trên iOS/Android, góc chụp ảnh chia sẻ ở nhiều kiểu ngã.
+
+### Đợt 18 — v1.3.0: hiệu năng, ngày/đêm, buff x2 EXP, Phase 3 dễ thở hơn
+- Hiệu năng: "xuất tĩnh" khối dựng bằng code — `StaticBaker.bakeStatic` gộp mesh cùng vật liệu (vật cản, đồn CA, trường, công viên) lúc dựng, giữ riêng phần có hoạt ảnh / có tên. Bỏ model máy hút bụi (không tải `item_vacuum.glb` nữa; file vẫn để trong public/models).
+- Ngày/đêm: `DayNightSystem` (trời, sương, đèn, mặt trời, đèn pha, giảm emissive ban ngày, quét lại vật mới mỗi 1,2 s); nút tròn trong hộp Chọn chế độ; phụ đề cutscene đổi cụm "đêm" (`adaptLineForTime`). Giọng đọc có sẵn chưa đổi theo giờ.
+- Ban đêm: vật cản tự phát sáng nhẹ theo màu/texture (`SelfLight`, chỉ vật liệu Lambert/Phong dựng bằng code); ổ gà xám sáng + viền sáng. Phóng lợn to x1,6, cán cam phát sáng + quầng; đạn to gấp đôi + quầng vàng; vạch ngắm đậm hơn.
+- Buff: x2 EXP (Endless, mọi điểm x2, pity 40 s / 55 s, nâng cấp được); nam châm hút tiền chạy cả khi đang CSGT (sửa bug), màu hồng; khiên CSCĐ nhỏ 70% + sát xe, xe mình lùi 5,2 m.
+- Phase 3: 30 s, cướp giữ làn 1,6–2,8 s, lạng chậm (`THIEF_LANE_SPEED` 4); 2 sao cần còn ≥10 s.
+- Cột điện đổ/gãy chặn 1–2 làn: 2 đầu "|" kéo sát mép làn bị chặn (trước đứng giữa làn trống mà không có va chạm).
+- Tỉ lệ nhân vật `CHARACTER.SIZE` = 0,9. Mời ghé CLB mỗi lần ngã tới khi bấm mở trang.
+- Hướng dẫn: bài 4 dừng hình giới thiệu buff (2 trang), cho chơi thử đủ 4 buff (khiên → nam châm → x2 tiền → CSGT, không chiếu cutscene CSGT); lần đầu vào Endless hiện trang x2 EXP.
+- 17 nhiệm vụ / thành tựu mới (lách sát, điểm 1 ván, từng loại buff, ván ban ngày, quãng Endless, huy hiệu OU, hồi sinh).
+- Emote: NPC đứng xem / sinh viên thỉnh thoảng vuốt tóc 💁 (xoay xương, không cần clip); cảnh kết thêm shot "ABSOLUTE CINEMA" (người xem 2 tay ôm đầu 🤯) sau cú drift, cả 2 bối cảnh.
+- Cài đặt: tỉ lệ render 50–100%, khử răng cưa (tải lại trang), độ sáng 60–160%. Phiên bản 1.3.0 (`npm run version:patch|minor`) hiện ở góc menu + cuối Cài đặt.
+- Đã tự kiểm: tsc, eslint, validate segments, build; chạy headless menu → bật ngày → Endless (hộp x2 EXP, buff) không lỗi console.
+- Cần test máy thật: dáng tay vuốt tóc / ôm đầu (xoay xương chưa xem được trong headless), khung hình shot ABSOLUTE CINEMA, FPS sau khi gộp mesh, độ khó Phase 3 mới.
