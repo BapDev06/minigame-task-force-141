@@ -2,7 +2,26 @@
  * Nhiệm vụ hằng ngày & thành tựu (chỉnh nội dung / phần thưởng tại đây).
  * `stat` là chỉ số của 1 ván (RunStats); `agg` = 'sum' cộng dồn, 'max' lấy cao nhất.
  */
-export type RunStatKey = 'runs' | 'distance' | 'money' | 'dodges' | 'truckSurfs' | 'buffs' | 'csgt' | 'wins' | 'threeStars' | 'loop' | 'revives';
+export type RunStatKey =
+  | 'runs'
+  | 'distance'
+  | 'money'
+  | 'dodges'
+  | 'truckSurfs'
+  | 'buffs'
+  | 'csgt'
+  | 'wins'
+  | 'threeStars'
+  | 'loop'
+  | 'revives'
+  | 'nearMisses'
+  | 'score'
+  | 'cscd'
+  | 'vacuum'
+  | 'expBuffs'
+  | 'badges'
+  | 'dayRuns'
+  | 'endlessDist';
 
 export interface MissionDef {
   id: string;
@@ -25,6 +44,14 @@ export const DAILY_POOL: readonly MissionDef[] = [
   { id: 'd_csgt', text: 'Gọi CSGT dọn đường {n} lần', stat: 'csgt', agg: 'sum', target: 2, reward: 200_000 },
   { id: 'd_catch', text: 'Bắt gọn cướp {n} lần (Thường)', stat: 'wins', agg: 'sum', target: 1, reward: 500_000 },
   { id: 'd_loop', text: 'Đạt vòng {n} ở Endless', stat: 'loop', agg: 'max', target: 3, reward: 400_000 },
+  { id: 'd_near', text: 'Lách sát {n} lần', stat: 'nearMisses', agg: 'sum', target: 20, reward: 250_000 },
+  { id: 'd_score', text: 'Đạt {n} điểm trong 1 ván', stat: 'score', agg: 'max', target: 5_000, reward: 300_000 },
+  { id: 'd_cscd', text: 'Nhặt khiên CSCĐ {n} lần', stat: 'cscd', agg: 'sum', target: 3, reward: 200_000 },
+  { id: 'd_vacuum', text: 'Bật máy hút bụi {n} lần', stat: 'vacuum', agg: 'sum', target: 2, reward: 200_000 },
+  { id: 'd_exp', text: 'Ăn x2 EXP {n} lần (Endless)', stat: 'expBuffs', agg: 'sum', target: 2, reward: 300_000 },
+  { id: 'd_day', text: 'Chơi {n} ván ban ngày', stat: 'dayRuns', agg: 'sum', target: 2, reward: 150_000 },
+  { id: 'd_endless', text: 'Chạy {n} m trong 1 ván Endless', stat: 'endlessDist', agg: 'max', target: 3_000, reward: 350_000 },
+  { id: 'd_badge', text: 'Nhặt {n} huy hiệu OU (Thường)', stat: 'badges', agg: 'sum', target: 3, reward: 300_000 },
 ];
 
 export const DAILY_COUNT = 3;
@@ -42,4 +69,12 @@ export const ACHIEVEMENTS: readonly MissionDef[] = [
   { id: 'a_csgt_10', text: 'Gọi CSGT dọn đường {n} lần', stat: 'csgt', agg: 'sum', target: 10, reward: 500_000 },
   { id: 'a_loop_5', text: 'Đạt vòng {n} ở Endless', stat: 'loop', agg: 'max', target: 5, reward: 1_500_000 },
   { id: 'a_loop_10', text: 'Đạt vòng {n} ở Endless', stat: 'loop', agg: 'max', target: 10, reward: 5_000_000 },
+  { id: 'a_runs_50', text: 'Xuất kích {n} ván', stat: 'runs', agg: 'sum', target: 50, reward: 1_000_000 },
+  { id: 'a_near_200', text: 'Lách sát {n} lần', stat: 'nearMisses', agg: 'sum', target: 200, reward: 1_000_000 },
+  { id: 'a_score_20k', text: 'Đạt {n} điểm trong 1 ván', stat: 'score', agg: 'max', target: 20_000, reward: 2_000_000 },
+  { id: 'a_buff_100', text: 'Nhặt {n} buff', stat: 'buffs', agg: 'sum', target: 100, reward: 1_500_000 },
+  { id: 'a_exp_20', text: 'Ăn x2 EXP {n} lần', stat: 'expBuffs', agg: 'sum', target: 20, reward: 1_500_000 },
+  { id: 'a_badges_5', text: 'Gom đủ {n} huy hiệu OU trong 1 ván', stat: 'badges', agg: 'max', target: 5, reward: 2_000_000 },
+  { id: 'a_endless_10k', text: 'Chạy {n} m trong 1 ván Endless', stat: 'endlessDist', agg: 'max', target: 10_000, reward: 3_000_000 },
+  { id: 'a_revive_10', text: 'Hồi sinh {n} lần', stat: 'revives', agg: 'sum', target: 10, reward: 800_000 },
 ];

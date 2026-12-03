@@ -54,6 +54,10 @@ import { UiSound } from '../ui/kit';
 import { MissionSystem } from '../systems/MissionSystem';
 import { ReviveOffer, clubUrl } from '../ui/ReviveOffer';
 import { PhotoCamera } from '../systems/PhotoCamera';
+import { BUFF_GUIDE_PAGES, EXP_GUIDE_PAGES, buffGuidePanel } from '../ui/BuffGuide';
+
+/** Thứ tự buff cho chơi thử trong màn hướng dẫn */
+const TUTORIAL_BUFFS: readonly BuffType[] = ['cscd', 'vacuum', 'double', 'csgt'];
 import { DayNightSystem } from '../systems/DayNightSystem';
 import { Road } from '../world/Road';
 import { SegmentManager } from '../world/SegmentManager';
@@ -117,7 +121,9 @@ export class Game {
   /** Đã dùng lượt hồi sinh của ván này chưa */
   private reviveUsed = false;
   /** Chỉ số của ván (nhiệm vụ / thành tựu) */
-  private runCounters = { truckSurfs: 0, buffs: 0, csgt: 0, revives: 0 };
+  private tutorialBuffIdx = 0;
+  private tutorialGuideShown = false;
+  private runCounters = { truckSurfs: 0, buffs: 0, csgt: 0, revives: 0, cscd: 0, vacuum: 0, exp: 0 };
   /** Hệ số thời gian sau khi chơi tiếp (0,1 → 1) */
   private resumeScale = 1;
   /** Ván hiện tại do bot tự chơi (không tính điểm) */
@@ -431,7 +437,8 @@ export class Game {
       (ctx) => (this.tutorial.active ? this.tutorial.picker(ctx) : this.modeStrategy.segmentPicker(ctx)),
       {
         pickBuffForSlot: (slotEtaSec) => {
-          if (this.tutorial.active) return 'cscd';
+          // Hướng dẫn: lần lượt cho chơi thử từng buff (không có x2 EXP vì chỉ ở Endless)
+          if (this.tutorial.active) return TUTORIAL_BUFFS[this.tutorialBuffIdx++ % TUTORIAL_BUFFS.length];
           if (this.mode === 'casual' && this.phase.currentPhase === 3) return null;
           return this.buffs.pickBuffForSlot(slotEtaSec);
         },
@@ -491,7 +498,7 @@ export class Game {
     UiSound.stamp = () => this.audio.playStamp();
     UiSound.coin = () => this.audio.playMoney();
     this.screens = new Screens(this.container, {
-      onStart: (mode) => this.startRun(mode),
+      onStart: (mode) => this.startWithGuide(mode),
       onTutorial: () => this.startTutorial(),
       onRetry: () => this.startRun(this.mode),
       onBackToMenu: () => this.showMenu(),
@@ -727,7 +734,40 @@ export class Game {
   }
 
   /** Màn hướng dẫn: đường bài học riêng, tốc độ cố định, bất tử, không lưu điểm/tiền */
+  /** Lần đầu vào Endless: giới thiệu buff x2 EXP (chỉ có ở Endless) rồi mới chạy */
+  private startWithGuide(mode: GameMode): void {
+    if (mode !== 'endless' || Storage.hasSeenExpGuide()) {
+      this.startRun(mode);
+      return;
+    }
+    this.screens.modal.open(
+      'BUFF MỚI Ở ENDLESS',
+      buffGuidePanel(EXP_GUIDE_PAGES, () => {
+        Storage.markExpGuideSeen();
+        this.screens.modal.close();
+        this.startRun(mode);
+      }, 'XUẤT PHÁT!'),
+      { dismissible: false },
+    );
+  }
+
+  /** Vào bài 4 của màn hướng dẫn: dừng hình, giới thiệu các buff (2 trang) rồi cho chơi thử */
+  private showTutorialBuffGuide(): void {
+    this.tutorialGuideShown = true;
+    this.loop.pause();
+    this.screens.modal.open(
+      'CÁC BUFF HỖ TRỢ',
+      buffGuidePanel(BUFF_GUIDE_PAGES, () => {
+        this.screens.modal.close();
+        this.loop.resume();
+      }, 'CHƠI THỬ!'),
+      { dismissible: false },
+    );
+  }
+
   private startTutorial(): void {
+    this.tutorialBuffIdx = 0;
+    this.tutorialGuideShown = false;
     this.audio.unlock();
     if (history.state?.cd141 !== 'play') history.pushState({ cd141: 'play' }, '');
     this.mode = 'endless';
@@ -822,7 +862,7 @@ export class Game {
     this.camera.updateProjectionMatrix();
     this.blinkClock = 0;
     this.reviveUsed = false;
-    this.runCounters = { truckSurfs: 0, buffs: 0, csgt: 0, revives: 0 };
+    this.runCounters = { truckSurfs: 0, buffs: 0, csgt: 0, revives: 0, cscd: 0, vacuum: 0, exp: 0 };
     this.resumeScale = 1;
     this.autoRun = Storage.getSettings().autoPlay;
     this.autopilot.reset();
@@ -1030,12 +1070,15 @@ export class Game {
   private handleBuffCollect(type: BuffType): void {
     this.runCounters.buffs += 1;
     if (type === 'csgt') this.runCounters.csgt += 1;
+    else if (type === 'cscd') this.runCounters.cscd += 1;
+    else if (type === 'vacuum') this.runCounters.vacuum += 1;
+    else if (type === 'exp') this.runCounters.exp += 1;
     if (type === 'csgt') {
       this.audio.playBuffCsgt();
       this.projectiles.clearAll();
 
       // Lần đầu nhặt CSGT: cutscene di chuyển camera (ngừng gen vật cản, KHÔNG hiện đếm giờ)
-      if (!Storage.hasSeenCsgtIntro()) {
+      if (!this.tutorial.active && !Storage.hasSeenCsgtIntro()) {
         Storage.markCsgtIntroSeen();
         this.state.transition('Cutscene');
         this.phase.pauseClock();
@@ -1234,6 +1277,14 @@ export class Game {
       threeStars: summary.stars === 3 ? 1 : 0,
       loop: this.mode === 'endless' ? this.phase.loop : 0,
       revives: this.runCounters.revives,
+      nearMisses: summary.nearMissCount,
+      score: summary.finalScore,
+      cscd: this.runCounters.cscd,
+      vacuum: this.runCounters.vacuum,
+      expBuffs: this.runCounters.exp,
+      badges: this.badges.count,
+      dayRuns: this.dayNight.isDay ? 1 : 0,
+      endlessDist: this.mode === 'endless' ? summary.distance : 0,
     });
 
     this.state.transition(reason === 'win' ? 'Win' : 'GameOver');
@@ -1336,6 +1387,10 @@ export class Game {
       });
       if (this.tutorial.done) {
         this.finishTutorial();
+        return;
+      }
+      if (!this.tutorialGuideShown && this.tutorial.currentLesson === 3) {
+        this.showTutorialBuffGuide();
         return;
       }
       dt *= this.tutorial.timeScale;

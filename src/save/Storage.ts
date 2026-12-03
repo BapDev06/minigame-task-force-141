@@ -49,6 +49,8 @@ export interface SaveData {
   bestDistance: number;
   csgtIntroSeen: boolean;
   tutorialSeen: boolean;
+  /** Đã xem hộp giới thiệu x2 EXP (lần đầu vào Endless) */
+  expGuideSeen: boolean;
   /** Easter egg: đã gom đủ 5 huy hiệu OU 1 lần → các ván Thường sau có thể gặp mưa ngập (kết Nhà Bè) */
   floodEnding: boolean;
   /** Đã mở trang CLB → mỗi ván được 1 lần hồi sinh miễn phí */
@@ -75,6 +77,7 @@ function defaultSave(): SaveData {
     bestDistance: 0,
     csgtIntroSeen: false,
     tutorialSeen: false,
+    expGuideSeen: false,
     floodEnding: false,
     clubPerk: false,
     clubPromptShown: false,
@@ -141,6 +144,7 @@ function sanitize(raw: Partial<SaveData>): SaveData {
     bestDistance: safeInt(raw.bestDistance),
     csgtIntroSeen: raw.csgtIntroSeen === true,
     tutorialSeen: raw.tutorialSeen === true,
+    expGuideSeen: raw.expGuideSeen === true,
     floodEnding: raw.floodEnding === true,
     clubPerk: raw.clubPerk === true,
     clubPromptShown: raw.clubPromptShown === true,
@@ -326,6 +330,15 @@ export const Storage = {
 
   markTutorialSeen(): void {
     load().tutorialSeen = true;
+    persist();
+  },
+
+  hasSeenExpGuide(): boolean {
+    return load().expGuideSeen;
+  },
+
+  markExpGuideSeen(): void {
+    load().expGuideSeen = true;
     persist();
   },
 

@@ -1283,3 +1283,72 @@
   font-size: 12px;
   opacity: 0.55;
 }
+
+/* ===== Giới thiệu buff (nhiều trang) ===== */
+.buff-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.bg-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bg-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(28, 42, 79, 0.08);
+  border: 2px solid rgba(28, 42, 79, 0.18);
+}
+.bg-ico {
+  flex: 0 0 52px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 3px solid #121212;
+  display: grid;
+  place-items: center;
+}
+.bg-ico svg {
+  width: 30px;
+  height: 30px;
+}
+.bg-name {
+  font-family: 'Anton SC', sans-serif;
+  font-size: 18px;
+  letter-spacing: 0.5px;
+}
+.bg-desc {
+  font-size: 14px;
+  line-height: 1.35;
+}
+.bg-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.bg-dots span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(28, 42, 79, 0.25);
+}
+.bg-dots span.on {
+  background: var(--red-d);
+}
+.bg-nav {
+  display: flex;
+  gap: 10px;
+}
+.bg-nav .ui-btn {
+  flex: 1;
+}
+.bg-nav .ui-btn-ghost {
+  background: transparent;
+  color: var(--red-d);
+  border: 2px solid var(--red-d);
+}
