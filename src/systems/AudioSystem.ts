@@ -508,6 +508,14 @@ export class AudioSystem {
     [392, 349.23, 293.66].forEach((f, i) => setTimeout(() => this.playTone(f, 'triangle', 0.45, 0.16, f * 0.97), i * 260));
   }
 
+  /**
+   * Nhạc cảnh kết khi thắng (music/ending.*, lặp suốt cutscene). Trả về false nếu chưa có file
+   * → dùng nhạc thắng như cũ.
+   */
+  playEndingMusic(): boolean {
+    return this.playTrack('ending', true, 0.5);
+  }
+
   /** Nhạc thắng (không có file thì hợp âm tổng hợp) */
   playWinMusic(): void {
     if (this.playTrack('win', false, 0.3)) return;

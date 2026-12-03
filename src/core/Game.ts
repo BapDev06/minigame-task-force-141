@@ -1025,11 +1025,14 @@ export class Game {
     this.speed = 0;
     this.input.setEnabled(false);
     this.hud.setVisible(false);
-    this.audio.playWinMusic();
+    // Có nhạc cảnh kết riêng thì phát suốt cutscene, nhạc thắng để dành cho màn kết quả
+    const hasEnding = this.audio.playEndingMusic();
+    if (!hasEnding) this.audio.playWinMusic();
 
     this.cutscenes.play('CS4', this.cutsceneCtx(), () => {
       this.camera.fov = CAMERA.FOV;
       this.camera.updateProjectionMatrix();
+      if (hasEnding) this.audio.playWinMusic();
       this.finishRun('win', remainingSec);
     });
   }

@@ -29,8 +29,12 @@
       "desc": "Đoạn nhạc lúc té xe slow-motion (phát 1 lần)",
       "hint": "Ngắn 2–4s, chậm, trầm, có tiếng vang"
     },
+    "ending": {
+      "desc": "Nhạc cảnh kết khi thắng (cướp ngã xe → bắt gọn → trả đồ → quầy MPC); thiếu thì phát nhạc thắng ngay từ đầu cảnh",
+      "hint": "Lặp được, 20–40s, hào hùng rồi vui tươi, hợp không khí phố đêm"
+    },
     "win": {
-      "desc": "Nhạc thắng / bắt gọn (phát 1 lần)",
+      "desc": "Nhạc thắng / bắt gọn (phát 1 lần; có ending thì phát ở màn kết quả)",
       "hint": "5–15s, hào hùng, kết thúc rõ"
     },
     "lose": {
