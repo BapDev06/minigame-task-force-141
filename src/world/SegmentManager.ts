@@ -427,7 +427,8 @@ export class SegmentManager {
         this.hooks.onCrossroad?.(worldZ + spec.length / 2, worldZ - spec.length / 2);
         continue;
       }
-      if (this.suppressObstacles) continue;
+      // Pha ném đồ: vẫn giữ vật cản CHUI (biển treo, barie, dây phơi) và xe ngã tư lao ra cho đa dạng
+      if (this.suppressObstacles && !(spec.avoid === 'slide' || placement.enter)) continue;
       // Áp sát giảm 50% xe cộ (nhóm 'lane') để nhường chỗ cho đồ cướp ném
       if (vehicleKeepRatio < 1 && spec.avoid === 'lane' && MOVING_VEHICLES.has(placement.type)) {
         vehicleSeen += 1;

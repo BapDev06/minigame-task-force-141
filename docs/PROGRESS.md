@@ -379,3 +379,10 @@ Hai bên cùng làm Phase 7. Nền giữ bản của nhánh này (đã có đủ
 - Nhân đôi tiền: cọc thứ 2 bật lên chồng dọc trên cọc gốc (như cọc tiền) thay vì tách ngang.
 
 **Cần test máy thật**: nhịp sự kiện đường phố (`PHASE_2.WRECK_*`, `STREET_CROSSER_CHANCE`), tốc độ thùng phi lăn, góc máy cảnh kết, hướng cúi đầu của dáng tiếc nuối.
+
+### Đợt 9: Phase 2 dày hơn, máy quay cảnh thắng (2026-12-03)
+- Phase 2 náo động hơn: nhịp ném 2,1s → 1,35s (Endless gốc 2,3s), đợt 3 món 50% (25s cuối 75%), sự kiện đường phố mỗi 5–8s (lần đầu sau 4s), thời gian nhường giữa các sự kiện 2,2s.
+- Pha ném đồ vẫn giữ vật cản CHUI của segment (biển treo, barie, dây phơi) và xe ngã tư lao ra (cảnh ngã tư đã có sẵn) — các vật cản khác vẫn tắt.
+- Cảnh nền thắng: máy quay đứng phía trước lệch lề trái nhìn về quầy MPC, CSHS quay về phía máy — cướp + chi viện ở xa phía sau, không còn che.
+
+**Cần test máy thật**: độ khó Phase 2 mới (có thể quá dày ở 25s cuối).

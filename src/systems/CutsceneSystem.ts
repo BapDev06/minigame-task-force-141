@@ -1520,6 +1520,8 @@ export class CutsceneSystem {
       if (me) {
         me.root.visible = true;
         me.root.position.set(2.6, 0, oz - 16.4);
+        // Quay về phía máy quay (đứng phía trước, lệch lề trái)
+        me.root.rotation.set(0, headingFor(-0.8, -1), 0);
         me.controller?.play('cheer', { loop: true });
       }
       if (this.thiefActor) {
@@ -1567,14 +1569,26 @@ export class CutsceneSystem {
       }
       if (this.crashRider) this.crashRider.root.rotation.x = THREE.MathUtils.lerp(this.crashRider.root.rotation.x, 0.1, dt * 1.5);
     }
-    // Máy quay xoay chậm; nhìn thấp hơn nhân vật để nhân vật nằm nửa trên màn hình (thẻ kết quả ở dưới)
+    if (tb.kind === 'win') {
+      // Thắng: máy quay đứng phía trước (-Z) lệch lề trái nhìn về quầy MPC — CSHS ở gần máy nhất,
+      // cướp + chi viện ở xa phía sau nên không che; lắc lư nhẹ cho sống động
+      const sway = Math.sin(tb.t * 0.35) * 0.7;
+      camera.position.set(-2.2 + sway, 3.0, tb.center.z - 6.2);
+      camera.lookAt(2.4, -0.3, tb.center.z - 0.6);
+      if (Math.abs(camera.fov - 50) > 0.1) {
+        camera.fov = 50;
+        camera.updateProjectionMatrix();
+      }
+      return;
+    }
+    // Thua: máy quay xoay chậm; nhìn thấp hơn nhân vật để nhân vật nằm nửa trên màn hình (thẻ kết quả ở dưới)
     const a = 0.6 + tb.t * 0.12;
-    const r = tb.kind === 'win' ? 8.2 : 5.8;
+    const r = 5.8;
     const side = tb.center.x > 0.3 ? -1 : 1;
     const maxX = ROAD.WIDTH / 2 + 1.1;
     const cx = THREE.MathUtils.clamp(tb.center.x + side * Math.sin(a) * r, -maxX, maxX);
-    camera.position.set(cx, tb.kind === 'win' ? 3.1 : 2.4, tb.center.z + Math.cos(a) * r);
-    camera.lookAt(tb.center.x, tb.kind === 'win' ? -0.6 : -0.4, tb.center.z);
+    camera.position.set(cx, 2.4, tb.center.z + Math.cos(a) * r);
+    camera.lookAt(tb.center.x, -0.4, tb.center.z);
     if (Math.abs(camera.fov - 50) > 0.1) {
       camera.fov = 50;
       camera.updateProjectionMatrix();

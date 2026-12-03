@@ -79,28 +79,28 @@ export const PHASE_2 = {
   VEHICLE_KEEP_RATIO: 0.5,
   /** Nhịp ném đồ: 0–30s mỗi 4s, 30–60s mỗi 2.5s */
   /** Cường hóa: ném dồn dập hơn (GDD gốc 4s → 2,5s) */
-  THROW_INTERVAL_EARLY: 2.6,
-  THROW_INTERVAL_LATE: 1.7,
+  THROW_INTERVAL_EARLY: 2.1,
+  THROW_INTERVAL_LATE: 1.35,
   /** 10s cuối có những đợt ném 2 món liên tiếp */
   DOUBLE_THROW_LAST_SEC: 25,
   /**
    * Phase 2 chỉ còn đồ do cướp ném (không sinh vật cản segment): mỗi đợt 2–3 món, mỗi món 1 làn.
    * Đợt 2 món chừa 1 làn trống; đợt 3 món phủ cả 3 làn nhưng luôn có ≥ 1 món nhảy qua được (túi đinh / két bia).
    */
-  VOLLEY_TRIPLE_CHANCE: 0.35,
+  VOLLEY_TRIPLE_CHANCE: 0.5,
   /** 25s cuối: tỉ lệ đợt 3 món */
-  VOLLEY_TRIPLE_CHANCE_LATE: 0.6,
+  VOLLEY_TRIPLE_CHANCE_LATE: 0.75,
   /** Các món trong 1 đợt rời tay lệch nhau (giây) */
   VOLLEY_STAGGER_SEC: 0.08,
   /** Cột điện đổ ở Phase 2: tạm ngưng ném trong khoảng này để không chồng lên đợt ném (giây) */
-  SABOTAGE_HOLD_SEC: 2.8,
+  SABOTAGE_HOLD_SEC: 2.2,
   /**
    * Xe ngược chiều mất lái: cướp ném bom trúng 1 xe đang lao tới, xe xoay ngang chặn 2 làn, chừa 1 làn.
    * Lần đầu sau WRECK_FIRST_SEC, rồi cách nhau ngẫu nhiên MIN–MAX giây.
    */
-  WRECK_FIRST_SEC: 7,
-  WRECK_INTERVAL_MIN: 9,
-  WRECK_INTERVAL_MAX: 14,
+  WRECK_FIRST_SEC: 4,
+  WRECK_INTERVAL_MIN: 5,
+  WRECK_INTERVAL_MAX: 8,
   /** Sinh xe cách người chơi (giây chạy) */
   WRECK_LEAD_SEC: 2.8,
   /** Xe chạy ngược chiều tới (m/s) trước khi trúng bom */
@@ -109,7 +109,7 @@ export const PHASE_2 = {
   /** Thời gian xoay ngang trượt tới chỗ dừng */
   WRECK_SPIN_SEC: 0.7,
   /** Sau khi xe mất lái: tạm ngưng ném để không chồng lên nhau (giây) */
-  WRECK_HOLD_SEC: 3.2,
+  WRECK_HOLD_SEC: 2.2,
   /** Sự kiện đường phố: tỉ lệ là người sang đường (còn lại là xe ngược chiều mất lái) */
   STREET_CROSSER_CHANCE: 0.4,
   /** Thùng phi cướp hất xuống lăn về phía người chơi (m/s) */
@@ -858,7 +858,7 @@ export const ENDLESS = {
   SPEED_BASE: 18,
   SPEED_STEP: 2,
   SPEED_CAP: 44,
-  THROW_BASE_SEC: 2.8,
+  THROW_BASE_SEC: 2.3,
   THROW_DECAY: 0.9,
   THROW_MIN_SEC: 1.2,
   BIOME_SWITCH_SEGMENTS: 4,
