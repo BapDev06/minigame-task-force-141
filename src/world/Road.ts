@@ -7,16 +7,17 @@ type RoadBiome = Biome | 'dyke';
 
 /** Chữ graffiti phun sơn ngẫu nhiên trên tường nhà */
 const GRAFFITI_WORDS: ReadonlyArray<[string, string]> = [
-  ['141', '#f5d90a'],
-  ['CHẠY ĐI!', '#ff4d9d'],
+  ['THANH NGÂN', '#f472b6'],
+  ['MPClub', '#f5d90a'],
+  ['OU tôi yêu', '#f5d90a'],
+  ['Hãy cho tôi bug', '#ff4d9d'],
   ['SÀI GÒN', '#29e3f0'],
-  ['HÀ NỘI ƠI', '#a3e635'],
+  ['MEOW', '#a3e635'],
   ['XE ÔM', '#fb923c'],
-  ['YÊU', '#f472b6'],
-  ['ĐÊM NAY', '#60a5fa'],
-  ['PHỞ 24H', '#facc15'],
-  ['TỰ DO', '#34d399'],
-  ['BỐ ĐỜI', '#f87171'],
+  ['SƠN TÙNG MT-P', '#60a5fa'],
+  ['PHỞ TÁI NẠM', '#facc15'],
+  ['HÚT BỂ PHỐT', '#34d399'],
+  ['ĐÁI BẬY CẮT C...', '#f87171'],
 ];
 
 const SLOTS_PER_SIDE = 2;
