@@ -510,3 +510,12 @@ Còn lại / cần test máy thật:
 - Chơi lại: camera đặt ngay về đầu đường; shot nối góc máy cũ mà góc cũ xa hơn `CUTSCENE.FROM_CAMERA_MAX_DIST` thì nhảy thẳng (trước tua từ chỗ ngã về, lộ vùng chưa dựng). Dựng map xong thì biên dịch sẵn shader (`renderer.compileAsync`) để đỡ giật lần đầu gặp vật cản.
 - Túi của cô Lan cầm trên tay được lật lại (quai trong lòng bàn tay, thân túi treo dưới) — cờ `userData.handFlip` trong `attachToHand`.
 - Cần test máy thật: FPS điện thoại với model nhẹ, dáng túi trong cutscene.
+
+### Đợt 18c — Cảnh kết ở công viên, đường đê có bụi cỏ, toàn màn hình
+- Cảnh kết thường: trước đây vẫn đứng giữa dãy nhà phố (che công viên, shot ABSOLUTE CINEMA bị tường chắn). Giờ lúc hiện bối cảnh, đường đổi sang kiểu `park` (vỉa hè + bãi cỏ, không nhà, không quán vỉa hè / đám đông; bên trái có bụi cây) qua hook `setRoadBiome` của cutscene.
+- Đường đê Phase 3 vẫn trống làn, thêm bụi cỏ + đá 2 bên (`ROAD.DYKE_PROPS_PER_SIDE`, InstancedMesh, không thêm draw call theo số lượng).
+- Shot drift: nhìn vào giữa cú trượt, lùi máy + nới FOV để màn dọc không cắt bên phải.
+- Voucher rơi xuống nằm phẳng (thứ tự xoay `YXZ`), trước bị cắm nghiêng chìm xuống mặt đường.
+- Toàn màn hình (`src/services/Fullscreen.ts`): dòng trong Cài đặt + nút ở màn Tạm dừng, thử khoá màn dọc; iPhone Safari không hỗ trợ nên ẩn nút.
+- Điện thoại cầm ngang: lớp phủ "Xoay dọc điện thoại để chơi" (CSS, `.rotate-hint`). Game không có bố cục màn ngang.
+- Cần test máy thật: cảnh kết công viên, khung shot ABSOLUTE CINEMA / drift trên màn dọc, toàn màn hình Android.

@@ -1,6 +1,7 @@
 import { DAY, GRAPHICS_OPTIONS, type BuffType } from '../config';
 import { CREDITS } from '../data/credits';
 import { Storage, type SaveSettings } from '../save/Storage';
+import { Fullscreen } from '../services/Fullscreen';
 import { LeaderboardApi, LeaderboardError } from '../services/LeaderboardApi';
 import { MissionSystem, type MissionView } from '../systems/MissionSystem';
 import { UpgradeSystem, type GameMode } from '../systems/UpgradeSystem';
@@ -124,6 +125,7 @@ export function settingsPanel(onChange: (s: Readonly<SaveSettings>) => void): HT
     row('Âm thanh', s.muted ? 'TẮT' : 'BẬT', () => Storage.updateSettings({ muted: !s.muted }));
     slider('Âm lượng hiệu ứng', s.sfxVolume, (v) => Storage.updateSettings({ sfxVolume: v }));
     slider('Âm lượng nhạc', s.musicVolume, (v) => Storage.updateSettings({ musicVolume: v }));
+    if (Fullscreen.supported) row('Toàn màn hình', Fullscreen.active ? 'BẬT' : 'TẮT', () => void Fullscreen.toggle().then(render));
     row('Rung phản hồi', s.vibrate ? 'BẬT' : 'TẮT', () => Storage.updateSettings({ vibrate: !s.vibrate }));
     row('Đồ họa', qLabel[s.quality], () => Storage.updateSettings({ quality: order[(order.indexOf(s.quality) + 1) % 3] }));
     row('Bóng đổ', low ? '—' : s.shadows ? 'BẬT' : 'TẮT', () => Storage.updateSettings({ shadows: !s.shadows }), low);

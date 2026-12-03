@@ -682,6 +682,7 @@ export class Game {
         this.shakeTimer = Math.max(this.shakeTimer, dur);
       },
       crashTall: this.crashTall,
+      setRoadBiome: (biome, fromZ) => this.road.addBiomeMarker(biome, fromZ),
       fx: this.fx,
       voice: (id) => this.audio.playVoice(id),
       stopVoice: () => this.audio.stopVoice(),

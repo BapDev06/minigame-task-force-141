@@ -27,6 +27,8 @@ export const ROAD = {
   TILE_LENGTH: 20,
   /** Số lượng tile tái sử dụng: 10 tile = 200m phủ kín tầm nhìn + vùng sau camera */
   TILE_COUNT: 12,
+  /** Đường đê / công viên: số bụi cỏ + đá mỗi bên mỗi tile */
+  DYKE_PROPS_PER_SIDE: 4,
   /** Khoảng cách sau lưng người chơi trước khi tái chế tile lên phía trước */
   RECYCLE_BEHIND_PLAYER: 24,
   /** Kích thước vạch kẻ làn nét đứt */

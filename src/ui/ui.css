@@ -1348,3 +1348,37 @@
   color: var(--red-d);
   border: 2px solid var(--red-d);
 }
+
+/* ===== Điện thoại cầm ngang: che game, nhắc xoay dọc ===== */
+.rotate-hint {
+  display: none;
+}
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .rotate-hint {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    background: #0f172a;
+    color: #fde68a;
+    font-family: 'Playpen Sans', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    text-align: center;
+  }
+  .rotate-phone {
+    width: 46px;
+    height: 80px;
+    border: 4px solid #fde68a;
+    border-radius: 10px;
+    animation: rotate-phone 1.6s ease-in-out infinite;
+  }
+}
+@keyframes rotate-phone {
+  0%, 30% { transform: rotate(-90deg); }
+  60%, 100% { transform: rotate(0deg); }
+}

@@ -39,6 +39,8 @@ export interface CutsceneContext {
   stopVoice?: () => void;
   /** Vừa tông vào vật cao (thùng xe tải, xe buýt...): người văng ngang thay vì bay xuyên về trước */
   crashTall?: boolean;
+  /** Đổi cảnh hai bên đường từ `fromZ` trở về phía trước (cảnh kết thường: công viên, không nhà) */
+  setRoadBiome?: (biome: 'park', fromZ: number) => void;
 }
 
 interface Shot {
@@ -1751,11 +1753,12 @@ export class CutsceneSystem {
         subtitle: ENDING_LINES.slideBlock.text,
         anchor: 'world',
         fromPos: [0.1, 0.45, -16.8],
-        toPos: [-0.6, 0.6, -21.4],
+        // Nhìn vào giữa cú drift (xe mình + cướp) và lùi máy ra một chút để màn dọc không cắt mất bên phải
+        toPos: [-0.2, 0.75, -20.0],
         fromLook: [0.3, 0.7, -21],
-        toLook: [1.4, 0.5, -25.6],
+        toLook: [0.9, 0.5, -25.4],
         fromFov: 52,
-        toFov: 40,
+        toFov: 46,
         ease: 'out',
         onEnter: () => {
           c.sfx?.('screech');
@@ -1890,6 +1893,8 @@ export class CutsceneSystem {
           if (voucher) {
             voucher.visible = true;
             voucher.position.set(2.0, 1.3, B - 13.3);
+            // Xoay quanh trục đứng SAU khi lật nằm ngang (YXZ) → đáp xuống nằm phẳng, không cắm nghiêng xuống đất
+            voucher.rotation.order = 'YXZ';
           }
           me?.controller?.play('Offer', { loop: false });
         },
@@ -1897,7 +1902,7 @@ export class CutsceneSystem {
           if (!voucher) return;
           // Tờ voucher lả tả rơi xuống mặt đường
           const k = Math.min(1, t * 1.4);
-          voucher.position.set(2.0 + Math.sin(k * 9) * 0.18 * (1 - k) + 0.25 * k, THREE.MathUtils.lerp(1.3, 0.03, k), B - 13.3 + 0.45 * k);
+          voucher.position.set(2.0 + Math.sin(k * 9) * 0.18 * (1 - k) + 0.25 * k, THREE.MathUtils.lerp(1.3, 0.04, k), B - 13.3 + 0.45 * k);
           voucher.rotation.set(k >= 1 ? -Math.PI / 2 : -Math.PI / 2 + Math.sin(k * 12) * 0.9 * (1 - k), k * 1.2, Math.sin(k * 7) * 0.5 * (1 - k));
         },
       },
@@ -2157,6 +2162,8 @@ export class CutsceneSystem {
       this.park.group.visible = !flood;
       this.park.group.position.set(bx, ROAD.SIDEWALK_HEIGHT, B - 17);
     }
+    // Kết thường: dọn nhà phố hai bên, thay bằng vỉa hè + cỏ để thấy rõ công viên (từ sau lưng 60 m)
+    if (!flood) this.ctx?.setRoadBiome?.('park', B + 60);
   }
 
   stopTableau(): void {
