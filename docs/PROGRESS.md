@@ -519,3 +519,4 @@ Còn lại / cần test máy thật:
 - Toàn màn hình (`src/services/Fullscreen.ts`): dòng trong Cài đặt + nút ở màn Tạm dừng, thử khoá màn dọc; iPhone Safari không hỗ trợ nên ẩn nút.
 - Điện thoại cầm ngang: lớp phủ "Xoay dọc điện thoại để chơi" (CSS, `.rotate-hint`). Game không có bố cục màn ngang.
 - Cần test máy thật: cảnh kết công viên, khung shot ABSOLUTE CINEMA / drift trên màn dọc, toàn màn hình Android.
+- Bàn phím PC: bộ gõ tiếng Việt (Unikey/EVKey Telex) làm mất `e.code` và đổi 'w' → 'ư' nên WASD không ăn khi tắt CapsLock. Thêm dự phòng đọc theo ký tự `e.key` (kể cả dấu Telex ghép: sắc ← s, trăng/móc ← w, â ← aa, đ ← dd).

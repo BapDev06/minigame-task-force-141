@@ -33,6 +33,18 @@ const CHAR_MAP: Record<string, InputAction> = {
   s: 'SLIDE',
 };
 
+/** Telex ghép dấu theo phím vừa bấm: sắc ← 's', trăng/móc ← 'w', mũ trên a ← 'a' (aa → â) */
+function charAction(key: string): InputAction | undefined {
+  const k = key.toLowerCase();
+  if (CHAR_MAP[k]) return CHAR_MAP[k];
+  if (k.length !== 1) return undefined;
+  const n = k.normalize('NFD');
+  if (n.includes('\u0301')) return 'SLIDE';
+  if (n.includes('\u0306') || n.includes('\u031b')) return 'JUMP';
+  if (n.startsWith('a') && n.includes('\u0302')) return 'LEFT';
+  return undefined;
+}
+
 const PREVENT_SCROLL_KEYS = new Set([
   'ArrowLeft',
   'ArrowRight',
@@ -135,7 +147,7 @@ export class InputManager {
     if (e.repeat) return;
 
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const action = KEY_MAP[e.code] ?? CHAR_MAP[e.key.toLowerCase()];
+    const action = KEY_MAP[e.code] ?? charAction(e.key);
     if (action) {
       this.enqueue(action);
     }
