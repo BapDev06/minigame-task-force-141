@@ -438,3 +438,7 @@ Hai bên cùng làm Phase 7. Nền giữ bản của nhánh này (đã có đủ
 - **Phase 2 dồn dập hơn:** nhịp ném 1,35s → 0,85s, Endless gốc 1,9s, tối thiểu 0,95s. Làn còn đồ ném đang bay xa (> 18 m) hoặc chờ rời tay cũng tính là kẹt khi lên đợt mới, để luôn chừa đường thoát.
 - Sửa lỗi chơi lại vẫn hiện chữ "NGÃ XE!" ở cảnh mở đầu: cảnh mới bắt đầu thì xoá tiêu đề cũ.
 - Cần test máy thật: cảm giác chạy chậm chờ thao tác, độ dài 5 bài (~40s), bám nóc xe tải có quá dễ không.
+- Cảnh menu có xe cộ qua lại (`src/world/MenuTraffic.ts`, hằng số `MENU_TRAFFIC`):
+  - 4 xe máy (cáo cưỡi xe) + 3 ô tô chạy 2 chiều theo luật đi bên phải: cùng chiều ở x = 0,6, ngược chiều ở x = −1,5, tránh chỗ xe CSHS đỗ.
+  - Xe không chạy nhanh hơn xe trước cùng làn để không xuyên qua nhau.
+  - Bấm chơi thì ngừng sinh xe mới; xe đang chạy tự đi hết rồi ẩn.

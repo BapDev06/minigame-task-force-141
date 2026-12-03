@@ -791,6 +791,18 @@ export const MENU_SCENE = {
   BLEND_SEC: 1.8,
 } as const;
 
+/** Xe cộ qua lại ở phố xuất phát (cảnh menu, chỉ trang trí) */
+export const MENU_TRAFFIC = {
+  SPAWN_MIN_SEC: 1.1,
+  SPAWN_MAX_SEC: 2.6,
+  /** Làn cùng chiều (-Z) & ngược chiều (+Z); tránh x ≈ 2,3 nơi xe CSHS đỗ */
+  SAME_X: 0.6,
+  ONCOMING_X: -1.5,
+  /** Xe xuất hiện / biến mất ở 2 đầu đoạn phố */
+  Z_NEAR: 45,
+  Z_FAR: -75,
+} as const;
+
 /** Chế độ Tự chơi (bot) — không tính điểm */
 export const AUTOPILOT = {
   /** Nhìn trước bao nhiêu giây đường chạy */

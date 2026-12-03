@@ -3,6 +3,7 @@ import { MENU_SCENE, ROAD } from '../config';
 import { AnimationLibrary } from '../characters/AnimationLibrary';
 import { CharacterFactory, type CharacterInstance, type FoxRole } from '../characters/CharacterFactory';
 import { attachToHand, makeGoldenPipe, makeLaptop, makePoliceStation, makeTeaStall } from '../entities/StoryProps';
+import { MenuTraffic } from '../world/MenuTraffic';
 import type { Road } from '../world/Road';
 import type { FxSystem } from './FxSystem';
 
@@ -36,6 +37,7 @@ export class MenuScene {
   private active = false;
   private inited = false;
   private smokeTimer = 0;
+  private traffic: MenuTraffic | null = null;
   private time = 0;
 
   constructor(scene: THREE.Scene) {
@@ -120,6 +122,10 @@ export class MenuScene {
     }
     this.addActor('civilian', R - 0.9, -7.0, faceLeft, 'Idle');
     this.addActor('shopkeeper', R - 0.9, -7.8, faceLeft, 'Cheer');
+
+    // 4. Xe cộ qua lại 2 chiều
+    this.traffic = new MenuTraffic(this.group);
+    this.traffic.setSpawning(this.active);
   }
 
   /** Vùng nhà của đồn công an cần để trống trên Road (gọi lại sau mỗi lần Road.reset) */
@@ -129,11 +135,13 @@ export class MenuScene {
 
   setActorsVisible(v: boolean): void {
     for (const a of this.actors) a.root.visible = v;
+    if (!v) this.traffic?.hideAll();
   }
 
   start(camera: THREE.PerspectiveCamera): void {
     this.active = true;
     this.setActorsVisible(true);
+    this.traffic?.setSpawning(true);
     this.shotIndex = Math.floor(Math.random() * this.shots.length);
     this.shotTime = 0;
     this.blendFrom.copy(camera.position);
@@ -144,6 +152,7 @@ export class MenuScene {
 
   stop(): void {
     this.active = false;
+    this.traffic?.setSpawning(false);
   }
 
   get isActive(): boolean {
@@ -159,6 +168,7 @@ export class MenuScene {
   animate(dt: number, fx?: FxSystem): void {
     this.time += dt;
     for (const a of this.actors) if (a.root.visible) a.controller?.update(dt, 0, 0);
+    this.traffic?.update(dt);
     const flag = this.station.getObjectByName('flag');
     if (flag) flag.rotation.x = Math.sin(this.time * 3) * 0.12;
     // Khói điếu cày bay lên
