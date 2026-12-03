@@ -447,7 +447,9 @@ export class Road {
   }
 
   /** Từ tọa độ `fromZ` trở về phía trước dùng biome mới */
-  addBiomeMarker(biome: RoadBiome, fromZ: number): void {
+  addBiomeMarker(biome: RoadBiome, fromZ: number, override = false): void {
+    // override: bỏ mọi mốc phía trước (vd. cảnh kết công viên phải đè lên mốc đường đê đã đặt sẵn)
+    if (override) this.biomeMarkers = this.biomeMarkers.filter((m) => m.z > fromZ);
     this.biomeMarkers.push({ z: fromZ, biome });
     this.biomeMarkers.sort((a, b) => b.z - a.z);
     this.rewriteAll();
