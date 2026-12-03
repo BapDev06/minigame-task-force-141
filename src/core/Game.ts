@@ -53,6 +53,7 @@ import { Screens } from '../ui/Screens';
 import { UiSound } from '../ui/kit';
 import { MissionSystem } from '../systems/MissionSystem';
 import { ReviveOffer, clubUrl } from '../ui/ReviveOffer';
+import { PhotoCamera } from '../systems/PhotoCamera';
 import { Road } from '../world/Road';
 import { SegmentManager } from '../world/SegmentManager';
 import { RoadsideCrowd } from '../world/RoadsideCrowd';
@@ -109,6 +110,7 @@ export class Game {
   /** Màn hướng dẫn lần đầu (chạy trên nền Endless, đồng hồ đứng, không tính điểm) */
   private readonly tutorial: TutorialSystem;
   private readonly reviveOffer: ReviveOffer;
+  private readonly photoCam: PhotoCamera;
   /** Đã dùng lượt hồi sinh của ván này chưa */
   private reviveUsed = false;
   /** Chỉ số của ván (nhiệm vụ / thành tựu) */
@@ -456,6 +458,7 @@ export class Game {
     this.badges = new BadgeSystem(this.scene, this.hud.element);
     this.tutorial = new TutorialSystem(new TutorialOverlay(this.container, () => this.skipTutorial()));
     this.reviveOffer = new ReviveOffer(this.container);
+    this.photoCam = new PhotoCamera(this.renderer, this.scene);
     this.autoBadge = document.createElement('div');
     this.autoBadge.className = 'auto-badge hidden';
     this.autoBadge.textContent = 'TỰ CHƠI';
@@ -482,8 +485,12 @@ export class Game {
         this.showMenu();
       },
       captureScene: () => {
-        this.graphics.render();
-        return this.renderer.domElement;
+        // Thắng: cảnh kết đã dàn dựng sẵn → chụp đúng khung đó; còn lại dùng máy ảnh riêng nhìn vào CSHS
+        if (this.state.is('Win')) {
+          this.graphics.render();
+          return this.renderer.domElement;
+        }
+        return this.photoCam.shoot(this.player.x, this.player.z);
       },
     });
 
@@ -1147,6 +1154,7 @@ export class Game {
     this.reviveOffer.show({
       kind,
       url,
+      onClubOpened: () => Storage.grantClubPerk(),
       onRevive: () => {
         if (kind === 'club-invite') Storage.grantClubPerk();
         this.revive();

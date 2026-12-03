@@ -480,3 +480,9 @@ Còn lại / cần test máy thật:
 - Debug (`?debug=1`): không ghi kỷ lục `bestOverall`, `LeaderboardApi.submitBest` bỏ qua (chỉ đọc bảng).
 - Cần test máy thật: độ khó Phase 3 (30 nhát / 10s khi phải bám làn) — chỉnh `PHASE_3.*` nếu quá khó.
 - Hướng dẫn: nút BỎ QUA góc phải (chặn lan sự kiện xuống input game); HUD thêm lớp `hud-tutorial` ẩn thanh trên (điểm, tiền, vòng, khoảng cách). Sửa kẹt bài 5: trước đây chỉ xong khi sang đoạn không phải bài học, nhưng đoạn đệm lại là bài 4 → chạy mãi; giờ cứ ra khỏi đoạn bài 5 là xong. Nút "Bỏ qua, vào luôn" ở hộp chọn lần đầu đổi sang chữ đỏ viền đỏ (trước trắng trên nền kem).
+
+### Đợt 17d — Link CLB, ảnh chia sẻ, SEO
+- Link CLB (`ClubLink`): PC mở tab mới; điện thoại + link Facebook mở app qua `fb://facewebmodal/f?href=…`, kèm nút "Mở bằng trình duyệt" nếu máy không có app. Bấm mở xong không chơi liền: hộp đổi sang "ĐÃ NHẬN QUÀ!", bấm "HỒI SINH & CHẠY TIẾP" mới hồi sinh (quà được ghi ngay lúc mở link).
+- Ảnh chia sẻ: thua thì chụp bằng `PhotoCamera` đặt chéo phía trước nhìn vào CSHS (trước đây chụp khung đang chơi nên bị vật che nửa ảnh); thắng chụp khung cảnh kết. Ẩn khung hitbox debug khi chụp.
+- SEO: thêm keywords, canonical, og:image/og:url/og:locale, twitter card; ảnh `public/og-image.jpg` chụp từ cảnh menu (headless Chrome) + tiêu đề. Đặt `VITE_SITE_URL` lúc build để link ảnh tuyệt đối (Facebook/Zalo cần).
+- Cần test máy thật: mở app Facebook trên iOS/Android, góc chụp ảnh chia sẻ ở nhiều kiểu ngã.

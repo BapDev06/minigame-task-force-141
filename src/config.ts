@@ -734,6 +734,14 @@ export const PROJECT = {
  * Link CLB: lần đầu ngã xe sẽ mời mở trang CLB; bấm mở → hồi sinh ngay và từ đó mỗi ván được 1 lần hồi sinh.
  * Để trống URL = tắt tính năng. Có thể đặt lúc build bằng biến môi trường VITE_CLUB_URL (ưu tiên hơn).
  */
+/** Máy ảnh chụp ảnh chia sẻ (PhotoCamera): lệch [ngang, cao, dọc] so với xe mình, -dọc = phía trước */
+export const SHARE_PHOTO = {
+  FOV: 42,
+  OFFSET: [1.7, 1.45, -4.6] as readonly [number, number, number],
+  LOOK_Y: 1.0,
+  LOOK_DZ: -0.4,
+} as const;
+
 export const CLUB = {
   URL: `${PROJECT.FACEBOOK_URL}?action=like`,
   NAME: PROJECT.AUTHOR,
