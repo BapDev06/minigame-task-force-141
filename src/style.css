@@ -600,19 +600,19 @@ body,
   display: none;
 }
 
-/* Thanh húc Phase 3 giữa màn hình */
+/* Khung đánh cướp Phase 3: thẻ kính mờ gọn ở dưới màn hình, không che 2 xe */
 .phase3-mash {
   position: fixed;
-  top: 44%;
   left: 50%;
-  transform: translate(-50%, -50%);
-  width: min(320px, 86vw);
-  padding: 14px 16px;
-  border-radius: 14px;
-  background: rgba(11, 16, 32, 0.86);
-  border: 3px solid #f5d90a;
-  box-shadow: 0 0 22px rgba(245, 217, 10, 0.45);
-  text-align: center;
+  bottom: calc(env(safe-area-inset-bottom) + 26px);
+  transform: translateX(-50%);
+  width: min(360px, 90vw);
+  padding: 10px 14px 10px;
+  border-radius: 18px;
+  background: linear-gradient(180deg, rgba(17, 24, 39, 0.72), rgba(11, 16, 32, 0.88));
+  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(6px);
   color: #f4ebd9;
   pointer-events: none;
 }
@@ -621,59 +621,140 @@ body,
   display: none;
 }
 
-.phase3-mash.bump {
-  animation: mashBump 110ms ease-out;
+.phase3-mash.bump .phase3-mash-fill {
+  filter: brightness(1.35);
 }
 
-@keyframes mashBump {
-  0% {
-    transform: translate(-50%, -50%) scale(1);
-  }
-  50% {
-    transform: translate(-50%, -50%) scale(1.07);
-  }
-  100% {
-    transform: translate(-50%, -50%) scale(1);
-  }
+.phase3-mash.bump .p3-hand {
+  transform: scale(0.82) translateY(3px);
 }
 
-.phase3-mash-label {
-  font-size: 15px;
-  font-weight: 900;
-  letter-spacing: 0.05em;
-  color: #f5d90a;
-  margin-bottom: 4px;
-}
-
-.phase3-mash-timer {
-  font-size: 28px;
-  font-weight: 900;
-  color: #e23b2e;
-  font-variant-numeric: tabular-nums;
+.phase3-mash-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   margin-bottom: 8px;
 }
 
-.phase3-mash-track {
-  width: 100%;
-  height: 22px;
+.phase3-mash-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #fde68a;
+}
+
+.p3-hand {
+  display: inline-block;
+  font-size: 18px;
+  transition: transform 80ms ease-out;
+  animation: p3Tap 0.5s ease-in-out infinite;
+}
+
+@keyframes p3Tap {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(3px) scale(0.92);
+  }
+}
+
+.phase3-mash-timer {
+  min-width: 46px;
+  padding: 2px 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
-  border: 2px solid #121212;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 20px;
+  line-height: 1.3;
+  color: #fff;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.phase3-mash-timer.low {
+  background: #dc2626;
+  animation: p3Low 0.5s ease-in-out infinite alternate;
+}
+
+@keyframes p3Low {
+  to {
+    transform: scale(1.08);
+  }
+}
+
+.phase3-mash-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.phase3-mash-track {
+  position: relative;
+  flex: 1;
+  height: 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
   overflow: hidden;
-  margin-bottom: 6px;
+}
+
+/* Vạch chia 10 nấc */
+.phase3-mash-track::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), rgba(11, 16, 32, 0.55) calc(10% - 2px) 10%);
 }
 
 .phase3-mash-fill {
   height: 100%;
   width: 0%;
-  background: linear-gradient(90deg, #f5d90a, #e23b2e);
+  border-radius: 999px;
+  background: linear-gradient(90deg, #facc15, #f97316 60%, #ef4444);
+  box-shadow: 0 0 12px rgba(249, 115, 22, 0.7);
   transition: width 70ms linear;
 }
 
 .phase3-mash-count {
-  font-size: 14px;
+  min-width: 52px;
+  text-align: right;
+  font-size: 13px;
   font-weight: 800;
+  color: #e5e7eb;
   font-variant-numeric: tabular-nums;
+}
+
+/* Chữ BỐP! bật lên trên đầu tên cướp mỗi lần trúng gậy */
+.hit-pop {
+  position: fixed;
+  z-index: 820;
+  transform: translate(-50%, -50%) rotate(var(--rot, 0deg));
+  font-family: 'Anton SC', Impact, sans-serif;
+  font-size: 34px;
+  color: #fde047;
+  -webkit-text-stroke: 2px #b91c1c;
+  text-shadow: 0 3px 0 #7f1d1d, 0 0 14px rgba(250, 204, 21, 0.7);
+  pointer-events: none;
+  animation: hitPop 0.5s ease-out forwards;
+}
+
+@keyframes hitPop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) rotate(var(--rot, 0deg)) scale(0.4);
+  }
+  25% {
+    opacity: 1;
+    transform: translate(-50%, -70%) rotate(var(--rot, 0deg)) scale(1.25);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -150%) rotate(var(--rot, 0deg)) scale(0.95);
+  }
 }
 
 /* ===== Phase 7-9: Font, Loading, Endless, Upgrades, Settings, Tutorial, Cutscene ===== */
@@ -1071,4 +1152,12 @@ body,
   100% {
     opacity: 0;
   }
+}
+
+/* Bong bóng thoại neo theo đầu tên cướp (Phase 3) */
+.thief-bubble.anchored {
+  transform: translate(-50%, -100%);
+  max-width: 62vw;
+  white-space: normal;
+  text-align: center;
 }

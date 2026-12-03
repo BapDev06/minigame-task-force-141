@@ -10,6 +10,8 @@ import {
   resolveObstacleLanes,
   stretchSegment,
   validateSegmentData,
+  composeSegmentChains,
+  MAX_CHAIN_PARTS,
   type ObstaclePlacement,
   type SegmentData,
 } from './SegmentSchema';
@@ -187,6 +189,12 @@ export class SegmentManager {
     return this.currentBiome;
   }
 
+  /** Id segment đang chứa vị trí z (null nếu ngoài mọi segment) */
+  segmentIdAt(z: number): string | null {
+    for (const s of this.activeSegments) if (z <= s.startZ && z > s.endZ) return s.id;
+    return null;
+  }
+
   get loadedSegmentCount(): number {
     return this.catalog.length;
   }
@@ -237,9 +245,13 @@ export class SegmentManager {
   }
 
   private loadAndValidateCatalog(): void {
-    for (const [path, data] of Object.entries(segmentModules)) {
-      const errors = validateSegmentData(data);
-      if (errors.length > 0) throw new Error(`Segment lỗi (${path}):\n- ${errors.join('\n- ')}`);
+    // Map nối map: ghép chuỗi `next` thành 1 segment dài rồi mới kiểm tra (chỗ nối không cần 10m trống)
+    const { playable, errors: chainErrors } = composeSegmentChains(Object.values(segmentModules));
+    if (chainErrors.length > 0) throw new Error(`Chuỗi segment lỗi:\n- ${chainErrors.join('\n- ')}`);
+    for (const data of playable) {
+      const composite = data.id.includes('+');
+      const errors = validateSegmentData(data, undefined, SEGMENT.LENGTH * 3 * (composite ? MAX_CHAIN_PARTS : 1));
+      if (errors.length > 0) throw new Error(`Segment lỗi (${data.id}):\n- ${errors.join('\n- ')}`);
       this.catalog.push(data);
     }
     if (this.catalog.length === 0) throw new Error('Không tìm thấy segment JSON nào trong src/data/segments/');
@@ -356,7 +368,7 @@ export class SegmentManager {
       nextSpawnZ: this.nextSpawnZ,
     });
     if (this.forcedSegmentId && pick.kind === 'segment') {
-      const forced = this.catalog.find((s) => s.id === this.forcedSegmentId);
+      const forced = this.catalog.find((s) => s.id === this.forcedSegmentId || s.id.split('+').includes(this.forcedSegmentId ?? ''));
       if (forced) pick = { kind: 'segment', data: forced };
     }
 
@@ -427,7 +439,8 @@ export class SegmentManager {
         this.hooks.onCrossroad?.(worldZ + spec.length / 2, worldZ - spec.length / 2);
         continue;
       }
-      if (this.suppressObstacles) continue;
+      // Pha ném đồ: vẫn giữ vật cản CHUI (biển treo, barie, dây phơi) và xe ngã tư lao ra cho đa dạng
+      if (this.suppressObstacles && !(spec.avoid === 'slide' || placement.enter)) continue;
       // Áp sát giảm 50% xe cộ (nhóm 'lane') để nhường chỗ cho đồ cướp ném
       if (vehicleKeepRatio < 1 && spec.avoid === 'lane' && MOVING_VEHICLES.has(placement.type)) {
         vehicleSeen += 1;
@@ -455,7 +468,7 @@ export class SegmentManager {
       for (let i = 0; i < count; i++) {
         const localZ = m.z + i * MONEY.TRAIL_SPACING;
         if (localZ > data.length - 4) break;
-        const safeY = this.resolveSafeMoneyY(m.lane, localZ, data.obstacles);
+        const safeY = this.resolveSafeMoneyY(m.lane, localZ, this.suppressObstacles ? [] : data.obstacles);
         if (safeY === null) continue;
         const p = this.acquirePickup();
         p.activate(this.pickupAssets, m.kind, worldX, safeY, startZ - localZ);
@@ -472,7 +485,7 @@ export class SegmentManager {
         const distAhead = Math.max(0, timing.playerZ - worldZ);
         const chosenBuff = this.buffResolver.pickBuffForSlot(timing.elapsed + distAhead / refSpeed);
         if (!chosenBuff) continue;
-        const y = this.resolveSafeMoneyY(slot.lane, slot.z, data.obstacles);
+        const y = this.resolveSafeMoneyY(slot.lane, slot.z, this.suppressObstacles ? [] : data.obstacles);
         const b = this.acquireBuffPickup();
         b.activate(this.buffAssets, chosenBuff, LaneSystem.laneToX(slot.lane), worldZ, y !== null && y > 1.5 ? y - MONEY.GROUND_Y : 0);
         this.attachToTruck(b, slot.lane, worldZ, obstacles);
@@ -572,10 +585,52 @@ export class SegmentManager {
   }
 
   /** Vật cản động do cướp thả (cột điện đổ / thùng phuy) */
-  spawnDynamicObstacle(type: ObstacleType, lanes: LaneIndex[], worldZ: number, falling: boolean, fallSide: -1 | 1 = -1, holdSec = 0): void {
+  spawnDynamicObstacle(type: ObstacleType, lanes: LaneIndex[], worldZ: number, falling: boolean, fallSide: -1 | 1 = -1, holdSec = 0, wreck = false): void {
     const obs = this.acquireObstacle(type, lanes.length);
-    obs.activate(lanes, worldZ, { falling, fallSide, holdSec });
+    obs.activate(lanes, worldZ, { falling, fallSide, holdSec, wreck });
     this.looseObstacles.push(obs);
+  }
+
+  /**
+   * Làn đang có vật cản (kể cả xe ngã tư / người đi bộ đang chờ lao ra, xe mất lái đang trượt tới)
+   * trong khoảng z từ zNear (gần người chơi) tới zFar (xa phía trước). Xe mất lái tính mọi khoảng cách phía trước.
+   */
+  busyLanes(zNear: number, zFar: number): boolean[] {
+    const out = [false, false, false];
+    for (const obs of this.activeObstacles) {
+      if (obs.pushedAside || obs.spec.avoid === 'none' || !obs.group.visible) continue;
+      const half = obs.spec.length / 2 + 3;
+      const ahead = obs.worldZ - half < zNear;
+      if (!ahead) continue;
+      if (obs.type !== 'wreck' && obs.worldZ + half < zFar) continue;
+      if (obs.enter) {
+        // Xe / người từ đường ngang: chặn từ lề phía đó tới làn dừng
+        for (const l of [0, 1, 2] as LaneIndex[]) if (obs.enter === 'left' ? l <= obs.lanes[0] : l >= obs.lanes[0]) out[l] = true;
+      } else for (const l of obs.lanes) out[l] = true;
+    }
+    return out;
+  }
+
+  /** Đồ cướp hất xuống đường (thùng phi lăn / bao cát) ở pha ném */
+  spawnThrownObstacle(type: ObstacleType, lane: LaneIndex, worldZ: number, roll = 0): void {
+    const obs = this.acquireObstacle(type, 1);
+    obs.activate([lane], worldZ, { toss: true, roll });
+    this.looseObstacles.push(obs);
+  }
+
+  /** Người đi bộ sang đường (từ lề `enter` bước vào làn `lane` khi người chơi tới gần) */
+  spawnCrosser(lane: LaneIndex, worldZ: number, enter: 'left' | 'right'): void {
+    const obs = this.acquireObstacle('pedestrian', 1);
+    obs.activate([lane], worldZ, { enter });
+    this.looseObstacles.push(obs);
+  }
+
+  /** Cảnh thua: ẩn vật cản quanh chỗ ngã (không để vật đè lên chiến sĩ đứng trong cảnh nền) */
+  hideObstaclesNear(z: number, radius: number): void {
+    for (const obs of this.activeObstacles) {
+      if (obs.spec.avoid === 'none' || obs.type === 'overpassPillar') continue;
+      if (Math.abs(obs.worldZ - z) < radius + obs.spec.length / 2) obs.group.visible = false;
+    }
   }
 
   /** Có xe tải trên làn `lane` quanh z (± nửa thân xe + margin) không */

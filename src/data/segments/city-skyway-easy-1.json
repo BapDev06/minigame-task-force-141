@@ -1,0 +1,71 @@
+{
+  "id": "city-skyway-easy-1",
+  "biome": "city",
+  "difficulty": 1,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "rampTruck",
+      "lane": 1,
+      "z": 30.8
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 53.4
+    },
+    {
+      "type": "rampTruck",
+      "lane": 2,
+      "z": 51.6
+    },
+    {
+      "type": "containerTruck",
+      "lane": 2,
+      "z": 74.2
+    },
+    {
+      "type": "containerTruck",
+      "lane": 2,
+      "z": 96.6
+    },
+    {
+      "type": "pothole",
+      "lane": 0,
+      "z": 66.7
+    }
+  ],
+  "money": [
+    {
+      "lane": 1,
+      "z": 28.3,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 50.9,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 2,
+      "z": 49.1,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 2,
+      "z": 71.7,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 2,
+      "z": 98.1,
+      "kind": "stack"
+    }
+  ],
+  "buffSlots": [],
+  "next": "city-skyway-easy-2"
+}

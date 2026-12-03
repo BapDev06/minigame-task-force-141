@@ -1,0 +1,172 @@
+{
+  "id": "city-highway-2",
+  "biome": "city",
+  "difficulty": 3,
+  "length": 240,
+  "obstacles": [
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 15.4
+    },
+    {
+      "type": "rampTruck",
+      "lane": 2,
+      "z": 16.2
+    },
+    {
+      "type": "containerTruck",
+      "lane": 2,
+      "z": 38.4
+    },
+    {
+      "type": "containerTruck",
+      "lane": 2,
+      "z": 59.7
+    },
+    {
+      "type": "rampTruck",
+      "lane": 2,
+      "z": 186.8
+    },
+    {
+      "type": "containerTruck",
+      "lane": 2,
+      "z": 208.9
+    },
+    {
+      "type": "containerTruck",
+      "lane": 2,
+      "z": 229.7
+    },
+    {
+      "type": "rampTruck",
+      "lane": 0,
+      "z": 228.9
+    },
+    {
+      "type": "scaffoldDebris",
+      "lane": 1,
+      "z": 10.1,
+      "lanes": [
+        1
+      ]
+    },
+    {
+      "type": "scaffoldDebris",
+      "lane": 1,
+      "z": 41.6,
+      "lanes": [
+        1
+      ]
+    },
+    {
+      "type": "scaffoldDebris",
+      "lane": 1,
+      "z": 104.4,
+      "lanes": [
+        1
+      ]
+    },
+    {
+      "type": "boomGate",
+      "lane": 1,
+      "z": 129.0,
+      "lanes": [
+        1
+      ]
+    },
+    {
+      "type": "lowBarrier",
+      "lane": 1,
+      "z": 159.1,
+      "lanes": [
+        1
+      ]
+    },
+    {
+      "type": "boomGate",
+      "lane": 1,
+      "z": 186.1,
+      "lanes": [
+        1
+      ]
+    },
+    {
+      "type": "hangingSign",
+      "lane": 1,
+      "z": 215.8,
+      "lanes": [
+        1
+      ]
+    }
+  ],
+  "money": [
+    {
+      "lane": 0,
+      "z": 12.9,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 2,
+      "z": 13.7,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 2,
+      "z": 35.9,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 2,
+      "z": 61.2,
+      "kind": "stack"
+    },
+    {
+      "lane": 2,
+      "z": 184.3,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 2,
+      "z": 206.4,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 2,
+      "z": 231.2,
+      "kind": "stack"
+    },
+    {
+      "lane": 0,
+      "z": 226.4,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 22.8,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 1,
+      "z": 113.7,
+      "kind": "trail",
+      "count": 4
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 2,
+      "z": 184.8
+    }
+  ],
+  "next": "city-highway-3",
+  "chainOnly": true
+}

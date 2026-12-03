@@ -347,3 +347,100 @@ Hai bên cùng làm Phase 7. Nền giữ bản của nhánh này (đã có đủ
 - Cảnh "cậu Vàng" dùng `public/models/mrgold.glb`; sửa hộp hướng dẫn biến mất ngay trên mobile.
 
 **Cần test máy thật**: cảm giác choáng khi cạ, khiên mới, tàu metro, bố cục nút tạm dừng trên các cỡ màn hình.
+
+### Đợt 6: Phase 3 đánh gậy, cảnh kết trượt ngang (2026-12-03)
+- Hết Phase 2: đường dọn trống, 2 xe vẫn chạy; CS3 áp sát song song nhìn nhau, CSHS rút gậy baton (gậy đeo hông ẩn đi) và quất thử 1 nhát.
+- Phase 3: cướp chạy song song bên phải (`PHASE3_SIDE_X`), mỗi lần chạm CSHS vung gậy (xoay cánh tay phải bằng code), cướp loạng choạng dạt ra, tóe lửa, chữ BỐP!/CHÁT! bật lên trên đầu. Âm thanh `sfx/baton_hit`.
+- Khung đánh cướp làm lại: thẻ kính mờ gọn ở đáy màn hình (nhãn + đồng hồ đỏ nhấp nháy khi < 3s, thanh 10 nấc, số lần).
+- Cảnh kết: cú trượt ngang dài — máy quay sát mặt đường phía sau, xe bẻ lái nghiêng trượt, vệt đèn hậu đỏ kéo dài, khói lốp, tóe lửa, tiếng lốp rít (`sfx/screech`).
+- Debug 1/2/3: vào cuối phase trước rồi chạy cutscene chuyển phase như khi chơi thật.
+- CS2 chạy tiếp trên đường trống (commit của đồng đội) được giữ nguyên; CS3 dùng cùng cơ chế "thế giới vẫn chạy" (`CutsceneSystem.liveWorld`).
+
+**Cần test máy thật**: hướng vung gậy có đúng phía cướp không (xoay theo trục Z thế giới), vị trí gậy trong tay, nhịp chạm nhanh.
+
+### Đợt 7: Phase 2 chỉ còn đồ cướp ném (2026-12-03)
+- Phase 2 (Casual & nhịp Áp sát của Endless) KHÔNG sinh vật cản segment nữa (vẫn có tiền, cầu vượt / ngã tư làm cảnh). Mọi chướng ngại đến từ tên cướp.
+- Mỗi đợt ném 2–3 món, mỗi món 1 làn (`PHASE_2.VOLLEY_*`): 2 món chừa 1 làn trống (ưu tiên khác làn đang đứng); 3 món phủ cả 3 làn nhưng luôn có 1 túi đinh / két bia để nhảy qua. 25s cuối tỉ lệ đợt 3 món tăng. Các món chờ cùng thời gian ngắm dài nhất trong đợt rồi rời tay lệch nhau 0,08s.
+- Cột điện / công trình đổ vẫn có ở Phase 2 (như bom ném trúng làm đổ): chỉ xảy ra khi không có đồ đang bay, và hoãn đợt ném kế tiếp 2,8s để không chặn kín đường.
+- Hết Phase 2 sang 3 dùng CS3 "thế giới vẫn chạy" (đợt 6).
+
+**Giả định**: Endless nhịp Áp sát cũng theo cơ chế mới cho thống nhất.
+
+### Đợt 8: Cảnh kết mới, Phase 2 đa dạng, cảnh thua (2026-12-03)
+- Cảnh kết (CS4) viết lại liền mạch với Phase 3: (1) vẫn chạy song song, nhát gậy cuối quay chậm + chớp trắng → (2) cướp mất lái, xe đổ nghiêng trượt tóe lửa, người văng về trước, bao tiền bung → (3) CSHS trượt ngang chặn đầu (vệt đèn hậu) → (4) xuống xe "Nằm im!", gọi bộ đàm, chi viện hú còi ập tới (BẮT GỌN!) → voucher → quầy MPC. Cả đoạn diễn ra phía trước điểm thắng (gốc B = oz − 12,8; cảnh nền kết quả dùng cùng gốc).
+- Không hiện tên/tiêu đề giai đoạn: bỏ tiêu đề "GIAI ĐOẠN 2/3", "TRUY ĐUỔI!" trong cutscene; đồng hồ HUD chỉ hiện mm:ss (Endless: "VÒNG n · mm:ss").
+- Phase 2:
+  - Biển cảnh báo: két bia cũng hiện NHẢY (trước đó hiện NÉ nên đợt 3 món trông như không có đường thoát).
+  - Đồ ném mới: thùng phi lăn về phía người chơi (`rollingBarrel`), bao cát (`sandbags`) — cướp hất xuống thành vật cản thật, đều nhảy qua được.
+  - Sự kiện đường phố (`StreetEvents`, xen giữa các đợt ném): xe ngược chiều bị cướp ném bom mất lái xoay ngang chặn 2 làn (luôn gồm làn đang đứng, chừa 1 làn) hoặc người dân sang đường bước ra làn sát lề (tận dụng cơ chế người đi bộ cũ).
+  - Không có vật cản segment thì tiền nằm sát mặt đường (không còn lơ lửng chỗ vật cản cũ).
+- Cướp tông công trình (cột điện…): xe loạng choạng, người chúi về trước rồi mới lấy lại thăng bằng (mọi chế độ).
+- Cảnh thua: đồ ném biến mất khi trúng; vật cản quanh chỗ ngã ẩn đi trong cảnh nền; chiến sĩ khom lưng cúi đầu, lắc đầu tiếc nuối sau mỗi tiếng thở dài.
+- Nhân đôi tiền: cọc thứ 2 bật lên chồng dọc trên cọc gốc (như cọc tiền) thay vì tách ngang.
+
+**Cần test máy thật**: nhịp sự kiện đường phố (`PHASE_2.WRECK_*`, `STREET_CROSSER_CHANCE`), tốc độ thùng phi lăn, góc máy cảnh kết, hướng cúi đầu của dáng tiếc nuối.
+
+### Đợt 9: Phase 2 dày hơn, máy quay cảnh thắng (2026-12-03)
+- Phase 2 náo động hơn: nhịp ném 2,1s → 1,35s (Endless gốc 2,3s), đợt 3 món 50% (25s cuối 75%), sự kiện đường phố mỗi 5–8s (lần đầu sau 4s), thời gian nhường giữa các sự kiện 2,2s.
+- Pha ném đồ vẫn giữ vật cản CHUI của segment (biển treo, barie, dây phơi) và xe ngã tư lao ra (cảnh ngã tư đã có sẵn) — các vật cản khác vẫn tắt.
+- Cảnh nền thắng: máy quay đứng phía trước lệch lề trái nhìn về quầy MPC, CSHS quay về phía máy — cướp + chi viện ở xa phía sau, không còn che.
+
+**Cần test máy thật**: độ khó Phase 2 mới (có thể quá dày ở 25s cuối).
+
+### Đợt 10: Đảm bảo đường né, vạch ngắm, súng (2026-12-03)
+- Đợt ném xét vật cản map (vật chui, xe ngã tư / người đi bộ đang chờ, xe mất lái, cột đổ) trong vùng từ trước mũi xe tới quá xe cướp 35 m (`SegmentManager.busyLanes`): có 1 làn bận → chỉ ném 1 món vào làn trống, còn ≥ 1 làn sạch; ≥ 2 làn bận → hoãn 0,4s rồi thử lại. Sự kiện đường phố cũng chỉ xảy ra khi làn thoát không có vật cản map.
+- Phóng lợn: dải đỏ mờ nhấp nháy trên mặt đường dọc làn bị ngắm, từ lúc ngắm tới khi bay qua.
+- Súng mới (`gun`): cướp ngắm 0,8s (tia laser đỏ mảnh nháy nhanh), bắn loạt 3 viên vạch sáng thẳng dọc 1 làn (70 m/s tương đối), chớp lửa đầu nòng + âm `sfx/gunshot` (có âm tổng hợp dự phòng). Phải đổi làn.
+
+### Đợt 11: Khuôn viên ĐH Mở, cảnh hài bánh tráng, Phase 2 dài hơn (2026-12-03)
+- Phase 2 dài 90s (Casual tổng 190s), ném dày hơn: 1,8s → 1,15s; sự kiện đường phố mỗi 4–6,5s.
+- Cảnh kết + cảnh nền thắng: khuôn viên Trường ĐH Mở TP.HCM phía sau quầy MPC (`CampusProps.ts`): mặt tiền trắng – 2 tháp xanh, biển tên chữ vàng, vách kính xanh ngọc + lam xanh, mảng tường logo cách điệu + "HO CHI MINH CITY OPEN UNIVERSITY", mái sảnh, cột cờ, sân gạch, bồn cây; 7 sinh viên (balo) tụm 2–3 người quay nhìn tên cướp / quầy (quay phim, cổ vũ, vẫy tay, ăn bánh tráng cuốn).
+- Hài: tên cướp văng khỏi xe trúng 1 sinh viên đang ăn bánh tráng cuốn — sinh viên ngã, cuốn bánh tráng bay vòng rơi trúng đầu tên cướp (shot 2b, thoại "mới cắn có một miếng!").
+- Cô bán hàng MPC đứng cạnh quầy (không bị quầy che). Cảnh nền thắng ẩn 2 xe (CSHS / cướp đã xuống xe, không còn ngồi trên xe).
+
+**Cần test máy thật**: bố cục trường trong khung hình cảnh nền thắng, hiệu năng khi hiện 7 sinh viên + toà nhà.
+
+### Đợt 12: Tối ưu hiệu năng + cướp kêu la ở Phase 3 (2026-12-03)
+- Tự hạ đồ hoạ (`PerfGovernor`): khi đang chơi mà FPS trung bình 2,5s < 48 thì hạ 1 nấc (nấc 1 tắt bloom/DOF + bớt hạt; nấc 2 độ phân giải 1x; nấc 3 tắt bóng đổ, bớt người đi đường, tắt đèn động phụ). Lối chơi giữ nguyên. Nấc đã hạ lưu `cd141.perfLevel`, lần sau bắt đầu thấp hơn 1 nấc để thử lại. `?debug=1` in log khi hạ nấc.
+- Bỏ ép tính lại layout mỗi lần nhặt tiền / chạm Phase 3 (trước dùng `offsetWidth` để chạy lại animation → giật khi thao tác nhanh): dùng `getAnimations()` chạy lại; chữ BỐP! dùng lại 6 phần tử DOM thay vì tạo mới.
+- Đổi cài đặt chỉ biên dịch lại shader khi bật/tắt bóng đổ thật sự đổi. Xương tay vung gậy tìm 1 lần rồi nhớ.
+- Phase 3: tên cướp kêu la bong bóng thoại cạnh đầu ("Ui da! Đau quá anh ơi!", "Tha em đi mà!!", "Đừng đánh mặt, mai em đi phỏng vấn!"...), mỗi ~1,1s một câu, không lặp câu vừa nói.
+
+- Sửa: cảnh nền thua đầu chiến sĩ xoay vòng liên tục (clip Idle không có track cho xương đầu/cổ nên phép xoay thêm bị cộng dồn mỗi khung) — giờ nhớ tư thế gốc, mỗi khung trả về gốc rồi mới xoay; trả lại tư thế khi rời cảnh.
+
+### Đợt 13: Map nối map + đoàn xe tải dài (2026-12-03)
+- Segment JSON có thể khai báo `"next": "<id>"` (bắt buộc nối ngay sau) và `"chainOnly": true` (không bao giờ đứng 1 mình). Lúc tải, chuỗi được ghép thành 1 segment dài (id `a+b+c`, tối đa 4 đoạn) rồi mới kiểm tra luật → chỗ nối KHÔNG cần 10m trống, đoàn xe tải chạy xuyên qua được. Luật biên 10m vẫn áp cho đầu/cuối cả chuỗi. Cả validator TS (`composeSegmentChains`) và `scripts/validate-segments.mjs` đều hiểu chuỗi; `&seg=<id>` nhận cả id 1 đoạn trong chuỗi.
+- 14 file mới → 6 chuỗi "đường trên nóc": `city-skyway` (480m), `residential-skyway` (480m), `city-highway` (720m, 2 đoàn so le trái/phải), `residential-highway` (720m), `city-skyway-easy` / `residential-skyway-easy` (360m, độ khó 1). Đoàn xe liền nóc, cứ 4–5 xe lại có 1 xe dốc để leo lại nếu rơi; tiền + cọc 500k + buff trên nóc; dưới đất 1 làn toàn vật nhảy/chui, 1 làn xe cộ.
+- Tổng: 78 file → 70 segment chơi được; kiểm tra cả bản giãn 1,3x / 1,6x: 0 lỗi.
+
+### Đợt 14: Ảnh chia sẻ mới (2026-12-03)
+- Ảnh chia sẻ 1080×1350 (4:5) vẽ trong `src/ui/ShareCard.ts`: nền là khung hình 3D cảnh kết quả chụp trực tiếp từ canvas WebGL (CSHS, cướp, quầy MPC, trường...), viền tối + chuyển màu xuống bảng thành tích; logo CHIẾN DỊCH 141, dấu kết quả đóng nghiêng (BẮT GỌN! / NGÃ XE / CƯỚP TẨU THOÁT), tên cán bộ + chế độ + sao, điểm lớn, 3 ô Quãng đường / Thu hồi / Né đòn, chân thẻ dải vàng đen + tên CLB. Không chụp được cảnh 3D thì vẽ nền phố đêm thay thế.
+
+### Đợt 15: Đoàn xe tải so le + trả lại đồ bị cướp (2026-12-03)
+- 14 file chuỗi xe tải sinh lại: thay đoàn xe 1 làn dài bằng **cụm 2–3 xe** (xe dốc đầu cụm), các cụm **so le giữa 2 làn** và gối lên nhau 10–16 m để bay ngang sang nóc làn bên. Cứ 2 cụm có 1 quãng đất trống 34–50 m. Số xe tải giảm khoảng một nửa. Làn còn lại chỉ có vật nhảy/chui, chuỗi không còn xe cộ.
+- Thùng trong cụm cách nhau 8,5–11 m (phải nhảy; ban đầu 5–7,5 m nhưng 1 cú nhảy vượt quá 2 thùng). Nhảy từ nóc xe tải cao hơn: `PLAYER.ROOF_JUMP_HEIGHT` 2,6 m, bay khoảng 0,9 s. Mép trước nóc thùng có vạch vàng–đen báo chỗ nhảy. Bot "Tự chơi" dò thùng kế xa hơn.
+- Kiểm tra segment: hàng có xe tải được kiểm bằng **hành lang mặt đất liền mạch** (`groundCorridorBlockedAt`; đổi làn dưới đất cần ≥ 6 m song song). Quy tắc cũ "không chặn cứng cả 3 làn" chỉ còn áp cho hàng không có xe tải.
+- Cảnh kết:
+  - Món đồ bị cướp ở cảnh mở đầu nằm trên xe cướp suốt ván (bỏ qua cảnh mở đầu vẫn có).
+  - Khi xe cướp ngã, món đồ văng ra lề đường, rồi có shot trả đồ: chủ chạy tới nhặt lại và cảm ơn.
+  - Nếu là chó: cậu Vàng chạy tới tè vào tên cướp đang nằm rồi về với anh Tú.
+- Cần test máy thật: độ khó nhảy nối thùng ở 16 m/s, khung hình shot trả đồ.
+
+### Đợt 16: Màn hướng dẫn, nóc xe tải dễ bám, Phase 2 dồn dập (2026-12-03)
+- **Màn hướng dẫn lần đầu** (`src/systems/TutorialSystem.ts`, `src/ui/TutorialOverlay.ts`, đường riêng `src/data/tutorial/*.json`):
+  - Lần đầu bấm chơi thì hỏi "HỌC CHƠI (1 PHÚT)" hoặc "BỎ QUA". Hộp chọn chế độ có nút "HƯỚNG DẪN CHƠI" để học lại.
+  - 5 bài: đổi làn → nhảy → chui → tiền & buff (khiên CSCĐ) → xe tải (lên dốc, nhảy nối thùng).
+  - Vật cản tới gần mà chưa né thì game chạy chậm (x0,12) và hiện gợi ý thao tác; làm đúng thì hiện "CHUẨN!" rồi chạy tiếp.
+  - Tốc độ cố định 15 m/s, đồng hồ đứng, bất tử, cướp không phá đường, không lưu điểm, tiền, nhiệm vụ hay xếp hạng.
+  - Xong thì chọn "VÀO CHIẾN DỊCH" hoặc "VỀ MENU".
+  - `npm run validate:segments` kiểm tra cả thư mục tutorial.
+- **Nóc xe tải:** đang bay mà chạm mép nóc (thấp hơn mặt nóc ≤ `PLAYER.AIR_CLIMB` 1,0 m, kể cả lúc đổi làn ngang sang) thì bám lên chạy tiếp thay vì thua. Đứng dưới đất tông hông xe vẫn thua.
+- **Phase 2 dồn dập hơn:** nhịp ném 1,35s → 0,85s, Endless gốc 1,9s, tối thiểu 0,95s. Làn còn đồ ném đang bay xa (> 18 m) hoặc chờ rời tay cũng tính là kẹt khi lên đợt mới, để luôn chừa đường thoát.
+- Sửa lỗi chơi lại vẫn hiện chữ "NGÃ XE!" ở cảnh mở đầu: cảnh mới bắt đầu thì xoá tiêu đề cũ.
+- Cần test máy thật: cảm giác chạy chậm chờ thao tác, độ dài 5 bài (~40s), bám nóc xe tải có quá dễ không.
+- Cảnh menu có xe cộ qua lại (`src/world/MenuTraffic.ts`, hằng số `MENU_TRAFFIC`):
+  - 4 xe máy (cáo cưỡi xe) + 3 ô tô chạy 2 chiều theo luật đi bên phải: cùng chiều ở x = 0,6, ngược chiều ở x = −1,5, tránh chỗ xe CSHS đỗ.
+  - Xe không chạy nhanh hơn xe trước cùng làn để không xuyên qua nhau.
+  - Bấm chơi thì ngừng sinh xe mới; xe đang chạy tự đi hết rồi ẩn.
+- Camera trên nóc xe tải: nâng theo độ cao mặt đỡ (cả dốc), cao thêm 0,9 m, lùi 1,2 m và nhìn xa thêm 5 m; đang bay giữa 2 nóc thì giữ độ cao (rơi xuống đất mới hạ). Nhảy dưới đất không còn nhún camera.
+- Voucher + thoại cảnh kết gom vào `src/data/ending.ts` (VOUCHER.BADGE trên tấm voucher 3D, VOUCHER.DEAL_TEXT trong thoại, ENDING_LINES cho từng shot).

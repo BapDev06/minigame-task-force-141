@@ -3,7 +3,8 @@ import { Storage, type SaveSettings } from '../save/Storage';
 import { LeaderboardApi } from '../services/LeaderboardApi';
 import type { RunSummary } from '../systems/ScoreSystem';
 import type { GameMode } from '../systems/UpgradeSystem';
-import { el, vnd } from './kit';
+import { button, el } from './kit';
+import { drawShareCard } from './ShareCard';
 import { MainMenu } from './MainMenu';
 import { Modal } from './Modal';
 import {
@@ -22,12 +23,16 @@ import { ResultScreen, type ResultOptions } from './ResultScreen';
 
 export interface ScreensCallbacks {
   onStart: (mode: GameMode) => void;
+  /** Chơi màn hướng dẫn (không tính điểm) */
+  onTutorial: () => void;
   onRetry: () => void;
   onBackToMenu: () => void;
   onSettingsChanged: (settings: Readonly<SaveSettings>) => void;
   onPause: () => void;
   onResume: () => void;
   onQuitFromPause: () => void;
+  /** Render 1 khung hình cảnh 3D rồi trả canvas WebGL (cho ảnh chia sẻ) */
+  captureScene?: () => HTMLCanvasElement | null;
 }
 
 /**
@@ -112,10 +117,16 @@ export class Screens {
     ensureName(this.modal, () => {
       this.modal.open(
         'CHỌN CHẾ ĐỘ',
-        playModePanel((mode) => {
-          this.modal.close();
-          this.cb.onStart(mode);
-        }),
+        withTutorialButton(
+          playModePanel((mode) => {
+            this.modal.close();
+            this.cb.onStart(mode);
+          }),
+          () => {
+            this.modal.close();
+            this.cb.onTutorial();
+          },
+        ),
         { wide: true },
       );
     });
@@ -146,15 +157,44 @@ export class Screens {
       onDone();
       return;
     }
-    this.modal.open(
-      'HƯỚNG DẪN',
-      tutorialPanel(() => {
-        Storage.markTutorialSeen();
+    // Lần đầu: mời chơi màn hướng dẫn (học bằng tay, không tính điểm) hoặc xem nhanh cách điều khiển rồi vào luôn
+    const wrap = el('div', 'tut-choice');
+    wrap.append(
+      el('p', 'tut-choice-text', 'Lần đầu ra quân? Chạy thử 1 phút để làm quen đổi làn, nhảy, chui và lướt nóc xe tải — không tính điểm, không thua.'),
+      button('HỌC CHƠI (1 PHÚT)', () => {
         this.modal.close();
-        onDone();
+        this.cb.onTutorial();
       }),
-      { dismissible: false },
+      button('BỎ QUA, VÀO LUÔN', () => {
+        this.modal.open(
+          'HƯỚNG DẪN',
+          tutorialPanel(() => {
+            Storage.markTutorialSeen();
+            this.modal.close();
+            onDone();
+          }),
+          { dismissible: false },
+        );
+      }, 'ghost'),
     );
+    this.modal.open('LẦN ĐẦU RA QUÂN', wrap, { dismissible: false });
+  }
+
+  /** Hoàn thành màn hướng dẫn */
+  showTutorialDone(onPlay: () => void, onMenu: () => void): void {
+    const wrap = el('div', 'tut-choice');
+    wrap.append(
+      el('p', 'tut-choice-text', 'Huấn luyện xong! Nhớ: VẤP LÀ THUA — chỉ khiên CSCĐ và CSGT Dọn đường mới cứu được bạn. Tên cướp đang chờ!'),
+      button('VÀO CHIẾN DỊCH', () => {
+        this.modal.close();
+        onPlay();
+      }),
+      button('VỀ MENU', () => {
+        this.modal.close();
+        onMenu();
+      }, 'ghost'),
+    );
+    this.modal.open('HOÀN THÀNH HUẤN LUYỆN', wrap, { dismissible: false });
   }
 
   /** Màn kết quả + đẩy điểm lên bảng xếp hạng (ngầm, không chặn) */
@@ -176,31 +216,14 @@ export class Screens {
     const s = this.lastSummary;
     const o = this.lastOpts;
     if (!s || !o) return;
-    const canvas = document.createElement('canvas');
-    canvas.width = 800;
-    canvas.height = 420;
-    const g = canvas.getContext('2d');
-    if (!g) return;
-    const grad = g.createLinearGradient(0, 0, 800, 420);
-    grad.addColorStop(0, '#7f1d1d');
-    grad.addColorStop(1, '#111827');
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 800, 420);
-    g.strokeStyle = '#ffcd00';
-    g.lineWidth = 6;
-    g.strokeRect(16, 16, 768, 388);
-    g.fillStyle = '#ffcd00';
-    g.font = 'bold 46px "Anton SC", Impact, sans-serif';
-    g.fillText('CHIẾN DỊCH 141', 46, 86);
-    g.fillStyle = '#fff';
-    g.font = 'bold 26px sans-serif';
-    const mode = o.mode === 'endless' ? `ENDLESS · VÒNG ${o.loopReached}` : s.won ? `THƯỜNG · BẮT GỌN ${'★'.repeat(s.stars)}` : 'THƯỜNG';
-    g.fillText(`${Storage.getProfile().name || 'Cán bộ 141'} — ${mode}`, 46, 130);
-    g.font = 'bold 96px "Anton SC", Impact, sans-serif';
-    g.fillText(s.finalScore.toLocaleString('vi-VN'), 46, 250);
-    g.font = 'bold 28px sans-serif';
-    g.fillStyle = '#fde68a';
-    g.fillText(`${s.distance.toLocaleString('vi-VN')} m · Thu hồi ${vnd(s.moneyEarned)}`, 46, 320);
+    const mode = o.mode === 'endless' ? `ENDLESS · VÒNG ${o.loopReached}` : s.won ? 'THƯỜNG · BẮT GỌN' : 'THƯỜNG';
+    // Chụp cảnh 3D cuối ván ngay sau khi render (cùng 1 lượt JS nên ảnh WebGL còn nguyên)
+    const canvas = drawShareCard({
+      summary: s,
+      playerName: Storage.getProfile().name || 'Cán bộ 141',
+      modeLabel: mode,
+      scene: this.cb.captureScene?.() ?? null,
+    });
     const text = `Chiến Dịch 141 (${mode}) — ${s.finalScore.toLocaleString('vi-VN')} điểm!`;
     try {
       const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/png'));
@@ -228,4 +251,13 @@ export class Screens {
     this.pause.dispose();
     this.modal.dispose();
   }
+}
+
+/** Thêm nút "Hướng dẫn chơi" dưới bảng chọn chế độ */
+function withTutorialButton(panel: HTMLElement, onTutorial: () => void): HTMLElement {
+  const wrap = el('div', 'play-modes-wrap');
+  const b = button('HƯỚNG DẪN CHƠI', onTutorial, 'ghost');
+  b.classList.add('tut-replay');
+  wrap.append(panel, b);
+  return wrap;
 }

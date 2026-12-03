@@ -1,0 +1,41 @@
+name: ✨ Feature Request
+description: Đề xuất tính năng / gameplay mới
+title: "[FEAT] - "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Khu vực
+      options:
+        - Gameplay / vật cản
+        - Map / segment
+        - Cutscene / cốt truyện
+        - UI / menu / HUD
+        - Âm thanh / đồ hoạ
+        - Hiệu năng
+        - Khác
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Vấn đề / mong muốn
+      placeholder: Hiện tại game đang... nên mình muốn...
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Đề xuất
+      placeholder: Mô tả cách tính năng hoạt động trong game
+    validations:
+      required: true
+
+  - type: textarea
+    id: references
+    attributes:
+      label: Hình ảnh / tham khảo
+      placeholder: Kéo thả ảnh, video, link tham khảo vào đây

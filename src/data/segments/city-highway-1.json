@@ -1,0 +1,183 @@
+{
+  "id": "city-highway-1",
+  "biome": "city",
+  "difficulty": 3,
+  "length": 240,
+  "obstacles": [
+    {
+      "type": "rampTruck",
+      "lane": 0,
+      "z": 30.8
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 53.0
+    },
+    {
+      "type": "rampTruck",
+      "lane": 2,
+      "z": 49.6
+    },
+    {
+      "type": "containerTruck",
+      "lane": 2,
+      "z": 71.7
+    },
+    {
+      "type": "rampTruck",
+      "lane": 0,
+      "z": 119.7
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 141.5
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 161.5
+    },
+    {
+      "type": "rampTruck",
+      "lane": 2,
+      "z": 162.1
+    },
+    {
+      "type": "containerTruck",
+      "lane": 2,
+      "z": 185.6
+    },
+    {
+      "type": "rampTruck",
+      "lane": 0,
+      "z": 234.2
+    },
+    {
+      "type": "lowBarrier",
+      "lane": 1,
+      "z": 49.0,
+      "lanes": [
+        1
+      ]
+    },
+    {
+      "type": "streetVendor",
+      "lane": 1,
+      "z": 139.8
+    },
+    {
+      "type": "hangingSign",
+      "lane": 1,
+      "z": 169.7,
+      "lanes": [
+        1
+      ]
+    }
+  ],
+  "money": [
+    {
+      "lane": 0,
+      "z": 28.3,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 50.5,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 2,
+      "z": 47.1,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 2,
+      "z": 69.2,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 117.2,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 139.0,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 163.0,
+      "kind": "stack"
+    },
+    {
+      "lane": 2,
+      "z": 159.6,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 2,
+      "z": 183.1,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 231.7,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 61.5,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 1,
+      "z": 121.7,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 1,
+      "z": 151.7,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 1,
+      "z": 179.6,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 1,
+      "z": 205.5,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 1,
+      "z": 232.8,
+      "kind": "trail",
+      "count": 4
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 0,
+      "z": 28.8
+    }
+  ],
+  "next": "city-highway-2"
+}

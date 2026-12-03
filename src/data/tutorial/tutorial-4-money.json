@@ -1,0 +1,43 @@
+{
+  "id": "tutorial-4-money",
+  "biome": "city",
+  "difficulty": 1,
+  "length": 120,
+  "obstacles": [],
+  "money": [
+    {
+      "lane": 1,
+      "z": 16,
+      "kind": "trail",
+      "count": 6
+    },
+    {
+      "lane": 0,
+      "z": 40,
+      "kind": "trail",
+      "count": 5
+    },
+    {
+      "lane": 2,
+      "z": 56,
+      "kind": "bundle"
+    },
+    {
+      "lane": 1,
+      "z": 95,
+      "kind": "stack"
+    },
+    {
+      "lane": 0,
+      "z": 104,
+      "kind": "trail",
+      "count": 3
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 1,
+      "z": 75
+    }
+  ]
+}

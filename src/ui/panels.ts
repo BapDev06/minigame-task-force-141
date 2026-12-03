@@ -253,6 +253,18 @@ export function creditsPanel(): HTMLElement {
   for (const g of CREDITS) {
     const sec = el('div', 'credit-sec');
     sec.innerHTML = `<h4>${g.title}</h4>${g.lines.map((l) => `<p>${l}</p>`).join('')}`;
+    if (g.links?.length) {
+      const row = el('div', 'credit-links');
+      for (const lk of g.links) {
+        const a = document.createElement('a');
+        a.href = lk.url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.textContent = lk.label;
+        row.appendChild(a);
+      }
+      sec.appendChild(row);
+    }
     wrap.appendChild(sec);
   }
   return wrap;

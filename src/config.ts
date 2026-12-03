@@ -69,7 +69,7 @@ export const PHASE_1 = {
 
 export const PHASE_2 = {
   /** Thời lượng Phase 2 — Áp sát (giây) */
-  DURATION: 60,
+  DURATION: 90,
   /** Tốc độ cố định Phase 2 (m/s) */
   SPEED: 31,
   /** Khoảng cách bám sát cướp (mét) */
@@ -79,10 +79,41 @@ export const PHASE_2 = {
   VEHICLE_KEEP_RATIO: 0.5,
   /** Nhịp ném đồ: 0–30s mỗi 4s, 30–60s mỗi 2.5s */
   /** Cường hóa: ném dồn dập hơn (GDD gốc 4s → 2,5s) */
-  THROW_INTERVAL_EARLY: 2.6,
-  THROW_INTERVAL_LATE: 1.7,
+  THROW_INTERVAL_EARLY: 1.35,
+  THROW_INTERVAL_LATE: 0.85,
   /** 10s cuối có những đợt ném 2 món liên tiếp */
   DOUBLE_THROW_LAST_SEC: 25,
+  /**
+   * Phase 2 chỉ còn đồ do cướp ném (không sinh vật cản segment): mỗi đợt 2–3 món, mỗi món 1 làn.
+   * Đợt 2 món chừa 1 làn trống; đợt 3 món phủ cả 3 làn nhưng luôn có ≥ 1 món nhảy qua được (túi đinh / két bia).
+   */
+  VOLLEY_TRIPLE_CHANCE: 0.55,
+  /** 25s cuối: tỉ lệ đợt 3 món */
+  VOLLEY_TRIPLE_CHANCE_LATE: 0.8,
+  /** Các món trong 1 đợt rời tay lệch nhau (giây) */
+  VOLLEY_STAGGER_SEC: 0.08,
+  /** Cột điện đổ ở Phase 2: tạm ngưng ném trong khoảng này để không chồng lên đợt ném (giây) */
+  SABOTAGE_HOLD_SEC: 2.2,
+  /**
+   * Xe ngược chiều mất lái: cướp ném bom trúng 1 xe đang lao tới, xe xoay ngang chặn 2 làn, chừa 1 làn.
+   * Lần đầu sau WRECK_FIRST_SEC, rồi cách nhau ngẫu nhiên MIN–MAX giây.
+   */
+  WRECK_FIRST_SEC: 4,
+  WRECK_INTERVAL_MIN: 4,
+  WRECK_INTERVAL_MAX: 6.5,
+  /** Sinh xe cách người chơi (giây chạy) */
+  WRECK_LEAD_SEC: 2.8,
+  /** Xe chạy ngược chiều tới (m/s) trước khi trúng bom */
+  WRECK_ONCOMING_SPEED: 9,
+  WRECK_DRIVE_SEC: 0.6,
+  /** Thời gian xoay ngang trượt tới chỗ dừng */
+  WRECK_SPIN_SEC: 0.7,
+  /** Sau khi xe mất lái: tạm ngưng ném để không chồng lên nhau (giây) */
+  WRECK_HOLD_SEC: 2.2,
+  /** Sự kiện đường phố: tỉ lệ là người sang đường (còn lại là xe ngược chiều mất lái) */
+  STREET_CROSSER_CHANCE: 0.4,
+  /** Thùng phi cướp hất xuống lăn về phía người chơi (m/s) */
+  BARREL_ROLL_SPEED: 6,
   DOUBLE_THROW_DELAY: 0.45,
   /** Thời gian cảnh báo trước khi bom nổ / súng bắn (giây) */
   BOMB_WARN_SEC: 1.2,
@@ -92,6 +123,12 @@ export const PHASE_2 = {
   /** Súng phóng lựu: đạn bay chậm từ đúng vị trí xe cướp về phía người chơi (tốc độ tương đối m/s) */
   /** Phóng lợn lao rất nhanh; bù lại cướp ngắm lâu hơn (biển cảnh báo nháy 3 lần trước) */
   ROCKET_REL_SPEED: 42,
+  /** Súng: loạt 3 viên bay thẳng dọc 1 làn, có tia laser ngắm báo trước */
+  GUN_REL_SPEED: 70,
+  GUN_WINDUP_SEC: 0.8,
+  GUN_Y: 1.15,
+  /** Khoảng cách giữa các viên trong loạt (m) */
+  GUN_SPACING: 2.2,
   ROCKET_WINDUP_SEC: 0.9,
   ROCKET_Y: 1.0,
   ROCKET_HALF_WIDTH: 0.45,
@@ -288,10 +325,17 @@ export const PLAYER = {
   get JUMP_VELOCITY(): number {
     return (4 * this.JUMP_HEIGHT) / this.JUMP_DURATION;
   },
+  /** Nhảy từ nóc xe tải cao & xa hơn (bay ~0,9s) để vượt khoảng trống 8,5–11 m giữa 2 thùng hoặc sang nóc làn bên */
+  ROOF_JUMP_HEIGHT: 2.6,
+  get ROOF_JUMP_VELOCITY(): number {
+    return Math.sqrt(2 * this.GRAVITY * this.ROOF_JUMP_HEIGHT);
+  },
   /** Bậc cao tối đa xe tự leo lên (dốc / nóc xe tải kế tiếp) */
   STEP_UP: 0.9,
   /** Thấp hơn mặt nóc xe tải quá mức này = tông vào thành xe */
   SIDE_HIT_TOLERANCE: 0.45,
+  /** Đang bay mà chạm mép nóc (thấp hơn mặt nóc ≤ mức này) thì bám leo lên chạy tiếp thay vì thua */
+  AIR_CLIMB: 1.0,
   /** Vẫn nhảy được trong khoảng ngắn sau khi rời mép nóc xe */
   COYOTE_SEC: 0.1,
 } as const;
@@ -518,6 +562,38 @@ export const OBSTACLES = {
     multiLane: true,
   },
   // Ô tô con 4 chỗ (đổi làn)
+  // Đồ cướp hất xuống đường ở pha ném: thùng phi lăn về phía người chơi / bao cát (đều nhảy qua)
+  rollingBarrel: {
+    avoid: 'jump',
+    width: 1.5,
+    height: 0.66,
+    length: 0.7,
+    yBottom: 0,
+    color: 0x2563eb,
+    accentColor: 0xf5d90a,
+    multiLane: false,
+  },
+  sandbags: {
+    avoid: 'jump',
+    width: 1.7,
+    height: 0.62,
+    length: 0.75,
+    yBottom: 0,
+    color: 0xb79a6a,
+    accentColor: 0x8b7146,
+    multiLane: false,
+  },
+  // Xe ngược chiều bị cướp ném bom mất lái: nằm ngang chặn 2 làn (chỉ sinh động ở pha ném đồ)
+  wreck: {
+    avoid: 'lane',
+    width: 1.7,
+    height: 1.42,
+    length: 1.9,
+    yBottom: 0,
+    color: 0xe5e7eb,
+    accentColor: 0xff2a1f,
+    multiLane: true,
+  },
   sedan: {
     avoid: 'lane',
     width: 1.62,
@@ -611,13 +687,22 @@ export const CROWD = {
   WALK_SPEED: 1.2,
 } as const;
 
+/** Thông tin dự án: đơn vị thực hiện + link mã nguồn và trang CLB (hiện ở hộp Credit) */
+export const PROJECT = {
+  AUTHOR: 'CLB Lập trình trên thiết bị di động',
+  AUTHOR_SHORT: 'MPC',
+  GITHUB_URL: 'https://github.com/mpc-ou/minigame-task-force-141',
+  FACEBOOK_URL: 'https://www.facebook.com/CLBLapTrinhTrenThietBiDiDong',
+  LICENSE: 'MIT',
+} as const;
+
 /**
  * Link CLB: lần đầu ngã xe sẽ mời mở trang CLB; bấm mở → hồi sinh ngay và từ đó mỗi ván được 1 lần hồi sinh.
  * Để trống URL = tắt tính năng. Có thể đặt lúc build bằng biến môi trường VITE_CLUB_URL (ưu tiên hơn).
  */
 export const CLUB = {
-  URL: 'https://www.facebook.com/CLBLapTrinhTrenThietBiDiDong?action=like',
-  NAME: 'CLB Chiến Dịch 141',
+  URL: `${PROJECT.FACEBOOK_URL}?action=like`,
+  NAME: PROJECT.AUTHOR,
   /** Bất tử sau khi hồi sinh (giây) */
   REVIVE_INVINCIBLE_SEC: 2.5,
   /** Dọn vật cản phía trước khi hồi sinh (mét) */
@@ -706,6 +791,18 @@ export const MENU_SCENE = {
   BLEND_SEC: 1.8,
 } as const;
 
+/** Xe cộ qua lại ở phố xuất phát (cảnh menu, chỉ trang trí) */
+export const MENU_TRAFFIC = {
+  SPAWN_MIN_SEC: 1.1,
+  SPAWN_MAX_SEC: 2.6,
+  /** Làn cùng chiều (-Z) & ngược chiều (+Z); tránh x ≈ 2,3 nơi xe CSHS đỗ */
+  SAME_X: 0.6,
+  ONCOMING_X: -1.5,
+  /** Xe xuất hiện / biến mất ở 2 đầu đoạn phố */
+  Z_NEAR: 45,
+  Z_FAR: -75,
+} as const;
+
 /** Chế độ Tự chơi (bot) — không tính điểm */
 export const AUTOPILOT = {
   /** Nhìn trước bao nhiêu giây đường chạy */
@@ -716,6 +813,16 @@ export const AUTOPILOT = {
   SLIDE_LEAD_SEC: 0.26,
   ACTION_COOLDOWN: 0.13,
   MASH_INTERVAL: 0.15,
+} as const;
+
+/** Màn hướng dẫn lần đầu (không tính điểm, không thua) */
+export const TUTORIAL = {
+  /** Tốc độ chạy cố định (m/s) */
+  SPEED: 15,
+  /** Hệ số thời gian khi chờ người chơi thao tác */
+  SLOW_SCALE: 0.12,
+  /** Độ nhanh chuyển chậm ↔ thường */
+  SLOW_EASE: 10,
 } as const;
 
 /** Hiệu ứng hạt */
@@ -795,9 +902,9 @@ export const ENDLESS = {
   SPEED_BASE: 18,
   SPEED_STEP: 2,
   SPEED_CAP: 44,
-  THROW_BASE_SEC: 2.8,
+  THROW_BASE_SEC: 1.9,
   THROW_DECAY: 0.9,
-  THROW_MIN_SEC: 1.2,
+  THROW_MIN_SEC: 0.95,
   BIOME_SWITCH_SEGMENTS: 4,
   /** Gap đầu mỗi pha Truy đuổi & tốc độ thu hẹp tự nhiên */
   CHASE_GAP_START: 110,
@@ -885,6 +992,12 @@ export const CAMERA = {
   PITCH_UP_DEG: 3,
   ROLL_LERP: 10,
   /** Camera kéo gần hơn ở Phase 2 (Áp sát) và Phase 3 (Đường đê) */
+  /** Trên nóc xe tải: camera nâng theo mặt nóc + cao thêm, lùi ra và nhìn xa hơn để thấy thùng kế */
+  ROOF_EXTRA_Y: 0.9,
+  ROOF_PULLBACK_Z: 1.2,
+  ROOF_LOOK_AHEAD_EXTRA: -5,
+  /** Tốc độ bám độ cao nóc (càng lớn càng nhanh) */
+  ROOF_LERP: 4,
   PHASE2_OFFSET_Y: 3.6,
   PHASE2_OFFSET_Z: 5.9,
   PHASE2_LOOK_AHEAD_Z: -12.0,

@@ -29,8 +29,12 @@
       "desc": "Đoạn nhạc lúc té xe slow-motion (phát 1 lần)",
       "hint": "Ngắn 2–4s, chậm, trầm, có tiếng vang"
     },
+    "ending": {
+      "desc": "Nhạc cảnh kết khi thắng (cướp ngã xe → bắt gọn → trả đồ → quầy MPC); thiếu thì phát nhạc thắng ngay từ đầu cảnh",
+      "hint": "Lặp được, 20–40s, hào hùng rồi vui tươi, hợp không khí phố đêm"
+    },
     "win": {
-      "desc": "Nhạc thắng / bắt gọn (phát 1 lần)",
+      "desc": "Nhạc thắng / bắt gọn (phát 1 lần; có ending thì phát ở màn kết quả)",
       "hint": "5–15s, hào hùng, kết thúc rõ"
     },
     "lose": {
@@ -142,6 +146,22 @@
     "thunder": {
       "desc": "Sấm sét",
       "hint": "Tiếng sấm rền 1,5–3s"
+    },
+    "baton_hit": {
+      "desc": "Gậy baton đánh trúng tên cướp (Phase 3, mỗi lần chạm)",
+      "hint": "0,1–0,25s, tiếng \"bốp\" đanh gọn"
+    },
+    "screech": {
+      "desc": "Lốp xe rít khi trượt ngang ở cảnh kết",
+      "hint": "1–2s, rít cao rồi tắt dần"
+    },
+    "dog_bark": {
+      "desc": "Chó sủa khi bị cướp bế đi (cảnh mở đầu cướp chó)",
+      "hint": "0,5–1s, 2–3 tiếng gâu gâu hốt hoảng"
+    },
+    "gunshot": {
+      "desc": "Tên cướp bắn 1 loạt súng ngắn (Phase 2)",
+      "hint": "0,3–0,5s, 3 phát nổ đanh liên tiếp"
     }
   },
   "voice": {
@@ -222,7 +242,7 @@
       "hint": "Ngạc nhiên, hài hước"
     },
     "cs4_6": {
-      "desc": "Cô bán bánh tráng: Voucher MPC hả? Giảm nửa giá, bánh tráng trộn nóng hổi đây anh công an ơi!",
+      "desc": "Cô bán bánh tráng: Voucher MPC hả? Giảm 50% luôn, bánh tráng trộn nóng hổi đây anh công an ơi!",
       "hint": "Giọng cô bán hàng vui vẻ"
     },
     "csgt_intro_1": {

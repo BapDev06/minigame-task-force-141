@@ -1,0 +1,190 @@
+{
+  "id": "city-skyway-1",
+  "biome": "city",
+  "difficulty": 2,
+  "length": 240,
+  "obstacles": [
+    {
+      "type": "rampTruck",
+      "lane": 0,
+      "z": 30.8
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 53.7
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 75.1
+    },
+    {
+      "type": "rampTruck",
+      "lane": 1,
+      "z": 74.7
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 97.5
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 117.4
+    },
+    {
+      "type": "rampTruck",
+      "lane": 0,
+      "z": 168.2
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 189.2
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 211.6
+    },
+    {
+      "type": "rampTruck",
+      "lane": 1,
+      "z": 212.0
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 233.7
+    },
+    {
+      "type": "boomGate",
+      "lane": 2,
+      "z": 53.3,
+      "lanes": [
+        2
+      ]
+    },
+    {
+      "type": "fallenBillboard",
+      "lane": 2,
+      "z": 86.9,
+      "lanes": [
+        2
+      ]
+    },
+    {
+      "type": "fallenBillboard",
+      "lane": 2,
+      "z": 118.2,
+      "lanes": [
+        2
+      ]
+    },
+    {
+      "type": "fallenBillboard",
+      "lane": 2,
+      "z": 173.6,
+      "lanes": [
+        2
+      ]
+    },
+    {
+      "type": "streetVendor",
+      "lane": 2,
+      "z": 208.7
+    }
+  ],
+  "money": [
+    {
+      "lane": 0,
+      "z": 28.3,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 51.2,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 76.6,
+      "kind": "stack"
+    },
+    {
+      "lane": 1,
+      "z": 72.2,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 95.0,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 118.9,
+      "kind": "stack"
+    },
+    {
+      "lane": 0,
+      "z": 165.7,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 186.7,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 213.1,
+      "kind": "stack"
+    },
+    {
+      "lane": 1,
+      "z": 209.5,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 231.2,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 2,
+      "z": 34.7,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 2,
+      "z": 128.3,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 2,
+      "z": 188.2,
+      "kind": "trail",
+      "count": 4
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 0,
+      "z": 28.8
+    }
+  ],
+  "next": "city-skyway-2"
+}

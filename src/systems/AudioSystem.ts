@@ -19,6 +19,8 @@ export class AudioSystem {
   // Nhạc nền (phát qua Web Audio để dùng chung nút tắt tiếng)
   private musicPlaying = false;
   private musicVolume = 0.55;
+  /** Bài được yêu cầu trước khi trình duyệt cho phát âm thanh (vd nhạc menu lúc mới mở game) */
+  private pendingTrack: { key: string; loop: boolean; fadeSec: number } | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private skidGain: GainNode | null = null;
   private skidSource: AudioBufferSourceNode | null = null;
@@ -73,6 +75,11 @@ export class AudioSystem {
     filter.connect(this.engineGain);
     this.engineGain.connect(this.masterGain);
     this.engineOsc.start();
+
+    // Lần chạm đầu tiên: phát bài đã được yêu cầu từ trước (nhạc menu)
+    const pending = this.pendingTrack;
+    this.pendingTrack = null;
+    if (pending) this.playTrack(pending.key, pending.loop, pending.fadeSec);
   }
 
   updateEngine(speed: number, active: boolean, dt: number, intensePhase: boolean): void {
@@ -248,11 +255,47 @@ export class AudioSystem {
     this.playNoise(0.5, 0.22, 'bandpass', 1800, 600, 2);
   }
 
+  /** Chó sủa (cảnh cướp chó): ưu tiên file sfx/dog_bark, thiếu thì tổng hợp 2 tiếng "gâu" */
+  playBark(): void {
+    if (this.playFile('dog_bark')) return;
+    for (let i = 0; i < 2; i++) {
+      setTimeout(() => {
+        this.playTone(520, 'sawtooth', 0.12, 0.22, 210);
+        this.playNoise(0.1, 0.18, 'bandpass', 1100, 500, 3);
+      }, i * 230);
+    }
+  }
+
+  /** Tên cướp bắn 1 loạt 3 phát */
+  playGunshot(): void {
+    if (this.playFile('gunshot')) return;
+    for (let i = 0; i < 3; i++) {
+      setTimeout(() => {
+        this.playNoise(0.09, 0.42, 'bandpass', 2600, 700, 1.1);
+        this.playTone(140, 'square', 0.05, 0.16, 60);
+      }, i * 95);
+    }
+  }
+
   playCrash(): void {
     if (this.playFile('crash')) return;
     this.playTone(160, 'sawtooth', 0.38, 0.32, 42);
     this.playNoise(0.7, 0.45, 'lowpass', 3000, 150);
     setTimeout(() => this.playNoise(0.4, 0.25, 'highpass', 2500, 6000), 80);
+  }
+
+  /** Gậy baton đánh trúng (bốp) */
+  playBatonHit(): void {
+    if (this.playFile('baton_hit')) return;
+    this.playNoise(0.09, 0.42, 'bandpass', 1500, 600, 2);
+    this.playTone(170, 'square', 0.08, 0.2, 80);
+  }
+
+  /** Lốp xe rít dài khi trượt ngang */
+  playScreech(): void {
+    if (this.playFile('screech')) return;
+    this.playNoise(1.4, 0.22, 'bandpass', 3000, 1900, 8);
+    this.playTone(1500, 'sine', 1.1, 0.05, 1150);
   }
 
   playRamTap(): void {
@@ -381,7 +424,11 @@ export class AudioSystem {
    * loop = false cho đoạn nhạc ngắn (té xe, thắng, thua).
    */
   playTrack(key: string, loop = true, fadeSec = 1.0): boolean {
-    if (!this.ctx) return false;
+    if (!this.ctx) {
+      // Trình duyệt chưa cho phát (chưa chạm lần nào): nhớ lại, phát ngay khi unlock
+      this.pendingTrack = AudioLibrary.musicUrl(key) ? { key, loop, fadeSec } : null;
+      return false;
+    }
     const next = this.ensureTrack(key);
     const prev = this.current;
     if (next && prev === next && this.musicPlaying) {
@@ -442,6 +489,7 @@ export class AudioSystem {
 
   /** Tắt hẳn nhạc */
   stopMusic(fadeSec = 1.0): void {
+    this.pendingTrack = null;
     const t = this.current;
     if (!t || !this.musicPlaying) return;
     this.musicPlaying = false;
@@ -458,6 +506,14 @@ export class AudioSystem {
     if (this.playTrack('lose', false, 0.4)) return;
     this.stopMusic(0.6);
     [392, 349.23, 293.66].forEach((f, i) => setTimeout(() => this.playTone(f, 'triangle', 0.45, 0.16, f * 0.97), i * 260));
+  }
+
+  /**
+   * Nhạc cảnh kết khi thắng (music/ending.*, lặp suốt cutscene). Trả về false nếu chưa có file
+   * → dùng nhạc thắng như cũ.
+   */
+  playEndingMusic(): boolean {
+    return this.playTrack('ending', true, 0.5);
   }
 
   /** Nhạc thắng (không có file thì hợp âm tổng hợp) */

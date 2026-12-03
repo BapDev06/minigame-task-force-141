@@ -36,6 +36,98 @@ export interface SegmentData {
   obstacles: ObstaclePlacement[];
   money: MoneyPlacement[];
   buffSlots: BuffSlotPlacement[];
+  /**
+   * Map nối map: id segment BẮT BUỘC đi ngay sau (vd. đoàn xe tải chạy xuyên qua chỗ nối).
+   * Chỗ nối không cần 10m trống; chuỗi được ghép thành 1 segment dài lúc tải.
+   */
+  next?: string;
+  /** Chỉ xuất hiện khi được nối sau segment khác (không bao giờ đứng 1 mình) */
+  chainOnly?: boolean;
+}
+
+/**
+ * Hàng có xe tải (đoàn xe nhiều làn so le): quét dọc theo z, phải luôn còn "hành lang mặt đất" liền mạch.
+ * Được chuyển sang làn kề chỉ khi làn đó trống song song với làn đang đi ít nhất CORRIDOR_SWITCH_M mét.
+ * Trả về z đầu tiên bị kẹt, hoặc null nếu đi được.
+ */
+const CORRIDOR_SWITCH_M = 6;
+export function groundCorridorBlockedAt(entries: ReadonlyArray<{ zStart: number; zEnd: number; lanes: readonly number[]; hard: boolean }>, z0: number, z1: number): number | null {
+  const STEP = 0.5;
+  let reach: boolean[] | null = null;
+  const co = [0, 0, 0];
+  for (let z = z0; z <= z1 + 1e-6; z += STEP) {
+    const open = [true, true, true];
+    for (const e of entries) if (e.hard && e.zStart <= z && z <= e.zEnd) for (const l of e.lanes) open[l] = false;
+    if (reach === null) reach = [...open];
+    const r: boolean[] = reach;
+    for (let l = 0; l < 3; l++) co[l] = open[l] && !r[l] && ((l > 0 && r[l - 1]) || (l < 2 && r[l + 1])) ? co[l] + STEP : 0;
+    reach = open.map((o, l): boolean => o && (r[l] || co[l] >= CORRIDOR_SWITCH_M));
+    if (!reach.some(Boolean)) return z;
+  }
+  return null;
+}
+
+/** Tối đa số đoạn trong 1 chuỗi nối */
+export const MAX_CHAIN_PARTS = 4;
+
+/**
+ * Ghép các chuỗi `next` thành segment dài (id "a+b+c"), bỏ các đoạn chainOnly khỏi danh sách chọn.
+ * Trả về danh sách segment chơi được + lỗi cấu trúc chuỗi (thiếu đoạn, khác biome, vòng lặp...).
+ */
+export function composeSegmentChains(all: readonly SegmentData[]): { playable: SegmentData[]; errors: string[] } {
+  const byId = new Map(all.map((s) => [s.id, s]));
+  const used = new Set<string>();
+  const playable: SegmentData[] = [];
+  const errors: string[] = [];
+  for (const head of all) {
+    if (head.chainOnly) continue;
+    if (!head.next) {
+      playable.push(head);
+      continue;
+    }
+    const parts: SegmentData[] = [head];
+    let cur = head;
+    while (cur.next) {
+      const nxt = byId.get(cur.next);
+      if (!nxt) {
+        errors.push(`${cur.id}: next "${cur.next}" không tồn tại`);
+        break;
+      }
+      if (!nxt.chainOnly) errors.push(`${nxt.id}: được nối sau ${cur.id} nên phải có "chainOnly": true`);
+      if (nxt.biome !== head.biome) errors.push(`${nxt.id}: biome khác đoạn đầu chuỗi ${head.id}`);
+      if (parts.includes(nxt) || parts.length >= MAX_CHAIN_PARTS) {
+        errors.push(`${head.id}: chuỗi nối bị lặp hoặc dài quá ${MAX_CHAIN_PARTS} đoạn`);
+        break;
+      }
+      parts.push(nxt);
+      used.add(nxt.id);
+      cur = nxt;
+    }
+    playable.push(mergeChain(parts));
+  }
+  for (const s of all) if (s.chainOnly && !used.has(s.id)) errors.push(`${s.id}: chainOnly nhưng không segment nào nối tới`);
+  return { playable, errors };
+}
+
+/** Nối các đoạn liên tiếp thành 1 segment (dời z theo chiều dài các đoạn trước) */
+function mergeChain(parts: readonly SegmentData[]): SegmentData {
+  const merged: SegmentData = {
+    id: parts.map((p) => p.id).join('+'),
+    biome: parts[0].biome,
+    difficulty: Math.max(...parts.map((p) => p.difficulty)) as SegmentDifficulty,
+    length: 0,
+    obstacles: [],
+    money: [],
+    buffSlots: [],
+  };
+  for (const p of parts) {
+    const off = merged.length;
+    for (const o of p.obstacles) merged.obstacles.push({ ...o, z: o.z + off });
+    for (const m of p.money) merged.money.push({ ...m, z: m.z + off });
+    for (const b of p.buffSlots) merged.buffSlots.push({ ...b, z: b.z + off });
+    merged.length += p.length;
+  }
+  return merged;
 }
 
 const VALID_BIOMES: readonly Biome[] = ['city', 'residential'];
@@ -128,6 +220,8 @@ export function stretchSegment(data: SegmentData, factor: number): SegmentData {
 export function validateSegmentData(
   raw: unknown,
   maxSpeed: number = SEGMENT.VALIDATE_MAX_SPEED,
+  /** Segment ghép từ chuỗi nối được dài hơn 360m */
+  maxLength: number = SEGMENT.LENGTH * 3,
 ): string[] {
   const errors: string[] = [];
 
@@ -147,7 +241,7 @@ export function validateSegmentData(
     errors.push(`difficulty phải là 1, 2 hoặc 3 (nhận: ${String(seg.difficulty)})`);
   }
   // Segment dài cho các chuỗi xe tải: bội số 120m (120 / 240 / 360)
-  if (typeof seg.length !== 'number' || seg.length % SEGMENT.LENGTH !== 0 || seg.length < SEGMENT.LENGTH || seg.length > SEGMENT.LENGTH * 3) {
+  if (typeof seg.length !== 'number' || seg.length % SEGMENT.LENGTH !== 0 || seg.length < SEGMENT.LENGTH || seg.length > maxLength) {
     errors.push(`length phải là 120, 240 hoặc 360m (nhận: ${String(seg.length)})`);
   }
   if (!Array.isArray(seg.obstacles)) {
@@ -328,7 +422,16 @@ export function validateSegmentData(
         }
       }
     }
-    if (laneBlockedHard[0] && laneBlockedHard[1] && laneBlockedHard[2]) {
+    const hasTruck = row.entries.some((e) => OBSTACLES[e.item.type].avoid === 'ramp');
+    if (hasTruck) {
+      // Đoàn xe tải so le nhiều làn: kiểm tra hành lang mặt đất theo từng đoạn z thay vì gộp cả hàng
+      const stuck = groundCorridorBlockedAt(
+        row.entries.map((e) => ({ zStart: e.zStart, zEnd: e.zEnd, lanes: e.lanes, hard: ['lane', 'ramp'].includes(OBSTACLES[e.item.type].avoid) })),
+        row.zStart,
+        row.zEnd,
+      );
+      if (stuck !== null) errors.push(`Hàng vật cản #${rowIdx + 1}: tại z=${stuck.toFixed(1)} không còn hành lang mặt đất liền mạch (đổi làn cần ≥ ${CORRIDOR_SWITCH_M}m trống song song)`);
+    } else if (laneBlockedHard[0] && laneBlockedHard[1] && laneBlockedHard[2]) {
       errors.push(
         `Hàng vật cản #${rowIdx + 1} (z=${row.zStart.toFixed(1)}..${row.zEnd.toFixed(1)}): chặn kín cả 3 làn bằng vật cản đổi làn, không thể vượt qua`,
       );

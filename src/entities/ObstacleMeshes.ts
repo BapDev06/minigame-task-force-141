@@ -23,6 +23,7 @@ export interface ObstacleAnimRefs {
   hazard: THREE.Mesh[]; // đèn khẩn cấp: chỉ bật khi xe đỗ
   characters: CharacterInstance[]; // nhân vật có hoạt ảnh (người đi bộ sang đường)
   train: THREE.Object3D[]; // tàu metro chạy trên cầu vượt
+  spin: THREE.Object3D[]; // phần lăn tròn (thùng phi lăn)
 }
 
 const cache: {
@@ -293,7 +294,7 @@ function addShadow(g: THREE.Group, w: number, l: number): void {
 export function buildObstacleMesh(type: ObstacleType, laneSpan: number): { group: THREE.Group; anim: ObstacleAnimRefs } {
   const def = defOf(type);
   const g = new THREE.Group();
-  const anim: ObstacleAnimRefs = { sway: [], blink: [], wheels: [], hazard: [], characters: [], train: [] };
+  const anim: ObstacleAnimRefs = { sway: [], blink: [], wheels: [], hazard: [], characters: [], train: [], spin: [] };
   const late: THREE.Object3D[] = [];
   const totalW = laneSpan > 1 ? (laneSpan - 1) * ROAD.LANE_WIDTH + def.width : def.width;
   const mainMat = new THREE.MeshLambertMaterial({ color: def.color });
@@ -316,6 +317,56 @@ export function buildObstacleMesh(type: ObstacleType, laneSpan: number): { group
       late.push(glowSprite(0xff2a1f, 0.9, 0, 0.75, 1.15, 0.7), glowSprite(0xfff1c2, 1.1, 0, 0.95, -1.2, 0.6));
       // Thùng hàng sau xe (ship hàng)
       if (Math.random() < 0.5) g.add(box(0.46, 0.4, 0.42, new THREE.MeshLambertMaterial({ color: 0xea580c }), 0, 1.05, 0.62));
+      break;
+    }
+    case 'rollingBarrel': {
+      // 1 thùng phi nằm ngang (trục X) — phần `spin` xoay quanh trục X khi lăn
+      addShadow(g, def.width, L);
+      const r = def.height / 2;
+      const spin = new THREE.Group();
+      spin.position.y = r;
+      const drum = new THREE.Mesh(new THREE.CylinderGeometry(r, r, def.width * 0.92, 16), mainMat);
+      drum.rotation.z = Math.PI / 2;
+      spin.add(drum);
+      for (const x of [-0.42, 0, 0.42]) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(r * 1.01, 0.022, 4, 16), accentMat);
+        ring.rotation.y = Math.PI / 2;
+        ring.position.x = x * def.width;
+        spin.add(ring);
+      }
+      // vạch sơn để thấy rõ đang lăn
+      const mark = new THREE.Mesh(new THREE.BoxGeometry(def.width * 0.9, 0.08, 0.05), new THREE.MeshLambertMaterial({ color: 0xf8fafc }));
+      mark.position.set(0, 0, r);
+      spin.add(mark);
+      g.add(spin);
+      anim.spin.push(spin);
+      break;
+    }
+    case 'sandbags': {
+      // Bao cát xếp 2 tầng (bao tròn dẹt, so le)
+      addShadow(g, def.width, L);
+      const mats = [mainMat, accentMat, new THREE.MeshLambertMaterial({ color: 0xa88b5c })];
+      const bagGeo = new THREE.SphereGeometry(0.5, 10, 6);
+      const rows: Array<{ n: number; y: number }> = [
+        { n: 3, y: 0.16 },
+        { n: 2, y: 0.44 },
+      ];
+      let k = 0;
+      for (const row of rows) {
+        const w = def.width / 3;
+        for (let i = 0; i < row.n; i++) {
+          const bag = new THREE.Mesh(bagGeo, mats[k++ % mats.length]);
+          bag.scale.set(w * 1.05, 0.3, 0.68);
+          bag.position.set((i - (row.n - 1) / 2) * w, row.y, (k % 2) * 0.05);
+          bag.rotation.y = (k % 3) * 0.06 - 0.06;
+          g.add(bag);
+        }
+      }
+      break;
+    }
+    case 'wreck': {
+      // Xe con dựng dọc như xe thường; Obstacle tự xoay ngang khi mất lái
+      buildCar(g, anim, 1.62, def.height, 4.2, false);
       break;
     }
     case 'taxi':
@@ -839,6 +890,11 @@ function buildTruck(g: THREE.Group, totalW: number, withRamp: boolean): void {
     g.add(box(0.07, 0.07, C, edgeMat, sx * (totalW / 2 - 0.02), H + 0.03, (cargoBack + cargoFront) / 2));
   }
 
+  // Vạch vàng–đen ngang mép trước nóc thùng: "tới đây thì nhảy"
+  const jumpMat = new THREE.MeshBasicMaterial({ map: getJumpEdgeTexture(), toneMapped: false });
+  g.add(box(totalW * 0.92, 0.05, 0.7, jumpMat, 0, H + 0.03, cargoFront + 0.4));
+  g.add(box(totalW * 0.92, 0.18, 0.05, jumpMat, 0, H - 0.1, cargoFront - 0.02));
+
   // Cabin
   const cabMat = new THREE.MeshLambertMaterial({ color: withRamp ? 0xe23b2e : 0x2563eb });
   g.add(box(totalW * 0.96, HC - 0.5, K, cabMat, 0, 0.5 + (HC - 0.5) / 2, (cargoFront + cabFront) / 2));
@@ -846,6 +902,34 @@ function buildTruck(g: THREE.Group, totalW: number, withRamp: boolean): void {
   for (const sx of [-0.36, 0.36]) g.add(box(0.3, 0.18, 0.05, headMat, sx * totalW, 0.85, cabFront - 0.02));
   for (const sx of [-0.42, 0.42]) g.add(box(0.26, 0.18, 0.06, tailMat, sx * totalW, 0.7, cargoBack + 0.05));
   g.add(box(0.6, 0.22, 0.04, new THREE.MeshLambertMaterial({ color: 0xf8fafc }), 0, 0.42, backZ + 0.02));
+}
+
+let jumpEdgeTex: THREE.CanvasTexture | null = null;
+/** Sọc chéo vàng–đen (dùng chung, tạo 1 lần) */
+function getJumpEdgeTexture(): THREE.CanvasTexture {
+  if (jumpEdgeTex) return jumpEdgeTex;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 16;
+  const g = c.getContext('2d');
+  if (g) {
+    g.fillStyle = '#111827';
+    g.fillRect(0, 0, 64, 16);
+    g.fillStyle = '#facc15';
+    for (let x = -16; x < 64; x += 16) {
+      g.beginPath();
+      g.moveTo(x, 16);
+      g.lineTo(x + 8, 0);
+      g.lineTo(x + 16, 0);
+      g.lineTo(x + 8, 16);
+      g.fill();
+    }
+  }
+  jumpEdgeTex = new THREE.CanvasTexture(c);
+  jumpEdgeTex.colorSpace = THREE.SRGBColorSpace;
+  jumpEdgeTex.wrapS = THREE.RepeatWrapping;
+  jumpEdgeTex.repeat.set(2, 1);
+  return jumpEdgeTex;
 }
 
 /** Dốc thép chevron vàng gắn đuôi xe tải */

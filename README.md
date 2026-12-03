@@ -1,43 +1,116 @@
 # Chiến Dịch 141
 
-Web game lane-runner 3 làn bằng **Vite + TypeScript + Three.js**: CSHS lái xe máy truy đuổi tên cướp ôm bao tiền rách qua phố đêm Việt Nam.
+[![CI](https://github.com/mpc-ou/minigame-task-force-141/actions/workflows/ci.yml/badge.svg)](https://github.com/mpc-ou/minigame-task-force-141/actions/workflows/ci.yml)
+[![Deploy](https://github.com/mpc-ou/minigame-task-force-141/actions/workflows/deploy.yml/badge.svg)](https://github.com/mpc-ou/minigame-task-force-141/actions/workflows/deploy.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
 
-## Lệnh cơ bản
+A 3-lane chase runner for mobile browsers. You are a criminal-investigation police officer on a motorbike, chasing a thief through the streets of a Vietnamese city at night. The thief carries a torn money bag, so banknotes spill along the road for you to collect.
+
+Built with **Vite + TypeScript + Three.js**. There is no UI framework and no physics engine.
+
+- **Made by:** [CLB Lập trình trên thiết bị di động (MPC)](https://www.facebook.com/CLBLapTrinhTrenThietBiDiDong), the Mobile Programming Club at Ho Chi Minh City Open University
+- **Source code:** <https://github.com/mpc-ou/minigame-task-force-141>
+- **License:** [MIT](LICENSE)
+
+## Gameplay
+
+- **Controls**
+
+  | Action | Touch | Keyboard |
+  | --- | --- | --- |
+  | Change lane | Swipe left / right | Arrow keys, A / D |
+  | Jump | Swipe up | Space |
+  | Slide | Swipe down | Down arrow, S |
+
+  Swiping down during a jump cancels the jump and drops straight into a slide.
+- **One hit and you lose.** Touching any obstacle ends the run unless a buff protects you.
+- **Casual mode (190 s)**
+  1. **Chase:** the thief stays 30–150 m ahead.
+  2. **Close pursuit:** the thief throws bombs, rockets, gunfire, nails, crates, barrels and sandbags at you.
+  3. **Takedown:** tap fast to bring the thief down. A short ending cutscene follows.
+- **Endless mode:** chase and close-pursuit rounds repeat, getting faster each time.
+- **Buffs**
+  - Traffic police: clears the road.
+  - Riot police: a shield that absorbs one hit.
+  - Vacuum: pulls in nearby money.
+
+  Each buff can be upgraded with the money you collect. Upgrades apply in Endless mode only.
+- **Other features:**
+  - Daily missions and achievements
+  - Online leaderboard
+  - Random weather each run
+  - An "auto-play" bot
+
+## Getting started
+
+Requires Node.js 20 or later.
 
 ```bash
 npm install
-npm run dev              # Chạy server phát triển (dùng -- --host để mở trên điện thoại)
-npm run build            # Kiểm tra TypeScript strict và build production
-npm run lint             # Chạy ESLint
-npm run validate:segments # Kiểm tra toàn bộ file segment JSON trong src/data/segments/
+npm run dev               # dev server at http://localhost:5173 (add -- --host to test on a phone)
+npm run build             # strict type-check + production build into dist/
+npm run preview           # serve the production build
+npm run lint              # ESLint
+npm run validate:segments # validate every map segment in src/data/segments/
 ```
 
-## Cách playtest (Prototype Casual 190s)
+### Debug mode
 
-1. Mở `http://localhost:5173` để chơi trọn vòng như người dùng thật:
-   - **Menu → CS0 (Lột áo) → Phase 1 (120s) → CS2 (Đồ nghề) → Phase 2 (60s) → CS3 (Hết đạn) → Phase 3 (10s) → CS4 (Bắt gọn) / CS5 (Thua) → Bảng kết quả**.
-   - Từ lượt chơi thứ 2 trở đi, chạm màn hình hoặc bấm `Space`/`Enter` để bỏ qua cutscene ngay.
-   - Tiền nhặt được (và thưởng `+1.000.000đ` khi bắt gọn) tự lưu vào ví `localStorage` (`cd141.wallet`), tải lại trang vẫn giữ nguyên.
-2. Mở **`http://localhost:5173/?debug=1`** để bật chế độ Debug Playtest:
-   - Hiện khung hitbox AABB (cyan = người chơi, đỏ = vật cản nhỏ hơn mesh 10%) và bảng thông số `FPS`, `PhaseTime`, `Total / 190s`, `Speed`, `Gap`, `Mem`.
-   - Phím **`1` / `2` / `3`**: nhảy thẳng vào Phase 1, Phase 2 hoặc Phase 3.
-   - Phím **`G`**: bật/tắt bất tử (God mode).
-   - Phím **`T`**: tua nhanh `+15s` trong phase hiện tại (tiện kiểm tra giây 45, 60, 90, 120).
-   - Phím **`C` / `X` / `V`**: kích hoạt nhanh buff CSGT / Khiên CSCĐ / Máy hút bụi.
-3. Kiểm tra lại sự kiện thoại EV-CSGT lần đầu: mở DevTools Console chạy `localStorage.removeItem('cd141.csgtIntroSeen')`.
+Open `http://localhost:5173/?debug=1` to show hitboxes, FPS and phase info.
 
-## Danh sách con số nên chỉnh khi playtest (`src/config.ts`)
+| Key | Action |
+| --- | --- |
+| `1` / `2` / `3` | Jump to that phase |
+| `G` | Toggle god mode |
+| `T` | Skip ahead 15 s |
+| `C` / `X` / `V` | Trigger the traffic police, shield or vacuum buff |
 
-| Nhóm trong `src/config.ts` | Tham số | Giá trị hiện tại | Ý nghĩa khi cân bằng |
-| --- | --- | --- | --- |
-| `PHASE_1` | `START_SPEED` / `END_SPEED` | `14` → `26 m/s` | Cảm giác tốc độ truy đuổi 0–120s |
-| `PHASE_1` | `GAP_NATURAL_CLOSE_RATE` | `0.55 m/s` | Tốc độ thu hẹp khoảng cách ngoài giờ nghỉ mệt |
-| `PHASE_1` | `REST_TIMES` / `REST_MAX_DURATION` | `[45, 90]s` / `6s` | Nhịp thở dốc của cướp để tạo cao trào |
-| `PHASE_2` | `SPEED` | `28 m/s` | Tốc độ bám sát 60s |
-| `PHASE_2` | `THROW_INTERVAL_EARLY` / `LATE` | `4.0s` → `2.5s` | Mật độ ném bom/súng/đinh/két bia |
-| `PHASE_2` | `BOMB_WARN_SEC` / `GUN_WARN_SEC` | `1.2s` / `1.0s` | Thời gian phản xạ trước khi nổ/bắn |
-| `PHASE_2` | `VEHICLE_KEEP_RATIO` | `0.5` | Tỉ lệ xe cộ giữ lại khi đang né đồ ném |
-| `PHASE_3` | `TARGET_TAPS` / `DECAY_PER_SEC` / `IDLE_GRACE_SEC` | `30` / `2/s` / `0.38s` | Độ khó bấm liên tục 10s (3 lần/s thắng, 2 lần/s thua) |
-| `BUFF` | `PITY.*` | `10s / 16s / 22s` | Mốc xuất hiện 3 buff (đảm bảo mỗi lượt gặp đủ) |
-| `PLAYER` | `LANE_CHANGE_DURATION` / `JUMP_DURATION` / `SLIDE_DURATION` | `0.15s` / `0.7s` / `0.7s` | Độ mượt và nhạy của thao tác điều khiển |
-| `COLLISION` | `OBSTACLE_HITBOX_SHRINK` | `0.1` (10%) | Độ rộng rãi của hitbox công bằng |
+## Configuration
+
+- All gameplay numbers live in [`src/config.ts`](src/config.ts): speeds, timings, spawn rates and buffs.
+- Project and club links are in the `PROJECT` constant in the same file. They are shown in the in-game Credits dialog.
+- Optional build-time environment variable:
+  - `VITE_CLUB_URL`: overrides the club page that the game offers to open after your first crash (opening it gives you a revive).
+- Assets are picked up automatically at build time:
+  - Sounds go in `src/assets/audio/{sfx,voice,music}`. See [docs/AUDIO.md](docs/AUDIO.md) for the expected file names.
+  - Shop signs go in `src/assets/signs/{building,wall}`.
+  - Missing audio files fall back to synthesized sound.
+- Save data is stored in `localStorage` under keys starting with `cd141.`.
+
+## CI / CD
+
+GitHub Actions run on every pull request and on pushes to any branch except `main`:
+
+- `.github/workflows/ci.yml` runs `validate:segments`, `lint` and `build` on Node 20 and Node 22.
+  - It writes a bundle-size summary for each run.
+  - It attaches the built `dist/` as a downloadable artifact on pull requests, so you can review the build.
+- `.github/workflows/deploy.yml` builds and deploys to GitHub Pages (the `gh-page` branch) on every push to `main`.
+- Dependabot opens weekly update PRs for npm packages and monthly ones for GitHub Actions.
+
+## Project structure
+
+```text
+src/
+  main.ts, config.ts   entry point and all gameplay constants
+  core/                Game, fixed-step loop (60 Hz), EventBus, StateMachine, seeded RNG
+  input/               touch + keyboard input with a 0.15 s buffer
+  world/               road, lanes, segment loading / chaining / validation
+  entities/            player, thief, obstacles, pickups, projectiles, props
+  systems/             collision, buffs, phases, score, camera, cutscenes, audio, graphics
+  characters/          GLB character factory and animation control
+  modes/               Casual and Endless rules
+  ui/                  HUD, menus, dialogs (HTML/CSS overlay)
+  save/                localStorage wrapper
+  data/segments/       hand-designed map segments (JSON)
+public/models/         rigged GLB characters and vehicles
+scripts/               build helpers (audio manifest, segment validator)
+docs/                  progress log and audio guide
+```
+
+## Contributing
+
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+
+## License
+
+The source code is released under the [MIT License](LICENSE). Fonts (Anton SC, Playpen Sans) are under the SIL Open Font License. Three.js is under the MIT License.

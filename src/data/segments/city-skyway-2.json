@@ -1,0 +1,140 @@
+{
+  "id": "city-skyway-2",
+  "biome": "city",
+  "difficulty": 2,
+  "length": 240,
+  "obstacles": [
+    {
+      "type": "rampTruck",
+      "lane": 0,
+      "z": 45.8
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 68.0
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 89.2
+    },
+    {
+      "type": "rampTruck",
+      "lane": 1,
+      "z": 90.8
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 112.7
+    },
+    {
+      "type": "rampTruck",
+      "lane": 0,
+      "z": 162.8
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 185.1
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 206.2
+    },
+    {
+      "type": "hangingSign",
+      "lane": 2,
+      "z": 58.6,
+      "lanes": [
+        2
+      ]
+    },
+    {
+      "type": "pothole",
+      "lane": 2,
+      "z": 91.4
+    },
+    {
+      "type": "streetVendor",
+      "lane": 2,
+      "z": 184.2
+    }
+  ],
+  "money": [
+    {
+      "lane": 0,
+      "z": 43.3,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 65.5,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 90.7,
+      "kind": "stack"
+    },
+    {
+      "lane": 1,
+      "z": 88.3,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 110.2,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 160.3,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 182.6,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 207.7,
+      "kind": "stack"
+    },
+    {
+      "lane": 2,
+      "z": 40.9,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 2,
+      "z": 103.0,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 2,
+      "z": 134.1,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 2,
+      "z": 165.9,
+      "kind": "trail",
+      "count": 4
+    }
+  ],
+  "buffSlots": [],
+  "chainOnly": true
+}

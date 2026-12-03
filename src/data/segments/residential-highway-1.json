@@ -1,0 +1,175 @@
+{
+  "id": "residential-highway-1",
+  "biome": "residential",
+  "difficulty": 3,
+  "length": 240,
+  "obstacles": [
+    {
+      "type": "rampTruck",
+      "lane": 1,
+      "z": 30.8
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 52.5
+    },
+    {
+      "type": "rampTruck",
+      "lane": 0,
+      "z": 53.2
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 76.3
+    },
+    {
+      "type": "rampTruck",
+      "lane": 1,
+      "z": 134.7
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 158.0
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 179.2
+    },
+    {
+      "type": "rampTruck",
+      "lane": 0,
+      "z": 178.7
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 201.2
+    },
+    {
+      "type": "barrels",
+      "lane": 2,
+      "z": 53.0,
+      "lanes": [
+        2
+      ]
+    },
+    {
+      "type": "streetVendor",
+      "lane": 2,
+      "z": 82.1
+    },
+    {
+      "type": "lowBarrier",
+      "lane": 2,
+      "z": 106.9,
+      "lanes": [
+        2
+      ]
+    },
+    {
+      "type": "lowBarrier",
+      "lane": 2,
+      "z": 132.7,
+      "lanes": [
+        2
+      ]
+    },
+    {
+      "type": "lowBarrier",
+      "lane": 2,
+      "z": 161.4,
+      "lanes": [
+        2
+      ]
+    },
+    {
+      "type": "streetVendor",
+      "lane": 2,
+      "z": 188.5
+    }
+  ],
+  "money": [
+    {
+      "lane": 1,
+      "z": 28.3,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 50.0,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 50.7,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 73.8,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 132.2,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 155.5,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 180.7,
+      "kind": "stack"
+    },
+    {
+      "lane": 0,
+      "z": 176.2,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 198.7,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 2,
+      "z": 64.6,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 2,
+      "z": 91.5,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 2,
+      "z": 200.3,
+      "kind": "trail",
+      "count": 4
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 1,
+      "z": 28.8
+    }
+  ],
+  "next": "residential-highway-2"
+}

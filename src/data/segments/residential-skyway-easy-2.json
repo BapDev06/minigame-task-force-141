@@ -1,0 +1,40 @@
+{
+  "id": "residential-skyway-easy-2",
+  "biome": "residential",
+  "difficulty": 1,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 0.1
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 20.8
+    },
+    {
+      "type": "clothesline",
+      "lane": 2,
+      "z": 23.5,
+      "lanes": [
+        2
+      ]
+    },
+    {
+      "type": "pothole",
+      "lane": 2,
+      "z": 66.4
+    }
+  ],
+  "money": [
+    {
+      "lane": 0,
+      "z": 22.3,
+      "kind": "stack"
+    }
+  ],
+  "buffSlots": [],
+  "chainOnly": true
+}

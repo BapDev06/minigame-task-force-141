@@ -1,0 +1,132 @@
+{
+  "id": "city-highway-3",
+  "biome": "city",
+  "difficulty": 3,
+  "length": 240,
+  "obstacles": [
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 11.1
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 31.3
+    },
+    {
+      "type": "rampTruck",
+      "lane": 2,
+      "z": 85.2
+    },
+    {
+      "type": "containerTruck",
+      "lane": 2,
+      "z": 106.5
+    },
+    {
+      "type": "rampTruck",
+      "lane": 0,
+      "z": 107.6
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 130.6
+    },
+    {
+      "type": "boomGate",
+      "lane": 1,
+      "z": 7.8,
+      "lanes": [
+        1
+      ]
+    },
+    {
+      "type": "lowBarrier",
+      "lane": 1,
+      "z": 93.5,
+      "lanes": [
+        1
+      ]
+    },
+    {
+      "type": "hangingSign",
+      "lane": 1,
+      "z": 120.2,
+      "lanes": [
+        1
+      ]
+    },
+    {
+      "type": "lowBarrier",
+      "lane": 1,
+      "z": 175.6,
+      "lanes": [
+        1
+      ]
+    },
+    {
+      "type": "pothole",
+      "lane": 1,
+      "z": 200.7
+    }
+  ],
+  "money": [
+    {
+      "lane": 0,
+      "z": 8.6,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 32.8,
+      "kind": "stack"
+    },
+    {
+      "lane": 2,
+      "z": 82.7,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 2,
+      "z": 104.0,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 105.1,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 128.1,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 51.5,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 1,
+      "z": 78.5,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 1,
+      "z": 103.8,
+      "kind": "trail",
+      "count": 4
+    }
+  ],
+  "buffSlots": [],
+  "chainOnly": true
+}

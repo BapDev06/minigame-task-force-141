@@ -1,0 +1,43 @@
+{
+  "id": "tutorial-2-jump",
+  "biome": "city",
+  "difficulty": 1,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "lowBarrier",
+      "lane": 0,
+      "lanes": [
+        0,
+        1,
+        2
+      ],
+      "z": 45
+    },
+    {
+      "type": "barrels",
+      "lane": 0,
+      "lanes": [
+        0,
+        1,
+        2
+      ],
+      "z": 90
+    }
+  ],
+  "money": [
+    {
+      "lane": 1,
+      "z": 30,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 1,
+      "z": 66,
+      "kind": "trail",
+      "count": 4
+    }
+  ],
+  "buffSlots": []
+}

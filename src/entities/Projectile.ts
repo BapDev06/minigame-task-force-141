@@ -6,7 +6,18 @@ import type { Rng } from '../core/Rng';
 import type { Player } from './Player';
 import { LaneSystem, type LaneIndex } from '../world/LaneSystem';
 
-export type ProjectileType = 'bomb' | 'rocket' | 'nails' | 'crate';
+export type ProjectileType = 'bomb' | 'rocket' | 'gun' | 'nails' | 'crate' | 'barrel' | 'sandbag';
+
+/** Đồ bay thẳng dọc làn từ xe cướp (có vạch ngắm đỏ trên mặt đường) */
+const AIMED_TYPES: readonly ProjectileType[] = ['rocket', 'gun'];
+
+/** Đồ hất xuống thành vật cản thật trên đường (không bay như đạn) */
+const DROP_TYPES: readonly ProjectileType[] = ['barrel', 'sandbag'];
+
+/** Đồ nhảy qua được */
+export function isJumpableThrow(type: ProjectileType): boolean {
+  return type === 'nails' || type === 'crate' || type === 'barrel' || type === 'sandbag';
+}
 
 /** Thời gian cướp quay lại vung tay trước khi đồ rời tay (cảnh báo hiện trước) */
 const WINDUP_SEC = 0.35;
@@ -35,12 +46,15 @@ interface ActiveProjectile {
   hitChecked: boolean;
   dodgedEmitted: boolean;
   startDist: number;
+  /** Vạch ngắm đỏ trên mặt đường (phóng lợn / súng) */
+  aim?: THREE.Mesh;
 }
 
 interface PendingThrow {
   type: ProjectileType;
   lanes: LaneIndex[];
   delay: number;
+  aim?: THREE.Mesh;
 }
 
 export interface ProjectileCollisionOptions {
@@ -72,6 +86,12 @@ export interface ProjectileContext {
   onExplode?: (x: number, z: number) => void;
   /** Độ cao mặt đỡ (nóc xe tải) tại (x, z) — bom rơi lên nóc xe thì nổ ở đó */
   groundAt?: (x: number, z: number) => number;
+  /** Làn có vật cản map trong khoảng z (zNear gần người chơi, zFar xa) — để đợt ném luôn chừa đường */
+  busyLanes?: (zNear: number, zFar: number) => boolean[];
+  /** Đồ bay thẳng rời tay (phóng lợn / súng) tại vị trí xe cướp */
+  onFire?: (type: ProjectileType, x: number, z: number) => void;
+  /** Cướp hất thùng phi / bao cát xuống làn `lane` tại z (thành vật cản trên đường) */
+  dropObstacle?: (type: ProjectileType, lane: LaneIndex, z: number) => void;
   /** Có xe tải che khuất quanh (làn, z) không — tránh ném đồ ngay sau thùng xe */
   truckNear?: (lane: LaneIndex, z: number) => boolean;
 }
@@ -121,6 +141,11 @@ export class ProjectileManager {
   private readonly spikeMat: THREE.MeshLambertMaterial;
   private readonly crateMat: THREE.MeshLambertMaterial;
   private readonly bottleMat: THREE.MeshLambertMaterial;
+  private readonly aimGeo: THREE.PlaneGeometry;
+  private readonly aimRocketMat: THREE.MeshBasicMaterial;
+  private readonly aimGunMat: THREE.MeshBasicMaterial;
+  private readonly tracerGeo: THREE.BoxGeometry;
+  private readonly tracerMat: THREE.MeshBasicMaterial;
 
   constructor(scene: THREE.Scene, events: EventBus) {
     this.events = events;
@@ -164,6 +189,15 @@ export class ProjectileManager {
     this.spikeMat = m(new THREE.MeshLambertMaterial({ color: 0xe5e7eb, emissive: 0x7f1d1d, emissiveIntensity: 0.4 }));
     this.crateMat = m(new THREE.MeshLambertMaterial({ color: 0xd97706 }));
     this.bottleMat = m(new THREE.MeshLambertMaterial({ color: 0x15803d, emissive: 0x14532d, emissiveIntensity: 0.3 }));
+    // Vạch ngắm: dải đỏ mờ (phóng lợn) / tia laser mảnh (súng) dọc làn
+    this.aimGeo = g(new THREE.PlaneGeometry(1, 1));
+    this.aimGeo.rotateX(-Math.PI / 2);
+    const aimMat = (opacity: number): THREE.MeshBasicMaterial =>
+      m(new THREE.MeshBasicMaterial({ color: 0xff2a1f, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    this.aimRocketMat = aimMat(0.25);
+    this.aimGunMat = aimMat(0.6);
+    this.tracerGeo = g(new THREE.BoxGeometry(0.07, 0.07, 1.2));
+    this.tracerMat = m(new THREE.MeshBasicMaterial({ color: 0xfff1a8, toneMapped: false }));
   }
 
   /** Các mối nguy đang hoạt động */
@@ -171,7 +205,7 @@ export class ProjectileManager {
     const out: ProjectileThreat[] = [];
     for (const it of this.items) {
       if (it.state === 'done' || (it.state === 'lob' && it.type !== 'bomb')) continue;
-      const kind = it.type === 'nails' || it.type === 'crate' ? 'jump' : 'lane';
+      const kind = isJumpableThrow(it.type) ? 'jump' : 'lane';
       out.push({ lanes: it.lanes, z: it.worldZ, kind });
     }
     for (const p of this.pending) out.push({ lanes: p.lanes, z: -1e9, kind: 'lane' });
@@ -179,12 +213,21 @@ export class ProjectileManager {
   }
 
   get activeCount(): number {
-    return this.items.length;
+    return this.items.length + this.pending.length;
+  }
+
+  /** Tạm hoãn đợt ném kế tiếp ít nhất `sec` giây (nhường chỗ cho cột điện đổ) */
+  holdOff(sec: number): void {
+    this.throwCooldown = Math.max(this.throwCooldown, sec);
   }
 
   /** CSGT Dọn đường quét sạch mọi đồ cướp ném */
   clearAll(): void {
-    for (const item of this.items) this.group.remove(item.mesh);
+    for (const item of this.items) {
+      this.group.remove(item.mesh);
+      if (item.aim) this.group.remove(item.aim);
+    }
+    for (const p of this.pending) if (p.aim) this.group.remove(p.aim);
     this.items.length = 0;
     this.pending.length = 0;
   }
@@ -198,7 +241,6 @@ export class ProjectileManager {
   /** Cập nhật lịch ném, chuyển động và va chạm. Trả về true nếu người chơi vừa trúng đòn và thua. */
   update(dt: number, ctx: ProjectileContext): boolean {
     this.animTime += dt;
-    this.truckNear = ctx.truckNear;
     const { player } = ctx;
 
     // 1. Lịch ném: hết cooldown → cướp vung tay (cảnh báo) → WINDUP_SEC sau đồ rời tay
@@ -206,18 +248,23 @@ export class ProjectileManager {
       this.throwCooldown -= dt;
       if (this.throwCooldown <= 0) {
         this.throwCooldown = ctx.interval;
-        const first = this.planAttack(player, ctx.rng, []);
-        if (first) {
-          this.pending.push({ ...first, delay: this.windupFor(first.type) });
-          ctx.onThrow?.(first.type, first.lanes);
-          // Cửa sổ cuối: ném thêm món thứ 2, vẫn chừa ít nhất 1 làn
-          if (ctx.doubleWindow && first.lanes.length < 2) {
-            const second = this.planAttack(player, ctx.rng, first.lanes);
-            if (second) {
-              this.pending.push({ ...second, delay: this.windupFor(second.type) + PHASE_2.DOUBLE_THROW_DELAY });
-              ctx.onThrow?.(second.type, second.lanes);
-            }
-          }
+        // Mỗi đợt: 2–3 món tung ra cùng lúc, luôn có đường thoát — kể cả khi trên đường có vật cản map
+        // (vùng từ trước mũi xe tới quá xe cướp một đoạn: nơi đồ ném sẽ rơi / bay qua)
+        const busy = ctx.busyLanes?.(player.z + 2, ctx.thiefZ - 35) ?? [false, false, false];
+        // Nhịp ném dày nên đợt trước có thể chưa qua: làn còn đồ đang bay / chờ rời tay cũng tính là kẹt
+        // (chỉ tính món còn xa > 18 m — món sắp tới thì đã qua trước khi đợt mới rơi xuống)
+        for (const it of this.items) if (it.state !== 'done' && player.z - it.worldZ > 18) for (const l of it.lanes) busy[l] = true;
+        for (const p of this.pending) for (const l of p.lanes) busy[l] = true;
+        const volley = this.planVolley(player, ctx.rng, ctx.doubleWindow, busy);
+        if (volley.length === 0) {
+          this.throwCooldown = 0.4; // đường đang kẹt: chờ chút rồi thử lại
+        } else {
+          const windup = Math.max(...volley.map((v) => this.windupFor(v.type)));
+          volley.forEach((v, i) => {
+            const aim = AIMED_TYPES.includes(v.type) ? this.makeAim(v.type) : undefined;
+            this.pending.push({ type: v.type, lanes: [v.lane], delay: windup + i * PHASE_2.VOLLEY_STAGGER_SEC, aim });
+            ctx.onThrow?.(v.type, [v.lane]);
+          });
         }
       }
     }
@@ -226,9 +273,14 @@ export class ProjectileManager {
       p.delay -= dt;
       if (p.delay <= 0) {
         this.pending.splice(i, 1);
-        this.spawn(p.type, p.lanes, ctx);
+        this.spawn(p.type, p.lanes, ctx, p.aim);
+      } else if (p.aim) {
+        this.placeAim(p.aim, LaneSystem.laneToX(p.lanes[0]), player.z - 1, ctx.thiefZ);
       }
     }
+    // Vạch ngắm nhấp nháy (súng nháy nhanh hơn)
+    this.aimRocketMat.opacity = 0.2 + Math.abs(Math.sin(this.animTime * 7)) * 0.16;
+    this.aimGunMat.opacity = 0.4 + Math.abs(Math.sin(this.animTime * 16)) * 0.4;
 
     // 2. Cập nhật từng món
     for (let i = this.items.length - 1; i >= 0; i--) {
@@ -236,7 +288,7 @@ export class ProjectileManager {
       const crashed =
         item.type === 'bomb'
           ? this.updateBomb(item, dt, ctx)
-          : item.type === 'rocket'
+          : item.type === 'rocket' || item.type === 'gun'
             ? this.updateRocket(item, dt, ctx)
             : item.type === 'nails'
               ? this.updateNails(item, dt, ctx)
@@ -245,44 +297,73 @@ export class ProjectileManager {
 
       if (item.state === 'done') {
         this.group.remove(item.mesh);
+        if (item.aim) this.group.remove(item.aim);
         this.items.splice(i, 1);
       }
     }
     return false;
   }
 
-  /** Chọn loại đồ + làn, đảm bảo tổng làn bị đe dọa ≤ 2 */
-  private planAttack(player: Player, rng: Rng, occupied: readonly LaneIndex[]): { type: ProjectileType; lanes: LaneIndex[] } | null {
-    const busy = new Set<LaneIndex>(occupied);
-    for (const it of this.items) {
-      if (it.state !== 'done' && it.worldZ < player.z - 4) for (const l of it.lanes) busy.add(l);
+  /**
+   * Lên 1 đợt ném 2–3 món (mỗi món 1 làn):
+   * - 2 món: chừa 1 làn trống (ưu tiên không phải làn người chơi đang đứng để buộc phải né)
+   * - 3 món: phủ cả 3 làn nhưng ít nhất 1 món là túi đinh / két bia (nhảy qua được)
+   * Đang trên cao (nhảy) thì không dùng đồ cần nhảy làm lối thoát duy nhất — vẫn còn đổi làn/nhảy kịp vì cảnh báo 0,5–0,9s.
+   */
+  private planVolley(player: Player, rng: Rng, late: boolean, busy: boolean[]): Array<{ type: ProjectileType; lane: LaneIndex }> {
+    const any: ProjectileType[] = ['bomb', 'rocket', 'gun', 'nails', 'crate', 'bomb', 'barrel', 'sandbag', 'gun'];
+    const jumpable: ProjectileType[] = ['nails', 'crate', 'barrel', 'sandbag'];
+    // Có vật cản map trên đường: chỉ ném 1 món vào làn trống, luôn chừa ≥ 1 làn sạch hoàn toàn
+    const open = ([0, 1, 2] as LaneIndex[]).filter((l) => !busy[l]);
+    if (open.length < 3) {
+      if (open.length < 2) return [];
+      const lane = open.includes(player.lane) ? player.lane : rng.pick(open);
+      return [{ type: rng.pick(any), lane }];
     }
-    for (const p of this.pending) for (const l of p.lanes) busy.add(l);
-    const free = ([0, 1, 2] as const).filter((l) => !busy.has(l));
-    if (free.length <= 1 && busy.size >= 2) return null;
-    const candidates = free.length > 0 ? free : ([0, 1, 2] as LaneIndex[]);
-
-    let type = rng.pick<ProjectileType>(['bomb', 'rocket', 'nails', 'crate']);
-    const preferred = candidates.includes(player.lane) ? player.lane : rng.pick(candidates);
-    // Đang lướt trên nóc xe tải, hoặc điểm rơi bị thùng xe che khuất: chỉ phóng lợn (bay ngang tầm nhìn)
-    const landZ = player.z - 30;
-    if (type !== 'rocket' && (player.y > 1.5 || this.truckNear?.(preferred, landZ))) type = 'rocket';
-
-    if (type === 'nails' && busy.size === 0 && rng.next() < 0.55) {
-      const pair: LaneIndex[] = preferred === 0 ? [0, 1] : preferred === 2 ? [1, 2] : rng.next() < 0.5 ? [0, 1] : [1, 2];
-      return { type, lanes: pair };
+    const lanes: LaneIndex[] = [0, 1, 2];
+    for (let i = lanes.length - 1; i > 0; i--) {
+      const j = Math.floor(rng.next() * (i + 1));
+      [lanes[i], lanes[j]] = [lanes[j], lanes[i]];
     }
-    return { type, lanes: [preferred] };
+    const triple = rng.next() < (late ? PHASE_2.VOLLEY_TRIPLE_CHANCE_LATE : PHASE_2.VOLLEY_TRIPLE_CHANCE);
+    if (!triple) {
+      // làn trống: khác làn người chơi nếu được
+      const freeIdx = lanes.findIndex((l) => l !== player.lane);
+      const free = lanes[freeIdx >= 0 ? freeIdx : 0];
+      return lanes.filter((l) => l !== free).map((lane) => ({ type: rng.pick(any), lane }));
+    }
+    const escape = lanes[Math.floor(rng.next() * 3)];
+    return lanes.map((lane) => ({ type: lane === escape ? rng.pick(jumpable) : rng.pick(any), lane }));
   }
 
   /** Thời gian cướp vung tay / ngắm trước khi đồ rời tay (phóng lợn ngắm lâu hơn vì bay rất nhanh) */
-  private truckNear: ((lane: LaneIndex, z: number) => boolean) | undefined;
 
   private windupFor(type: ProjectileType): number {
-    return type === 'rocket' ? PHASE_2.ROCKET_WINDUP_SEC : WINDUP_SEC;
+    return type === 'rocket' ? PHASE_2.ROCKET_WINDUP_SEC : type === 'gun' ? PHASE_2.GUN_WINDUP_SEC : WINDUP_SEC;
   }
 
-  private spawn(type: ProjectileType, lanes: LaneIndex[], ctx: ProjectileContext): void {
+  private makeAim(type: ProjectileType): THREE.Mesh {
+    const aim = new THREE.Mesh(this.aimGeo, type === 'gun' ? this.aimGunMat : this.aimRocketMat);
+    aim.userData.width = type === 'gun' ? 0.14 : 1.3;
+    aim.renderOrder = 2;
+    this.group.add(aim);
+    return aim;
+  }
+
+  /** Trải vạch ngắm dọc làn từ nearZ (trước mũi xe mình) tới farZ (xe cướp / đầu đạn) */
+  private placeAim(aim: THREE.Mesh, x: number, nearZ: number, farZ: number): void {
+    const len = nearZ - farZ;
+    aim.visible = len > 0.5;
+    if (!aim.visible) return;
+    aim.position.set(x, 0.05, (nearZ + farZ) / 2);
+    aim.scale.set(aim.userData.width as number, 1, len);
+  }
+
+  private spawn(type: ProjectileType, lanes: LaneIndex[], ctx: ProjectileContext, aim?: THREE.Mesh): void {
+    if (DROP_TYPES.includes(type)) {
+      ctx.dropObstacle?.(type, lanes[0], ctx.thiefZ + 3);
+      return;
+    }
     const mesh = new THREE.Group();
     const playerZ = ctx.player.z;
     const minLane = lanes[0];
@@ -318,6 +399,17 @@ export class ProjectileManager {
       item.effectMesh = bomb;
       item.warnMesh = ring;
       item.blast = blast;
+    } else if (type === 'gun') {
+      // Loạt 3 viên đạn vạch sáng bay thẳng dọc làn (không lượn như phóng lợn)
+      for (let i = 0; i < 3; i++) {
+        const tr = new THREE.Mesh(this.tracerGeo, this.tracerMat);
+        tr.position.z = -i * PHASE_2.GUN_SPACING;
+        mesh.add(tr);
+      }
+      item.fromX = toX;
+      item.x = toX;
+      item.y = PHASE_2.GUN_Y;
+      item.state = 'active';
     } else if (type === 'rocket') {
       // Dao phóng lợn bay hướng mũi (+Z) về phía người chơi từ đúng vị trí xe cướp
       const pipe = new THREE.Mesh(this.rocketBodyGeo, this.rocketMat);
@@ -370,6 +462,8 @@ export class ProjectileManager {
     // Viền đỏ nhấp nháy cho đồ nguy hiểm (túi đinh quá nhiều gai nhỏ nên bỏ qua)
     if (type !== 'nails') addOutline(mesh, OUTLINE.DANGER_COLOR);
     this.group.add(mesh);
+    item.aim = aim;
+    if (AIMED_TYPES.includes(type)) ctx.onFire?.(type, ctx.thiefX, ctx.thiefZ);
     this.items.push(item);
   }
 
@@ -459,8 +553,9 @@ export class ProjectileManager {
 
   private updateRocket(item: ActiveProjectile, dt: number, ctx: ProjectileContext): boolean {
     const { player } = ctx;
-    // Đạn bay chậm về phía người chơi với tốc độ tương đối cố định
-    item.worldZ += (PHASE_2.ROCKET_REL_SPEED - ctx.speed) * dt;
+    const gun = item.type === 'gun';
+    // Bay về phía người chơi với tốc độ tương đối cố định (súng nhanh hơn nhiều)
+    item.worldZ += ((gun ? PHASE_2.GUN_REL_SPEED : PHASE_2.ROCKET_REL_SPEED) - ctx.speed) * dt;
     const dist = player.z - item.worldZ;
     // Nửa đầu quãng bay: lượn từ làn xe cướp sang làn mục tiêu
     const steer = THREE.MathUtils.smoothstep(1 - dist / item.startDist, 0, 0.45);
@@ -470,8 +565,12 @@ export class ProjectileManager {
       item.effectMesh.rotation.z += dt * 7;
     }
 
-    this.hitbox.min.set(item.x - PHASE_2.ROCKET_HALF_WIDTH, item.y - PHASE_2.ROCKET_HALF_HEIGHT, item.worldZ - PHASE_2.ROCKET_HALF_LENGTH);
-    this.hitbox.max.set(item.x + PHASE_2.ROCKET_HALF_WIDTH, item.y + PHASE_2.ROCKET_HALF_HEIGHT, item.worldZ + PHASE_2.ROCKET_HALF_LENGTH);
+    if (item.aim) this.placeAim(item.aim, item.toX, player.z - 1, item.worldZ);
+    // Súng: hộp va chạm phủ cả loạt 3 viên (viên đầu ở worldZ, các viên sau lùi về -Z)
+    const halfL = gun ? PHASE_2.GUN_SPACING + 0.6 : PHASE_2.ROCKET_HALF_LENGTH;
+    const cz = gun ? item.worldZ - PHASE_2.GUN_SPACING : item.worldZ;
+    this.hitbox.min.set(item.x - PHASE_2.ROCKET_HALF_WIDTH, item.y - PHASE_2.ROCKET_HALF_HEIGHT, cz - halfL);
+    this.hitbox.max.set(item.x + PHASE_2.ROCKET_HALF_WIDTH, item.y + PHASE_2.ROCKET_HALF_HEIGHT, cz + halfL);
     if (!item.hitChecked && player.hitbox.intersectsBox(this.hitbox)) {
       ctx.onExplode?.(item.x, item.worldZ);
       const crashed = this.crashOrAbsorb(item, ctx);

@@ -24,6 +24,23 @@ export interface HudSnapshot {
  * HUD đặt sát mép trên để ngón tay vuốt không che.
  * Không hiện toast giữa màn khi nhặt buff / né đòn / vỡ khiên để giữ tầm nhìn sạch.
  */
+/** Chạy lại animation CSS của phần tử mà không ép tính lại layout */
+function replayAnimation(el: HTMLElement): void {
+  const anims = el.getAnimations?.() ?? [];
+  if (anims.length === 0) {
+    // Animation đã kết thúc & bị gỡ (hoặc trình duyệt cũ): gán lại tên animation ở frame sau
+    el.style.animation = 'none';
+    requestAnimationFrame(() => {
+      el.style.animation = '';
+    });
+    return;
+  }
+  for (const a of anims) {
+    a.cancel();
+    a.play();
+  }
+}
+
 export class Hud {
   private readonly root: HTMLDivElement;
   private readonly phaseClockEl: HTMLDivElement;
@@ -34,6 +51,9 @@ export class Hud {
   private readonly gapPlayerIconEl: HTMLSpanElement;
   private readonly gapValueEl: HTMLSpanElement;
   private readonly thiefBubbleEl: HTMLDivElement;
+  private readonly hitPopPool: HTMLDivElement[] = [];
+  private hitPopIdx = 0;
+  private bumpTimer = 0;
 
   // Góc dưới trái: thẻ buff + đồng hồ đếm lùi
   private readonly buffCsgtEl: BuffBadge;
@@ -63,7 +83,7 @@ export class Hud {
 
     this.phaseClockEl = document.createElement('div');
     this.phaseClockEl.className = 'hud-box hud-clock';
-    this.phaseClockEl.textContent = 'PHASE 1 · 02:00';
+    this.phaseClockEl.textContent = '01:30';
 
     const gapWrap = document.createElement('div');
     gapWrap.className = 'hud-box hud-gap';
@@ -122,7 +142,7 @@ export class Hud {
 
     const mashLabel = document.createElement('div');
     mashLabel.className = 'phase3-mash-label';
-    mashLabel.textContent = 'BẤM LIÊN TỤC ĐỂ HÚC CƯỚP!';
+    mashLabel.innerHTML = '<span class="p3-hand">👆</span><span>CHẠM LIÊN TỤC — ĐÁNH CƯỚP!</span>';
 
     this.mashTimerEl = document.createElement('div');
     this.mashTimerEl.className = 'phase3-mash-timer';
@@ -138,7 +158,13 @@ export class Hud {
     this.mashCountEl.className = 'phase3-mash-count';
     this.mashCountEl.textContent = `0 / ${PHASE_3.TARGET_TAPS}`;
 
-    this.mashPanelEl.append(mashLabel, this.mashTimerEl, mashTrack, this.mashCountEl);
+    const mashHead = document.createElement('div');
+    mashHead.className = 'phase3-mash-head';
+    mashHead.append(mashLabel, this.mashTimerEl);
+    const mashFoot = document.createElement('div');
+    mashFoot.className = 'phase3-mash-foot';
+    mashFoot.append(mashTrack, this.mashCountEl);
+    this.mashPanelEl.append(mashHead, mashFoot);
 
     // Bong bóng thoại cướp nghỉ mệt (nhỏ, nằm sát top bar)
     this.thiefBubbleEl = document.createElement('div');
@@ -152,13 +178,44 @@ export class Hud {
     this.root.classList.toggle('hidden', !visible);
   }
 
+  /** Chữ "BỐP!" bật lên tại toạ độ màn hình (px) */
+  /** Chữ BỐP! — dùng lại 1 vòng 6 phần tử (không tạo DOM mới mỗi lần chạm) */
+  hitPop(x: number, y: number, text: string): void {
+    let el = this.hitPopPool[this.hitPopIdx];
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'hit-pop';
+      this.root.appendChild(el);
+      this.hitPopPool[this.hitPopIdx] = el;
+    }
+    this.hitPopIdx = (this.hitPopIdx + 1) % 6;
+    el.textContent = text;
+    el.style.left = `${x.toFixed(0)}px`;
+    el.style.top = `${y.toFixed(0)}px`;
+    el.style.setProperty('--rot', `${(Math.random() * 24 - 12).toFixed(0)}deg`);
+    replayAnimation(el);
+  }
+
   pulseMashBar(): void {
-    this.mashPanelEl.classList.remove('bump');
-    void this.mashPanelEl.offsetWidth;
     this.mashPanelEl.classList.add('bump');
+    window.clearTimeout(this.bumpTimer);
+    this.bumpTimer = window.setTimeout(() => this.mashPanelEl.classList.remove('bump'), 90);
+  }
+
+  /** Bong bóng thoại cạnh đầu tên cướp (toạ độ màn hình) */
+  showThiefBubbleAt(x: number, y: number, text: string, durationSec: number): void {
+    this.thiefBubbleEl.classList.add('anchored');
+    this.thiefBubbleEl.style.left = `${Math.round(Math.min(window.innerWidth - 90, Math.max(90, x)))}px`;
+    this.thiefBubbleEl.style.top = `${Math.round(Math.max(70, y))}px`;
+    this.thiefBubbleEl.textContent = text;
+    this.thiefBubbleEl.classList.add('visible');
+    this.bubbleTimer = durationSec;
   }
 
   showThiefBubble(text: string, durationSec: number): void {
+    this.thiefBubbleEl.classList.remove('anchored');
+    this.thiefBubbleEl.style.left = '';
+    this.thiefBubbleEl.style.top = '';
     this.thiefBubbleEl.textContent = text;
     this.thiefBubbleEl.classList.add('visible');
     this.bubbleTimer = durationSec;
@@ -170,8 +227,8 @@ export class Hud {
     const sec = totalSec % 60;
     const clockText =
       snapshot.mode === 'endless'
-        ? `VÒNG ${snapshot.loop} · ${snapshot.phaseLabel} · ${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`
-        : `${snapshot.phaseLabel} · ${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+        ? `VÒNG ${snapshot.loop} · ${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`
+        : `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
 
     if (clockText !== this.lastClockText) {
       this.lastClockText = clockText;
@@ -214,9 +271,8 @@ export class Hud {
     if (snapshot.money !== this.lastMoney) {
       this.lastMoney = snapshot.money;
       this.moneyEl.textContent = formatVnd(snapshot.money);
-      this.moneyEl.classList.remove('pop');
-      void this.moneyEl.offsetWidth;
-      this.moneyEl.classList.add('pop');
+      if (this.moneyEl.classList.contains('pop')) replayAnimation(this.moneyEl);
+      else this.moneyEl.classList.add('pop');
     }
 
     const scoreText = `${snapshot.score.toLocaleString('vi-VN')} điểm`;
@@ -229,7 +285,8 @@ export class Hud {
     const isPhase3 = snapshot.mode === 'casual' && snapshot.phase === 3;
     this.mashPanelEl.classList.toggle('hidden', !isPhase3);
     if (isPhase3) {
-      this.mashTimerEl.textContent = `${snapshot.remainingSec.toFixed(1)}s`;
+      this.mashTimerEl.textContent = `${snapshot.remainingSec.toFixed(1)}`;
+      this.mashTimerEl.classList.toggle('low', snapshot.remainingSec < 3);
       this.mashFillEl.style.width = `${(snapshot.mashRatio * 100).toFixed(1)}%`;
       this.mashCountEl.textContent = `${Math.floor(snapshot.mashCount)} / ${PHASE_3.TARGET_TAPS}`;
     }

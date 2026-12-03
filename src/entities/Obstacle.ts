@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BUFF, COLLISION, OUTLINE, COLORS, CROSS, DROP, OBSTACLES, PEDESTRIAN, ROAD, TRAFFIC, TRUCK, type ObstacleSpec, type ObstacleType } from '../config';
+import { BUFF, COLLISION, OUTLINE, COLORS, CROSS, DROP, OBSTACLES, PEDESTRIAN, PHASE_2, ROAD, TRAFFIC, TRUCK, type ObstacleSpec, type ObstacleType } from '../config';
 import { LaneSystem, type LaneIndex } from '../world/LaneSystem';
 import { buildObstacleMesh, type ObstacleAnimRefs } from './ObstacleMeshes';
 import { addOutline } from '../systems/HighlightOutline';
@@ -7,6 +7,12 @@ import { addOutline } from '../systems/HighlightOutline';
 export type CrossEnter = 'left' | 'right';
 
 export interface ObstacleActivateOptions {
+  /** Đồ cướp hất xuống: rơi từ trên cao xuống mặt đường (0,3s) */
+  toss?: boolean;
+  /** Lăn về phía người chơi với tốc độ này (m/s) */
+  roll?: number;
+  /** Xe ngược chiều bị bom: chạy tới, trúng bom rồi xoay ngang chặn làn (chỉ có va chạm khi đã dừng) */
+  wreck?: boolean;
   /** Xe ở ngã tư: chờ trên đường ngang rồi lao ra chặn làn */
   enter?: CrossEnter;
   /** Cột điện do cướp thả: đổ xuống trong DROP.POLE_FALL_SEC rồi mới có va chạm */
@@ -64,6 +70,13 @@ export class Obstacle {
   private fallSide: -1 | 1 = -1;
   /** Thời gian còn đứng rung lắc trước khi đổ */
   private holdT = 0;
+  /** Đồng hồ cảnh xe mất lái (-1 = không/đã dừng hẳn) */
+  private wreckClock = -1;
+  /** Làn xe chạy tới trước khi mất lái (lệch so với tâm 2 làn) */
+  private wreckFromX = 0;
+  /** Tiến trình rơi xuống đường (-1 = không) */
+  private tossT = -1;
+  private rollV = 0;
   /** Chiều chạy của tàu metro trên cầu vượt */
   private trainDir: -1 | 1 = 1;
   /** Vừa đổ chạm đất (để Game phát tia lửa + bụi) */
@@ -98,7 +111,7 @@ export class Obstacle {
 
   /** Vật cản có va chạm AABB thông thường (xe tải dùng kiểm tra thành xe riêng, ngã tư không va chạm) */
   get collidable(): boolean {
-    return this.active && !this.pushedAside && this.spec.avoid !== 'none' && this.fallT >= 1;
+    return this.active && !this.pushedAside && this.spec.avoid !== 'none' && this.fallT >= 1 && this.wreckClock < 0;
   }
 
   /** Vật nguy hiểm: viền đỏ + biển cảnh báo khi tới gần */
@@ -149,6 +162,16 @@ export class Obstacle {
     this.body.rotation.set(0, 0, 0);
     this.body.position.set(0, 0, 0);
     for (const h of this.anim.hazard) h.visible = false;
+    this.tossT = opts.toss ? 0 : -1;
+    this.rollV = opts.roll ?? 0;
+    for (const s of this.anim.spin) s.rotation.x = 0;
+    this.wreckClock = -1;
+    if (opts.wreck) {
+      this.wreckClock = 0;
+      this.wreckFromX = (Math.random() < 0.5 ? -1 : 1) * (ROAD.LANE_WIDTH / 2);
+      this.body.position.x = this.wreckFromX;
+      this.body.rotation.y = Math.PI; // đầu xe quay về phía người chơi
+    }
 
     if (this.enter) {
       // Xe quay ngang 90°, đứng chờ trên đường ngang; điểm dừng: mép trong chạm ranh làn `lane`
@@ -274,6 +297,9 @@ export class Obstacle {
       if (this.fallT >= 1) this.fallJustLanded = true;
     }
 
+    if (this.wreckClock >= 0) this.updateWreck(dt);
+    if (this.tossT >= 0 || this.rollV > 0) this.updateThrown(dt);
+
     // Tàu metro chạy ngang trên cầu vượt, qua đúng lúc người chơi chui dưới cầu
     for (const t of this.anim.train) {
       const d = playerZ - this.worldZ;
@@ -287,10 +313,56 @@ export class Obstacle {
     for (let i = 0; i < this.anim.sway.length; i++) {
       this.anim.sway[i].rotation.x = Math.sin(this.animTime * 3 + i) * 0.18;
     }
-    if (this.pushedAside) {
+    if (this.pushedAside || (this.type === 'wreck' && this.wreckClock < 0)) {
       const on = Math.floor(this.animTime * 4) % 2 === 0;
       for (const h of this.anim.hazard) h.visible = on;
     }
+  }
+
+  /** Đồ cướp hất xuống: rơi nảy 1 nhịp rồi (nếu là thùng phi) lăn về phía người chơi */
+  private updateThrown(dt: number): void {
+    if (this.tossT >= 0) {
+      this.tossT = Math.min(1, this.tossT + dt / 0.3);
+      const k = this.tossT;
+      this.body.position.y = k < 0.7 ? 1.3 * (1 - (k / 0.7) * (k / 0.7)) : Math.sin(((k - 0.7) / 0.3) * Math.PI) * 0.18;
+      if (k >= 1) {
+        this.tossT = -1;
+        this.body.position.y = 0;
+      }
+    }
+    if (this.rollV > 0 && !this.pushedAside) {
+      this.worldZ += this.rollV * dt;
+      this.group.position.z = this.worldZ;
+      const r = this.spec.height / 2;
+      for (const s of this.anim.spin) s.rotation.x += (this.rollV * dt) / r;
+      this.updateHitbox();
+    }
+  }
+
+  /** Xe ngược chiều: chạy tới → trúng bom (báo impact) → xoay ngang trượt rồi nằm chắn 2 làn */
+  private updateWreck(dt: number): void {
+    const D = PHASE_2.WRECK_DRIVE_SEC;
+    const v = PHASE_2.WRECK_ONCOMING_SPEED;
+    const prev = this.wreckClock;
+    this.wreckClock += dt;
+    const t = this.wreckClock;
+    if (t < D) {
+      this.worldZ += v * dt;
+    } else {
+      if (prev < D) this.fallJustLanded = true; // bom nổ trúng xe
+      const k = Math.min(1, (t - D) / PHASE_2.WRECK_SPIN_SEC);
+      const e = 1 - Math.pow(1 - k, 3);
+      this.worldZ += v * (1 - k) * dt;
+      this.body.rotation.y = Math.PI + (Math.PI / 2 + 0.22) * e;
+      this.body.rotation.z = Math.sin(k * Math.PI) * 0.22;
+      this.body.position.x = this.wreckFromX * (1 - e);
+      if (k >= 1) {
+        this.wreckClock = -1;
+        this.body.rotation.z = 0;
+      }
+    }
+    this.group.position.z = this.worldZ;
+    this.updateHitbox();
   }
 
   /** Đứng yên tại vị trí thiết kế, bật đèn khẩn cấp (xe bị kẹt đường) */

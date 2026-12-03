@@ -52,6 +52,12 @@ export class CollisionSystem {
             obs.surfAwarded = true;
             this.events.emit('score:truckSurf', { z: player.z });
           }
+          // Đang bay mà chạm mép nóc (chưa quá sâu) → bám leo lên, chạy tiếp trên nóc
+          const depth = surface - player.y;
+          if (surface > 0 && !player.grounded && depth > 0.05 && depth <= PLAYER.AIR_CLIMB) {
+            player.climbOnto(surface);
+            continue;
+          }
           if (!options.invincible && surface > 0 && player.y < surface - PLAYER.SIDE_HIT_TOLERANCE) {
             if (this.tryGraze(player, obs)) continue;
             if (options.tryAbsorbCrash?.(obs.type)) {
