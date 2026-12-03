@@ -108,7 +108,8 @@ export class AutoPilot {
     // 3. Đang lướt nóc xe tải mà phía trước hụt mặt đỡ → nhảy nối sang thùng sau
     if (player.grounded && player.y > 1.5) {
       const ahead = groundAt(player.x, pz - speed * 0.2 - 1);
-      const further = groundAt(player.x, pz - speed * 0.55 - 3);
+      // Thùng kế cách 5–7,5 m (+ cabin): dò cả quãng bay của cú nhảy trên nóc
+      const further = Math.max(groundAt(player.x, pz - speed * 0.55 - 3), groundAt(player.x, pz - speed * 0.8 - 4));
       if (ahead < player.y - 0.8 && further > 1.5) {
         this.cooldown = AUTOPILOT.ACTION_COOLDOWN;
         return 'JUMP';

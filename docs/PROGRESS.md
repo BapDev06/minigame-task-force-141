@@ -415,3 +415,13 @@ Hai bên cùng làm Phase 7. Nền giữ bản của nhánh này (đã có đủ
 
 ### Đợt 14: Ảnh chia sẻ mới (2026-12-03)
 - Ảnh chia sẻ 1080×1350 (4:5) vẽ trong `src/ui/ShareCard.ts`: nền là khung hình 3D cảnh kết quả chụp trực tiếp từ canvas WebGL (CSHS, cướp, quầy MPC, trường...), viền tối + chuyển màu xuống bảng thành tích; logo CHIẾN DỊCH 141, dấu kết quả đóng nghiêng (BẮT GỌN! / NGÃ XE / CƯỚP TẨU THOÁT), tên cán bộ + chế độ + sao, điểm lớn, 3 ô Quãng đường / Thu hồi / Né đòn, chân thẻ dải vàng đen + tên CLB. Không chụp được cảnh 3D thì vẽ nền phố đêm thay thế.
+
+### Đợt 15: Đoàn xe tải so le + trả lại đồ bị cướp (2026-12-03)
+- 14 file chuỗi xe tải sinh lại: thay đoàn xe 1 làn dài bằng **cụm 2–3 xe** (xe dốc đầu cụm), các cụm **so le giữa 2 làn** và gối lên nhau 10–16 m để bay ngang sang nóc làn bên. Cứ 2 cụm có 1 quãng đất trống 34–50 m. Số xe tải giảm khoảng một nửa. Làn còn lại chỉ có vật nhảy/chui, chuỗi không còn xe cộ.
+- Thùng trong cụm cách nhau 5–7,5 m (phải nhảy). Nhảy từ nóc xe tải cao hơn: `PLAYER.ROOF_JUMP_HEIGHT` 2,6 m, bay khoảng 0,9 s. Mép trước nóc thùng có vạch vàng–đen báo chỗ nhảy. Bot "Tự chơi" dò thùng kế xa hơn.
+- Kiểm tra segment: hàng có xe tải được kiểm bằng **hành lang mặt đất liền mạch** (`groundCorridorBlockedAt`; đổi làn dưới đất cần ≥ 6 m song song). Quy tắc cũ "không chặn cứng cả 3 làn" chỉ còn áp cho hàng không có xe tải.
+- Cảnh kết:
+  - Món đồ bị cướp ở cảnh mở đầu nằm trên xe cướp suốt ván (bỏ qua cảnh mở đầu vẫn có).
+  - Khi xe cướp ngã, món đồ văng ra lề đường, rồi có shot trả đồ: chủ chạy tới nhặt lại và cảm ơn.
+  - Nếu là chó: cậu Vàng chạy tới tè vào tên cướp đang nằm rồi về với anh Tú.
+- Cần test máy thật: độ khó nhảy nối thùng ở 16 m/s, khung hình shot trả đồ.

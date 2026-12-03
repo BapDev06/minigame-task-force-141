@@ -307,7 +307,8 @@ export class Player {
     this.coyoteTimer = 0;
     this.isFastFalling = false;
     this.airTime = 0;
-    this.vy = PLAYER.JUMP_VELOCITY;
+    // Trên nóc xe tải (kể cả vừa rời mép) nhảy cao hơn để nối sang thùng kế
+    this.vy = this._groundHeight > 1.5 ? PLAYER.ROOF_JUMP_VELOCITY : PLAYER.JUMP_VELOCITY;
     return true;
   }
 

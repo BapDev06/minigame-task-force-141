@@ -325,6 +325,11 @@ export const PLAYER = {
   get JUMP_VELOCITY(): number {
     return (4 * this.JUMP_HEIGHT) / this.JUMP_DURATION;
   },
+  /** Nhảy từ nóc xe tải cao & xa hơn (bay ~0,9s) để vượt khoảng trống 5–7,5 m giữa 2 thùng hoặc sang nóc làn bên */
+  ROOF_JUMP_HEIGHT: 2.6,
+  get ROOF_JUMP_VELOCITY(): number {
+    return Math.sqrt(2 * this.GRAVITY * this.ROOF_JUMP_HEIGHT);
+  },
   /** Bậc cao tối đa xe tự leo lên (dốc / nóc xe tải kế tiếp) */
   STEP_UP: 0.9,
   /** Thấp hơn mặt nóc xe tải quá mức này = tông vào thành xe */

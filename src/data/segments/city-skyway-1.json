@@ -6,111 +6,68 @@
   "obstacles": [
     {
       "type": "rampTruck",
-      "lane": 1,
+      "lane": 0,
       "z": 30.8
     },
     {
       "type": "containerTruck",
-      "lane": 1,
-      "z": 48.3
+      "lane": 0,
+      "z": 50.2
     },
     {
       "type": "containerTruck",
-      "lane": 1,
-      "z": 62.3
-    },
-    {
-      "type": "containerTruck",
-      "lane": 1,
-      "z": 80.1
-    },
-    {
-      "type": "containerTruck",
-      "lane": 1,
-      "z": 94.8
+      "lane": 0,
+      "z": 68.1
     },
     {
       "type": "rampTruck",
       "lane": 1,
-      "z": 113.3
+      "z": 67.7
     },
     {
       "type": "containerTruck",
       "lane": 1,
-      "z": 128.2
+      "z": 87.0
     },
     {
       "type": "containerTruck",
       "lane": 1,
-      "z": 143.3
+      "z": 103.4
+    },
+    {
+      "type": "rampTruck",
+      "lane": 0,
+      "z": 154.2
     },
     {
       "type": "containerTruck",
-      "lane": 1,
-      "z": 160.0
+      "lane": 0,
+      "z": 171.7
     },
     {
       "type": "containerTruck",
-      "lane": 1,
-      "z": 177.3
+      "lane": 0,
+      "z": 190.6
     },
     {
       "type": "rampTruck",
       "lane": 1,
-      "z": 196.8
+      "z": 191.0
     },
     {
       "type": "containerTruck",
       "lane": 1,
-      "z": 213.8
+      "z": 209.2
     },
     {
-      "type": "containerTruck",
-      "lane": 1,
-      "z": 228.9
-    },
-    {
-      "type": "sedan",
-      "lane": 0,
-      "z": 29.0
-    },
-    {
-      "type": "sedan",
-      "lane": 0,
-      "z": 71.2
-    },
-    {
-      "type": "sedan",
-      "lane": 0,
-      "z": 110.3
-    },
-    {
-      "type": "sedan",
-      "lane": 0,
-      "z": 148.4
-    },
-    {
-      "type": "sedan",
-      "lane": 0,
-      "z": 179.1
-    },
-    {
-      "type": "sedan",
-      "lane": 0,
-      "z": 215.1
-    },
-    {
-      "type": "boomGate",
+      "type": "pothole",
       "lane": 2,
-      "z": 23.8,
-      "lanes": [
-        2
-      ]
+      "z": 26.4
     },
     {
-      "type": "hangingSign",
+      "type": "fallenBillboard",
       "lane": 2,
-      "z": 52.9,
+      "z": 59.0,
       "lanes": [
         2
       ]
@@ -118,136 +75,121 @@
     {
       "type": "pothole",
       "lane": 2,
-      "z": 85.8
-    },
-    {
-      "type": "pothole",
-      "lane": 2,
-      "z": 115.0
-    },
-    {
-      "type": "lowBarrier",
-      "lane": 2,
-      "z": 147.9,
-      "lanes": [
-        2
-      ]
+      "z": 85.2
     },
     {
       "type": "streetVendor",
       "lane": 2,
-      "z": 178.6
+      "z": 149.6
     },
     {
-      "type": "hangingSign",
+      "type": "barrels",
       "lane": 2,
-      "z": 208.2,
+      "z": 181.3,
       "lanes": [
         2
       ]
+    },
+    {
+      "type": "pothole",
+      "lane": 2,
+      "z": 210.0
     }
   ],
   "money": [
     {
-      "lane": 1,
+      "lane": 0,
       "z": 28.3,
       "kind": "trail",
       "count": 3
     },
     {
-      "lane": 1,
-      "z": 45.8,
+      "lane": 0,
+      "z": 47.7,
       "kind": "trail",
       "count": 3
     },
     {
-      "lane": 1,
-      "z": 59.8,
-      "kind": "trail",
-      "count": 3
-    },
-    {
-      "lane": 1,
-      "z": 81.6,
+      "lane": 0,
+      "z": 69.6,
       "kind": "stack"
     },
     {
       "lane": 1,
-      "z": 92.3,
+      "z": 65.2,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 1,
-      "z": 110.8,
+      "z": 84.5,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 1,
-      "z": 125.7,
+      "z": 104.9,
+      "kind": "stack"
+    },
+    {
+      "lane": 0,
+      "z": 151.7,
       "kind": "trail",
       "count": 3
     },
     {
-      "lane": 1,
-      "z": 144.8,
+      "lane": 0,
+      "z": 169.2,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 192.1,
       "kind": "stack"
     },
     {
       "lane": 1,
-      "z": 157.5,
+      "z": 188.5,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 1,
-      "z": 174.8,
-      "kind": "trail",
-      "count": 3
-    },
-    {
-      "lane": 1,
-      "z": 194.3,
-      "kind": "trail",
-      "count": 3
-    },
-    {
-      "lane": 1,
-      "z": 215.3,
-      "kind": "stack"
-    },
-    {
-      "lane": 1,
-      "z": 226.4,
+      "z": 206.7,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 2,
-      "z": 35.4,
+      "z": 39.7,
       "kind": "trail",
       "count": 4
     },
     {
       "lane": 2,
-      "z": 97.4,
+      "z": 69.1,
       "kind": "trail",
       "count": 4
     },
     {
       "lane": 2,
-      "z": 128.4,
+      "z": 129.0,
       "kind": "trail",
       "count": 4
     },
     {
       "lane": 2,
-      "z": 160.3,
+      "z": 221.7,
       "kind": "trail",
       "count": 4
     }
   ],
-  "buffSlots": [],
+  "buffSlots": [
+    {
+      "lane": 0,
+      "z": 28.8
+    }
+  ],
   "next": "city-skyway-2"
 }

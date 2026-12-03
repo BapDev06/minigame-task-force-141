@@ -5,47 +5,19 @@
   "length": 120,
   "obstacles": [
     {
-      "type": "containerTruck",
-      "lane": 1,
-      "z": 12.8
-    },
-    {
-      "type": "containerTruck",
-      "lane": 1,
-      "z": 29.3
-    },
-    {
-      "type": "containerTruck",
-      "lane": 1,
-      "z": 47.2
-    },
-    {
       "type": "rampTruck",
       "lane": 1,
-      "z": 63.4
+      "z": 48.0
     },
     {
       "type": "containerTruck",
       "lane": 1,
-      "z": 82.1
-    },
-    {
-      "type": "pothole",
-      "lane": 0,
-      "z": 32.5
+      "z": 66.1
     },
     {
       "type": "clothesline",
-      "lane": 0,
-      "z": 73.1,
-      "lanes": [
-        0
-      ]
-    },
-    {
-      "type": "barrels",
       "lane": 2,
-      "z": 42.3,
+      "z": 65.1,
       "lanes": [
         2
       ]
@@ -54,42 +26,19 @@
   "money": [
     {
       "lane": 1,
-      "z": 10.3,
+      "z": 45.5,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 1,
-      "z": 26.8,
+      "z": 63.6,
       "kind": "trail",
       "count": 3
-    },
-    {
-      "lane": 1,
-      "z": 48.7,
-      "kind": "stack"
-    },
-    {
-      "lane": 1,
-      "z": 60.9,
-      "kind": "trail",
-      "count": 3
-    },
-    {
-      "lane": 1,
-      "z": 79.6,
-      "kind": "trail",
-      "count": 3
-    },
-    {
-      "lane": 0,
-      "z": 49.8,
-      "kind": "trail",
-      "count": 4
     },
     {
       "lane": 2,
-      "z": 62.9,
+      "z": 41.8,
       "kind": "trail",
       "count": 4
     }

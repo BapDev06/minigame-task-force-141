@@ -45,6 +45,28 @@ export interface SegmentData {
   chainOnly?: boolean;
 }
 
+/**
+ * Hàng có xe tải (đoàn xe nhiều làn so le): quét dọc theo z, phải luôn còn "hành lang mặt đất" liền mạch.
+ * Được chuyển sang làn kề chỉ khi làn đó trống song song với làn đang đi ít nhất CORRIDOR_SWITCH_M mét.
+ * Trả về z đầu tiên bị kẹt, hoặc null nếu đi được.
+ */
+const CORRIDOR_SWITCH_M = 6;
+export function groundCorridorBlockedAt(entries: ReadonlyArray<{ zStart: number; zEnd: number; lanes: readonly number[]; hard: boolean }>, z0: number, z1: number): number | null {
+  const STEP = 0.5;
+  let reach: boolean[] | null = null;
+  const co = [0, 0, 0];
+  for (let z = z0; z <= z1 + 1e-6; z += STEP) {
+    const open = [true, true, true];
+    for (const e of entries) if (e.hard && e.zStart <= z && z <= e.zEnd) for (const l of e.lanes) open[l] = false;
+    if (reach === null) reach = [...open];
+    const r: boolean[] = reach;
+    for (let l = 0; l < 3; l++) co[l] = open[l] && !r[l] && ((l > 0 && r[l - 1]) || (l < 2 && r[l + 1])) ? co[l] + STEP : 0;
+    reach = open.map((o, l): boolean => o && (r[l] || co[l] >= CORRIDOR_SWITCH_M));
+    if (!reach.some(Boolean)) return z;
+  }
+  return null;
+}
+
 /** Tối đa số đoạn trong 1 chuỗi nối */
 export const MAX_CHAIN_PARTS = 4;
 
@@ -400,7 +422,16 @@ export function validateSegmentData(
         }
       }
     }
-    if (laneBlockedHard[0] && laneBlockedHard[1] && laneBlockedHard[2]) {
+    const hasTruck = row.entries.some((e) => OBSTACLES[e.item.type].avoid === 'ramp');
+    if (hasTruck) {
+      // Đoàn xe tải so le nhiều làn: kiểm tra hành lang mặt đất theo từng đoạn z thay vì gộp cả hàng
+      const stuck = groundCorridorBlockedAt(
+        row.entries.map((e) => ({ zStart: e.zStart, zEnd: e.zEnd, lanes: e.lanes, hard: ['lane', 'ramp'].includes(OBSTACLES[e.item.type].avoid) })),
+        row.zStart,
+        row.zEnd,
+      );
+      if (stuck !== null) errors.push(`Hàng vật cản #${rowIdx + 1}: tại z=${stuck.toFixed(1)} không còn hành lang mặt đất liền mạch (đổi làn cần ≥ ${CORRIDOR_SWITCH_M}m trống song song)`);
+    } else if (laneBlockedHard[0] && laneBlockedHard[1] && laneBlockedHard[2]) {
       errors.push(
         `Hàng vật cản #${rowIdx + 1} (z=${row.zStart.toFixed(1)}..${row.zEnd.toFixed(1)}): chặn kín cả 3 làn bằng vật cản đổi làn, không thể vượt qua`,
       );

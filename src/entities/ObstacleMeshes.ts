@@ -890,6 +890,11 @@ function buildTruck(g: THREE.Group, totalW: number, withRamp: boolean): void {
     g.add(box(0.07, 0.07, C, edgeMat, sx * (totalW / 2 - 0.02), H + 0.03, (cargoBack + cargoFront) / 2));
   }
 
+  // Vạch vàng–đen ngang mép trước nóc thùng: "tới đây thì nhảy"
+  const jumpMat = new THREE.MeshBasicMaterial({ map: getJumpEdgeTexture(), toneMapped: false });
+  g.add(box(totalW * 0.92, 0.05, 0.7, jumpMat, 0, H + 0.03, cargoFront + 0.4));
+  g.add(box(totalW * 0.92, 0.18, 0.05, jumpMat, 0, H - 0.1, cargoFront - 0.02));
+
   // Cabin
   const cabMat = new THREE.MeshLambertMaterial({ color: withRamp ? 0xe23b2e : 0x2563eb });
   g.add(box(totalW * 0.96, HC - 0.5, K, cabMat, 0, 0.5 + (HC - 0.5) / 2, (cargoFront + cabFront) / 2));
@@ -897,6 +902,34 @@ function buildTruck(g: THREE.Group, totalW: number, withRamp: boolean): void {
   for (const sx of [-0.36, 0.36]) g.add(box(0.3, 0.18, 0.05, headMat, sx * totalW, 0.85, cabFront - 0.02));
   for (const sx of [-0.42, 0.42]) g.add(box(0.26, 0.18, 0.06, tailMat, sx * totalW, 0.7, cargoBack + 0.05));
   g.add(box(0.6, 0.22, 0.04, new THREE.MeshLambertMaterial({ color: 0xf8fafc }), 0, 0.42, backZ + 0.02));
+}
+
+let jumpEdgeTex: THREE.CanvasTexture | null = null;
+/** Sọc chéo vàng–đen (dùng chung, tạo 1 lần) */
+function getJumpEdgeTexture(): THREE.CanvasTexture {
+  if (jumpEdgeTex) return jumpEdgeTex;
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 16;
+  const g = c.getContext('2d');
+  if (g) {
+    g.fillStyle = '#111827';
+    g.fillRect(0, 0, 64, 16);
+    g.fillStyle = '#facc15';
+    for (let x = -16; x < 64; x += 16) {
+      g.beginPath();
+      g.moveTo(x, 16);
+      g.lineTo(x + 8, 0);
+      g.lineTo(x + 16, 0);
+      g.lineTo(x + 8, 16);
+      g.fill();
+    }
+  }
+  jumpEdgeTex = new THREE.CanvasTexture(c);
+  jumpEdgeTex.colorSpace = THREE.SRGBColorSpace;
+  jumpEdgeTex.wrapS = THREE.RepeatWrapping;
+  jumpEdgeTex.repeat.set(2, 1);
+  return jumpEdgeTex;
 }
 
 /** Dốc thép chevron vàng gắn đuôi xe tải */

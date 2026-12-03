@@ -55,6 +55,24 @@ const VALID_BIOMES = new Set(['city', 'residential']);
 const VALID_LANES = new Set([0, 1, 2]);
 const VALID_MONEY_KINDS = new Set(['trail', 'bundle', 'stack']);
 
+/** Đoàn xe tải so le nhiều làn: phải luôn còn hành lang mặt đất liền mạch (xem SegmentSchema.ts) */
+const CORRIDOR_SWITCH_M = 6;
+function groundCorridorBlockedAt(entries, z0, z1) {
+  const STEP = 0.5;
+  let reach = null;
+  const co = [0, 0, 0];
+  for (let z = z0; z <= z1 + 1e-6; z += STEP) {
+    const open = [true, true, true];
+    for (const e of entries) if (e.hard && e.zStart <= z && z <= e.zEnd) for (const l of e.lanes) open[l] = false;
+    if (reach === null) reach = [...open];
+    const r = reach;
+    for (let l = 0; l < 3; l++) co[l] = open[l] && !r[l] && ((l > 0 && r[l - 1]) || (l < 2 && r[l + 1])) ? co[l] + STEP : 0;
+    reach = open.map((o, l) => o && (r[l] || co[l] >= CORRIDOR_SWITCH_M));
+    if (!reach.some(Boolean)) return z;
+  }
+  return null;
+}
+
 function validateSegment(seg, maxLength = SEGMENT_LENGTH * 3) {
   const errors = [];
   if (!seg || typeof seg !== 'object') {
@@ -216,7 +234,15 @@ function validateSegment(seg, maxLength = SEGMENT_LENGTH * 3) {
       }
     }
 
-    if (hardBlocked[0] && hardBlocked[1] && hardBlocked[2]) {
+    const hasTruck = row.entries.some((e) => e.rule.avoid === 'ramp');
+    if (hasTruck) {
+      const stuck = groundCorridorBlockedAt(
+        row.entries.map((e) => ({ zStart: e.zStart, zEnd: e.zEnd, lanes: e.lanes, hard: e.rule.avoid === 'lane' || e.rule.avoid === 'ramp' })),
+        row.zStart,
+        row.zEnd,
+      );
+      if (stuck !== null) errors.push(`Hàng #${rowIdx + 1}: tại z=${stuck.toFixed(1)} không còn hành lang mặt đất liền mạch`);
+    } else if (hardBlocked[0] && hardBlocked[1] && hardBlocked[2]) {
       errors.push(
         `Hàng #${rowIdx + 1} (z=${row.zStart.toFixed(1)}..${row.zEnd.toFixed(1)}): chặn kín cả 3 làn bằng vật cản đổi làn — không thể vượt qua`,
       );

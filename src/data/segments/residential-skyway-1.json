@@ -6,246 +6,209 @@
   "obstacles": [
     {
       "type": "rampTruck",
-      "lane": 0,
+      "lane": 2,
       "z": 30.8
     },
     {
       "type": "containerTruck",
-      "lane": 0,
-      "z": 47.4
-    },
-    {
-      "type": "containerTruck",
-      "lane": 0,
-      "z": 63.7
-    },
-    {
-      "type": "containerTruck",
-      "lane": 0,
-      "z": 82.4
-    },
-    {
-      "type": "containerTruck",
-      "lane": 0,
-      "z": 99.4
+      "lane": 2,
+      "z": 48.4
     },
     {
       "type": "rampTruck",
-      "lane": 0,
-      "z": 117.0
+      "lane": 1,
+      "z": 47.7
     },
     {
       "type": "containerTruck",
-      "lane": 0,
-      "z": 135.8
+      "lane": 1,
+      "z": 66.4
     },
     {
       "type": "containerTruck",
-      "lane": 0,
-      "z": 149.6
-    },
-    {
-      "type": "containerTruck",
-      "lane": 0,
-      "z": 164.7
-    },
-    {
-      "type": "containerTruck",
-      "lane": 0,
-      "z": 179.6
+      "lane": 1,
+      "z": 84.6
     },
     {
       "type": "rampTruck",
-      "lane": 0,
-      "z": 197.6
+      "lane": 2,
+      "z": 133.8
     },
     {
       "type": "containerTruck",
-      "lane": 0,
-      "z": 214.4
+      "lane": 2,
+      "z": 152.0
+    },
+    {
+      "type": "rampTruck",
+      "lane": 1,
+      "z": 153.2
     },
     {
       "type": "containerTruck",
+      "lane": 1,
+      "z": 172.5
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 190.9
+    },
+    {
+      "type": "rampTruck",
+      "lane": 2,
+      "z": 238.1
+    },
+    {
+      "type": "scaffoldDebris",
       "lane": 0,
-      "z": 232.5
-    },
-    {
-      "type": "sedan",
-      "lane": 2,
-      "z": 30.6
-    },
-    {
-      "type": "cargoTricycle",
-      "lane": 2,
-      "z": 70.5
-    },
-    {
-      "type": "sedan",
-      "lane": 2,
-      "z": 105.6
-    },
-    {
-      "type": "cargoTricycle",
-      "lane": 2,
-      "z": 145.3
-    },
-    {
-      "type": "cargoTricycle",
-      "lane": 2,
-      "z": 189.1
-    },
-    {
-      "type": "cargoTricycle",
-      "lane": 2,
-      "z": 218.9
-    },
-    {
-      "type": "scaffoldDebris",
-      "lane": 1,
-      "z": 27.4,
+      "z": 27.3,
       "lanes": [
-        1
+        0
       ]
     },
     {
-      "type": "scaffoldDebris",
-      "lane": 1,
-      "z": 59.1,
+      "type": "hangingSign",
+      "lane": 0,
+      "z": 63.2,
       "lanes": [
-        1
-      ]
-    },
-    {
-      "type": "streetVendor",
-      "lane": 1,
-      "z": 86.9
-    },
-    {
-      "type": "streetVendor",
-      "lane": 1,
-      "z": 122.0
-    },
-    {
-      "type": "scaffoldDebris",
-      "lane": 1,
-      "z": 157.7,
-      "lanes": [
-        1
+        0
       ]
     },
     {
       "type": "clothesline",
-      "lane": 1,
-      "z": 185.5,
+      "lane": 0,
+      "z": 127.0,
       "lanes": [
-        1
+        0
       ]
     },
     {
-      "type": "pothole",
-      "lane": 1,
-      "z": 218.2
+      "type": "lowBarrier",
+      "lane": 0,
+      "z": 161.3,
+      "lanes": [
+        0
+      ]
+    },
+    {
+      "type": "streetVendor",
+      "lane": 0,
+      "z": 189.1
     }
   ],
   "money": [
     {
-      "lane": 0,
+      "lane": 2,
       "z": 28.3,
       "kind": "trail",
       "count": 3
     },
     {
-      "lane": 0,
-      "z": 44.9,
-      "kind": "trail",
-      "count": 3
-    },
-    {
-      "lane": 0,
-      "z": 61.2,
-      "kind": "trail",
-      "count": 3
-    },
-    {
-      "lane": 0,
-      "z": 83.9,
-      "kind": "stack"
-    },
-    {
-      "lane": 0,
-      "z": 96.9,
-      "kind": "trail",
-      "count": 3
-    },
-    {
-      "lane": 0,
-      "z": 114.5,
-      "kind": "trail",
-      "count": 3
-    },
-    {
-      "lane": 0,
-      "z": 133.3,
-      "kind": "trail",
-      "count": 3
-    },
-    {
-      "lane": 0,
-      "z": 151.1,
-      "kind": "stack"
-    },
-    {
-      "lane": 0,
-      "z": 162.2,
-      "kind": "trail",
-      "count": 3
-    },
-    {
-      "lane": 0,
-      "z": 177.1,
-      "kind": "trail",
-      "count": 3
-    },
-    {
-      "lane": 0,
-      "z": 195.1,
-      "kind": "trail",
-      "count": 3
-    },
-    {
-      "lane": 0,
-      "z": 215.9,
-      "kind": "stack"
-    },
-    {
-      "lane": 0,
-      "z": 230.0,
+      "lane": 2,
+      "z": 45.9,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 1,
-      "z": 70.0,
+      "z": 45.2,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 63.9,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 86.1,
+      "kind": "stack"
+    },
+    {
+      "lane": 2,
+      "z": 131.3,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 2,
+      "z": 149.5,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 150.7,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 170.0,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 192.4,
+      "kind": "stack"
+    },
+    {
+      "lane": 2,
+      "z": 235.6,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 42.3,
       "kind": "trail",
       "count": 4
     },
     {
-      "lane": 1,
-      "z": 168.6,
+      "lane": 0,
+      "z": 76.4,
       "kind": "trail",
       "count": 4
     },
     {
-      "lane": 1,
-      "z": 198.8,
+      "lane": 0,
+      "z": 108.3,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 0,
+      "z": 141.2,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 0,
+      "z": 172.2,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 0,
+      "z": 203.6,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 0,
+      "z": 237.1,
       "kind": "trail",
       "count": 4
     }
   ],
   "buffSlots": [
     {
-      "lane": 0,
-      "z": 179.6
+      "lane": 2,
+      "z": 28.8
     }
   ],
   "next": "residential-skyway-2"
