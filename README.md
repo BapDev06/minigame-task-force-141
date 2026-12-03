@@ -39,6 +39,8 @@ Built with **Vite + TypeScript + Three.js**. There is no UI framework and no phy
   - Daily missions and achievements
   - Online leaderboard
   - Random weather each run
+  - A hidden easter egg: collect all 5 OU badges in one Casual run
+  - Separate sound-effect and music volume
   - An "auto-play" bot
 
 ## Getting started
@@ -64,6 +66,7 @@ Open `http://localhost:5173/?debug=1` to show hitboxes, FPS and phase info.
 | `G` | Toggle god mode |
 | `T` | Skip ahead 15 s |
 | `C` / `X` / `V` | Trigger the traffic police, shield or vacuum buff |
+| `F` | Start the flooded-street rain (easter-egg ending) |
 
 ## Configuration
 

@@ -85,7 +85,8 @@ export class Road {
   /** Mốc đổi biome theo Z (Z giảm dần về phía trước) */
   private biomeMarkers: Array<{ z: number; biome: RoadBiome }> = [];
   /** Vùng ngã tư cần để trống nhà / cột đèn */
-  private clearZones: Array<[number, number]> = [];
+  /** [zGần, zXa, bên]: bên 0 = cả 2 lề, -1 = lề trái, 1 = lề phải */
+  private clearZones: Array<[number, number, number]> = [];
 
   constructor() {
     this.group.name = 'Road';
@@ -437,8 +438,8 @@ export class Road {
     this.rewriteAll();
   }
 
-  addClearZone(zNear: number, zFar: number): void {
-    this.clearZones.push([zNear, zFar]);
+  addClearZone(zNear: number, zFar: number, side: -1 | 0 | 1 = 0): void {
+    this.clearZones.push([zNear, zFar, side]);
     this.rewriteAll();
   }
 
@@ -454,8 +455,9 @@ export class Road {
     return this.inClearZone(z, 1);
   }
 
-  private inClearZone(z: number, half: number): boolean {
-    for (const [zn, zf] of this.clearZones) {
+  private inClearZone(z: number, half: number, side = 0): boolean {
+    for (const [zn, zf, zs] of this.clearZones) {
+      if (zs !== 0 && side !== 0 && zs !== side) continue;
       if (z - half <= zn + 2 && z + half >= zf - 2) return true;
     }
     return false;
@@ -514,7 +516,7 @@ export class Road {
     let p = i * 2;
     for (const side of [-1, 1]) {
       const z = tileZ - (side < 0 ? L * 0.25 : L * 0.75);
-      const hidden = this.inClearZone(z, 1);
+      const hidden = this.inClearZone(z, 1, side);
       const warm = biome !== 'city';
       const bulbX = side * (halfRoad - 0.55);
       if (hidden) {
@@ -544,7 +546,7 @@ export class Road {
       const rr = this.hash(seed * 2.3 + s * 11.1);
       const pz = tileZ - L * (0.35 + rr * 0.3);
       const px = side * (halfRoad + ROAD.CURB_WIDTH + 1.0);
-      const off = biome === 'dyke' || this.inClearZone(pz, 3);
+      const off = biome === 'dyke' || this.inClearZone(pz, 3, side);
       for (let k = 0; k < 4; k++) this.hide(this.stool, pi * 4 + k);
       this.hide(this.table, pi);
       this.hide(this.bin, pi);
@@ -580,7 +582,7 @@ export class Road {
       if (rr > 0.35) this.put(this.bin, pi, px - side * 0.35, baseY, pz - 3.5);
       // Cây xanh vỉa hè (lệch pha với cột đèn)
       const tz = tileZ - L * (side < 0 ? 0.75 : 0.25);
-      if (!this.inClearZone(tz, 2)) {
+      if (!this.inClearZone(tz, 2, side)) {
         this.put(this.trunk, pi, side * (halfRoad + ROAD.CURB_WIDTH + 0.6), baseY, tz);
         this.put(this.crown, pi, side * (halfRoad + ROAD.CURB_WIDTH + 0.6), baseY, tz, 1, 0.85 + rr * 0.4, 1);
         this.crown.setColorAt(pi, this.color.setHSL(0.3 + rr * 0.08, 0.5, 0.3 + rr * 0.08));
@@ -595,7 +597,7 @@ export class Road {
         const z = tileZ - SLOT_LEN * (b + 0.5);
         const r = this.hash(seed * 3.1 + s * 7.7 + b * 13.3);
         const r2 = this.hash(seed * 1.7 + s * 3.3 + b * 5.9);
-        const hidden = biome === 'dyke' || this.inClearZone(z, SLOT_LEN / 2);
+        const hidden = biome === 'dyke' || this.inClearZone(z, SLOT_LEN / 2, side);
         const faceX = side * (halfRoad + ROAD.CURB_WIDTH + swW + 0.02);
         const ry = side < 0 ? Math.PI / 2 : -Math.PI / 2;
 

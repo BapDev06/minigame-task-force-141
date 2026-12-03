@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COLORS, PHASE_1, PHASE_2, PLAYER, THIEF } from '../config';
+import { COLORS, PHASE_1, PHASE_2, PHASE_3, PLAYER, THIEF } from '../config';
 import { CharacterFactory, type CharacterInstance } from '../characters/CharacterFactory';
 import type { Rng } from '../core/Rng';
 import type { Obstacle } from './Obstacle';
@@ -132,8 +132,8 @@ export class Thief {
 
   /** Vị trí Z hiển thị theo phase (dùng chung cho Projectile để phóng đúng chỗ xe cướp) */
   visualDistanceFor(phase: 1 | 2 | 3, gap: number, mashRatio: number): number {
-    // Phase 3: chạy song song ngay cạnh xe mình (nhỉnh lên trước 1 chút) để ăn gậy
-    if (phase === 3) return THREE.MathUtils.lerp(1.5, 0.7, mashRatio);
+    // Phase 3: chạy ngay trước mũi xe mình, phải cùng làn mới với gậy tới
+    if (phase === 3) return THREE.MathUtils.lerp(PHASE_3.THIEF_DIST_START, PHASE_3.THIEF_DIST_END, mashRatio);
     if (phase === 2) {
       const r = (gap - PHASE_2.GAP_MIN) / (PHASE_2.GAP_MAX - PHASE_2.GAP_MIN);
       return THREE.MathUtils.lerp(PHASE_2.THIEF_VISUAL_MIN, PHASE_2.THIEF_VISUAL_MAX, THREE.MathUtils.clamp(r, 0, 1));
@@ -165,18 +165,27 @@ export class Thief {
 
     this.z = playerZ - this.visualDistanceFor(phase, gap, mashRatio);
 
-    // Phase 3: cướp giữa đường đê, loạng choạng dần theo % thanh húc
+    // Phase 3: cướp lạng lách giữa 3 làn đường đê, loạng choạng dần theo % thanh húc
     if (phase === 3) {
-      this.currentLane = 2;
       this.hitT = Math.max(0, this.hitT - dt * 4);
-      const wobble = Math.sin(this.animTime * (8 + mashRatio * 14)) * (0.08 + mashRatio * 0.22);
-      this.x = PHASE3_SIDE_X + wobble + this.hitT * 0.3;
-      // Trúng gậy: dạt & nghiêng ra xa xe mình
-      this.visualRoot.rotation.z = -wobble * 0.35 - this.hitT * 0.42;
+      this.aiTimer -= dt;
+      if (this.aiTimer <= 0) {
+        // Càng bị đánh nhiều càng hoảng, lạng làn dày hơn
+        this.aiTimer = rng.range(PHASE_3.THIEF_HOLD_MIN, PHASE_3.THIEF_HOLD_MAX) * (1 - mashRatio * 0.35);
+        const cur = this.currentLane;
+        const options = ([0, 1, 2] as LaneIndex[]).filter((l) => Math.abs(l - cur) === 1);
+        this.currentLane = rng.pick(options);
+      }
+      const prevX = this.x;
+      this.x = THREE.MathUtils.lerp(this.x, LaneSystem.laneToX(this.currentLane), 1 - Math.exp(-PHASE_3.THIEF_LANE_SPEED * dt));
+      const vx = (this.x - prevX) / Math.max(dt, 0.001);
+      const wobble = Math.sin(this.animTime * (8 + mashRatio * 14)) * (0.05 + mashRatio * 0.12);
+      // Trúng gậy: nghiêng lắc
+      this.visualRoot.rotation.z = THREE.MathUtils.clamp(-vx * 0.05, -0.25, 0.25) - wobble * 0.35 - this.hitT * 0.42;
       this.visualRoot.rotation.y = this.hitT * 0.25;
       this.visualRoot.position.y = Math.abs(Math.sin(this.animTime * 16)) * 0.05 * mashRatio;
       this.tailLightGlow.intensity = 6.5;
-      this.group.position.set(this.x, 0, this.z);
+      this.group.position.set(this.x + wobble, 0, this.z);
       return;
     }
 
@@ -298,6 +307,17 @@ export class Thief {
   stagger(): void {
     this.staggerT = 1;
     this.character?.controller?.playOnce('wobble_hit', 'ride_idle');
+  }
+
+  /** Bắt đầu Phase 3: đứng làn phải (cạnh xe mình sau CS3), cho người chơi 1 nhịp làm quen rồi mới lạng */
+  startPhase3(): void {
+    this.currentLane = 2;
+    this.aiTimer = 1.4;
+  }
+
+  /** Phase 3: cướp đang ở đúng làn này (đã lạng gần xong) → đập trúng được */
+  hittableFrom(lane: LaneIndex): boolean {
+    return this.currentLane === lane && Math.abs(this.x - LaneSystem.laneToX(lane)) < PHASE_3.HIT_TOLERANCE_X;
   }
 
   /** Trúng gậy baton: loạng choạng, dạt ra */

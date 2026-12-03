@@ -4,8 +4,9 @@ import { AnimationLibrary } from '../characters/AnimationLibrary';
 import { CharacterFactory, type CharacterInstance, type FoxRole } from '../characters/CharacterFactory';
 import { PHASE3_SIDE_X } from '../entities/Thief';
 import { ENDING_LINES } from '../data/ending';
-import { animateDog, attachToHand, makeBackpack, makeBanhTrang, makeDog, makePhone, makePurse, makeVoucher, setDogClip } from '../entities/StoryProps';
+import { animateDog, attachToHand, makeBackpack, poseDogPee, WORN_BACKPACK_NODE, makeBanhTrang, makeDog, makePhone, makePurse, makeVoucher, setDogClip } from '../entities/StoryProps';
 import { makeBanhTrangCuon, makeCampus, makeStudent, type Campus } from '../entities/CampusProps';
+import { makeDizzyStars, makePark, makePowerPole, spinDizzyStars, type Park } from '../entities/EndingVenues';
 import type { MenuScene } from './MenuScene';
 import type { Player } from '../entities/Player';
 import type { Thief } from '../entities/Thief';
@@ -72,9 +73,9 @@ const ROBBERIES: Record<Robbery, { role: FoxRole; speaker: string; intro: string
     thanks: 'Ví của tôi đây rồi! Cảm ơn các anh công an nhiều lắm!',
   },
   backpack: {
-    role: 'civilian',
-    speaker: 'Bạn sinh viên',
-    intro: 'Tan lớp đêm, cậu sinh viên đeo balo laptop vừa đi vừa nghĩ đồ án...',
+    role: 'student',
+    speaker: 'Sinh viên ĐH Mở',
+    intro: 'Tan lớp đêm ở Trường ĐH Mở, cậu sinh viên đeo balo laptop vừa ra cổng vừa nghĩ đồ án...',
     cry: 'Á! Balo của em! Cả đồ án trong đó!',
     thanks: 'Balo đây rồi... đồ án còn nguyên! Em cảm ơn các anh!',
   },
@@ -100,6 +101,11 @@ const ROBBERIES: Record<Robbery, { role: FoxRole; speaker: string; intro: string
     thanks: 'Điện thoại còn nguyên! Cảm ơn các chú công an nha!',
   },
 };
+
+/** Cao độ mặt đất tại x: trên vỉa hè (ngoài bó vỉa) thì nâng lên, tránh nhân vật / đạo cụ lún xuống lề */
+function groundY(x: number): number {
+  return Math.abs(x) > ROAD.WIDTH / 2 + ROAD.CURB_WIDTH / 2 ? ROAD.SIDEWALK_HEIGHT : 0;
+}
 
 /**
  * Góc quay Y để nhân vật cáo (gốc nhìn về -Z) hướng mặt theo chiều di chuyển (dx, dz).
@@ -152,7 +158,14 @@ export class CutsceneSystem {
   private mpcBooth: THREE.Group | null = null;
   private mpcSeller: CharacterInstance | null = null;
   /** Khuôn viên ĐH Mở TP.HCM sau quầy MPC (cảnh kết) */
+  /** Kết ngập nước: ĐH Mở cơ sở Nhà Bè (quầy MPC trong sân trường) */
   private campus: Campus | null = null;
+  /** Kết thường: Công viên Phù Đổng */
+  private park: Park | null = null;
+  private pole: THREE.Group | null = null;
+  private stars: THREE.Group | null = null;
+  /** Bối cảnh cảnh kết của ván này */
+  private endingVariant: 'park' | 'flood' = 'park';
   /** Sinh viên đang ăn bánh tráng cuốn bị tên cướp văng trúng */
   private snackStudent: CharacterInstance | null = null;
   private snackRoll: THREE.Group | null = null;
@@ -298,8 +311,13 @@ export class CutsceneSystem {
     this.mpcBooth = booth;
 
     // Khuôn viên trường: sinh viên nhìn về chỗ tên cướp nằm (local so với quầy)
-    this.campus = makeCampus(new THREE.Vector3(-2.0, 0, 3.4));
+    this.campus = makeCampus({ title: 'ĐẠI HỌC MỞ TP.HCM · CƠ SỞ NHÀ BÈ', yardFrom: 0.3 - CUTSCENE.FLOOD_BOOTH_DX });
     scene.add(this.campus.group);
+    this.park = makePark();
+    scene.add(this.park.group);
+    this.pole = makePowerPole();
+    this.stars = makeDizzyStars();
+    scene.add(this.pole, this.stars);
     this.snackStudent = makeStudent('civilian', 0xf97316);
     this.snackStudent.root.visible = false;
     scene.add(this.snackStudent.root);
@@ -337,6 +355,16 @@ export class CutsceneSystem {
       this.victims.set(kind, v);
     }
     return v;
+  }
+
+  /** Chọn bối cảnh cảnh kết: 'park' (Công viên Phù Đổng) hoặc 'flood' (đường ngập, ĐH Mở cơ sở Nhà Bè) */
+  setEndingVariant(v: 'park' | 'flood'): void {
+    this.endingVariant = v;
+  }
+
+  /** Độ lệch X của quầy MPC so với bản kết thường (kết ngập: quầy nằm sâu trong sân trường) */
+  private get venueDx(): number {
+    return this.endingVariant === 'flood' ? CUTSCENE.FLOOD_BOOTH_DX : 0;
   }
 
   /** Gỡ món đồ cướp giữ trên xe (gọi khi bắt đầu ván mới) */
@@ -424,6 +452,9 @@ export class CutsceneSystem {
     if (this.backupPolice) this.backupPolice.root.visible = false;
     if (this.mpcBooth) this.mpcBooth.visible = false;
     if (this.campus) this.campus.group.visible = false;
+    if (this.park) this.park.group.visible = false;
+    if (this.pole) this.pole.visible = false;
+    if (this.stars) this.stars.visible = false;
     if (this.snackStudent) this.snackStudent.root.visible = false;
     if (this.snackRoll) {
       this.snackRoll.removeFromParent();
@@ -588,11 +619,7 @@ export class CutsceneSystem {
 
     const fov0 = shot.fromFov ?? CAMERA.FOV;
     const fov1 = shot.toFov ?? fov0;
-    const fov = THREE.MathUtils.lerp(fov0, fov1, e);
-    if (Math.abs(camera.fov - fov) > 0.05) {
-      camera.fov = fov;
-      camera.updateProjectionMatrix();
-    }
+    this.applyFov(camera, THREE.MathUtils.lerp(fov0, fov1, e));
 
     camera.position.copy(this.tmpPos);
     camera.lookAt(this.tmpLook);
@@ -1026,6 +1053,8 @@ export class CutsceneSystem {
       grabbed = true;
       this.stolenKind = kind;
       // Món đồ bay sang xe cướp (giữ vị trí thế giới rồi đặt vào sau yên)
+      const worn = kind === 'backpack' ? victim?.foxGroup.getObjectByName(WORN_BACKPACK_NODE) : undefined;
+      if (worn) worn.visible = false;
       thief.visualRoot.attach(item);
       item.position.set(0.28, kind === 'dog' ? 0.95 : 1.15, 0.45);
       item.rotation.set(0, 0, 0);
@@ -1081,9 +1110,14 @@ export class CutsceneSystem {
               victim.controller?.play(kind === 'phone' ? 'Call' : 'Walk', { loop: true });
             }
           }
+          // Sinh viên OU đeo sẵn balo trên lưng (phụ kiện model): giật thì ẩn balo trên lưng, hiện balo rời
+          const worn = kind === 'backpack' ? victim?.foxGroup.getObjectByName(WORN_BACKPACK_NODE) : undefined;
+          if (worn) worn.visible = true;
           if (item && !isPipe) {
-            item.visible = true;
-            if (kind === 'backpack' && victim) {
+            item.visible = !worn;
+            if (worn) {
+              // balo rời chờ sẵn, chỉ hiện khi bị giật
+            } else if (kind === 'backpack' && victim) {
               const chest = victim.foxGroup.getObjectByName('chest') ?? victim.foxGroup;
               const sc = new THREE.Vector3();
               victim.root.updateMatrixWorld(true);
@@ -1132,6 +1166,8 @@ export class CutsceneSystem {
         toFov: 40,
         ease: 'inOut',
         onEnter: () => {
+          // Cướp bắt đầu phóng tới: dẹp xe cộ trang trí của phố (tránh cảnh xe cướp đi xuyên qua xe khác)
+          menu?.clearTraffic();
           if (this.civBike) this.civBike.root.visible = false;
           thief.placeAt(thiefX, 24);
         },
@@ -1308,17 +1344,26 @@ export class CutsceneSystem {
           loot.position.set(rest.x, 0, rest.z);
         },
         onUpdate: (t, dt) => {
-          // Chủ chạy tới chỗ hẹn (35% đầu shot)
+          // Chủ chạy tới chỗ hẹn (35% đầu shot); bám mặt vỉa hè khi đứng trên lề
           const k = clamp01(t / 0.35);
           owner.root.position.set(lerp(FROM.x, MEET.x, k), 0, lerp(FROM.z, MEET.z, k));
+          owner.root.position.y = groundY(owner.root.position.x);
+          if (loot.parent === c.scene) loot.position.y = groundY(loot.position.x);
           if (!isDog) {
             if (k >= 1 && !picked) {
               picked = true;
               owner.controller?.play('Cheer', { loop: true });
-              owner.root.updateMatrixWorld(true);
-              loot.rotation.set(0, 0, 0);
-              loot.scale.setScalar(1);
-              attachToHand(owner.foxGroup, loot);
+              const worn = owner.foxGroup.getObjectByName(WORN_BACKPACK_NODE);
+              if (worn) {
+                // Balo đeo lại lên lưng
+                worn.visible = true;
+                loot.visible = false;
+              } else {
+                owner.root.updateMatrixWorld(true);
+                loot.rotation.set(0, 0, 0);
+                loot.scale.setScalar(1);
+                attachToHand(owner.foxGroup, loot);
+              }
             }
             return;
           }
@@ -1330,11 +1375,12 @@ export class CutsceneSystem {
             loot.rotation.set(0, headingFor(PEE.x - rest.x, PEE.z - rest.z), 0);
             animateDog(loot, this.time, 3);
           } else if (t < 0.62) {
-            // nhấc chân: nghiêng người sang 1 bên, tia nước vàng bắn về phía tên cướp
+            // Đứng 3 chân: nhấc chân sau trái dạng ngang về phía tên cướp, người hơi ngả sang bên kia
+            const lift = clamp01((t - 0.18) / 0.06) * (1 - clamp01((t - 0.57) / 0.05));
             loot.position.set(PEE.x, 0, PEE.z);
-            loot.rotation.set(0, headingFor(0, -1), 0.32);
-            animateDog(loot, this.time, 0);
-            if (Math.random() < 0.7) c.fx?.sparks(PEE.x - 0.25, 0.32, PEE.z, 1, 0, 0xfde047);
+            loot.rotation.set(0, headingFor(0, -1), -0.07 * lift);
+            const paw = poseDogPee(loot, this.time, lift, this.tmpA);
+            if (lift > 0.8 && Math.random() < 0.8) c.fx?.sparks(paw.x - 0.08, paw.y - 0.05, paw.z, 1, 0, 0xfde047);
             if (t - dt < 0.2 && t >= 0.2) c.sfx?.('bark');
           } else {
             loot.position.set(lerp(PEE.x, MEET.x - 0.6, back), 0, lerp(PEE.z, MEET.z - 0.4, back));
@@ -1391,12 +1437,24 @@ export class CutsceneSystem {
     const clamp01 = (v: number): number => THREE.MathUtils.clamp(v, 0, 1);
     // Vị trí xe cướp lúc bắt đầu loạng choạng / ngã (khớp giữa shot 1 và 2)
     const T1 = { x: 2.55, z: oz - 13.6 };
-    const BIKE_REST = { x: 3.0, z: B - 12.2 };
+    // Xe cướp nằm trong lòng đường (x = 3 là mép bó vỉa → xe đè lún lề)
+    const BIKE_REST = { x: 2.2, z: B - 12.2 };
     const CROOK_REST = { x: 2.5, z: B - 13.8 };
     // Sinh viên đứng mép đường ăn bánh tráng cuốn, đúng chỗ tên cướp văng tới
     const SNACK = { x: 3.3, z: B - 14.4 };
-    const student = this.snackStudent;
-    const roll = this.snackRoll;
+    // Kết ngập nước: không có sinh viên ăn bánh, cướp trượt dài trên nước rồi đâm cột điện
+    const flood = this.endingVariant === 'flood';
+    const dx = this.venueDx;
+    const pole = this.pole;
+    const stars = this.stars;
+    const POLE = { x: 3.3, z: CROOK_REST.z - 0.75 };
+    let poleHitAt = -1;
+    const student = flood ? null : this.snackStudent;
+    const roll = flood ? null : this.snackRoll;
+    // Bánh xe rẽ nước tung bọt trắng
+    const splash = (x: number, z: number): void => {
+      if (flood && Math.random() < 0.7) c.fx?.smokePuff(x, 0.12, z + 0.6, 1, 0xd6ecff, 0.4, 0.9);
+    };
     const rollFrom = new THREE.Vector3();
     const SLIDE_END = { x: 0.4, z: B - 11.4 };
     const ME_STAND = { x: 1.3, z: B - 12.5 };
@@ -1404,7 +1462,7 @@ export class CutsceneSystem {
     // Món đồ bị cướp văng khỏi xe khi ngã, nằm cạnh lề → chủ tới nhận lại
     const loot = this.stolen;
     const lootKind = this.stolenKind;
-    const LOOT_REST = { x: 3.9, z: B - 10.8 };
+    const LOOT_REST = { x: 2.7, z: B - 10.8 };
     const lootFrom = new THREE.Vector3();
     let lootFlying = false;
 
@@ -1439,9 +1497,14 @@ export class CutsceneSystem {
           thief.placeAt(1.65, oz - 0.7);
           thief.group.rotation.set(0, 0, 0);
           this.showCampus(B);
+          if (flood && pole) {
+            pole.visible = true;
+            pole.position.set(POLE.x, 0, POLE.z);
+            pole.rotation.set(0, 0, 0);
+          }
           if (student) {
             student.root.visible = true;
-            student.root.position.set(SNACK.x, 0, SNACK.z);
+            student.root.position.set(SNACK.x, groundY(SNACK.x), SNACK.z);
             student.root.rotation.set(0, headingFor(-1, 0.4), 0);
             student.controller?.hardReset('stand_idle');
             if (roll) {
@@ -1462,6 +1525,8 @@ export class CutsceneSystem {
           const tz = pz - 0.7 - 1.3 * hs;
           thief.placeAt(tx, tz);
           thief.group.rotation.set(0, -0.25 * hs, -Math.sin(t * 34) * 0.28 * h - 0.12 * hs);
+          splash(0, pz);
+          splash(tx, tz);
           if (t >= 0.4 && t - dt < 0.4) {
             c.sfx?.('baton');
             c.sfx?.('impact');
@@ -1527,7 +1592,31 @@ export class CutsceneSystem {
               else setDogClip(loot, 'Idle');
             }
           }
-          if (crook?.root.visible && t >= 0.38) {
+          if (flood && crook?.root.visible && t >= 0.38) {
+            // Trượt dài trên mặt nước (xoay vòng), tóe nước, rồi đâm sầm vào cột điện
+            const u = clamp01((t - 0.38) / 0.55);
+            const eu = 1 - Math.pow(1 - u, 2.2);
+            const cx = lerp(bx, CROOK_REST.x, eu);
+            const cz = lerp(T1.z - 2, CROOK_REST.z, eu);
+            crook.root.position.set(cx, 0.06, cz);
+            if (u < 1) {
+              crook.root.rotation.y = headingFor(-0.5, -1) + (1 - eu) * 5;
+              if (Math.random() < 0.9) c.fx?.smokePuff(cx, 0.1, cz + 0.4, 2, 0xd6ecff, 0.5, 1.2);
+            } else if (poleHitAt < 0) {
+              poleHitAt = t;
+              crook.root.rotation.y = headingFor(POLE.x - cx, POLE.z - cz);
+              c.sfx?.('impact');
+              c.shake?.(0.35);
+              c.fx?.sparks(POLE.x, 0.5, POLE.z, 14, 0, 0xfff3a0);
+              if (stars) stars.visible = true;
+            }
+          }
+          if (pole && poleHitAt >= 0) {
+            // Cột điện rung bần bật sau cú đâm
+            const k = (t - poleHitAt) * 2.4;
+            pole.rotation.z = Math.sin(k * 18) * 0.05 * Math.max(0, 1 - k);
+          }
+          if (!flood && crook?.root.visible && t >= 0.38) {
             // Văng theo đường cong rồi nằm sấp
             const u = clamp01((t - 0.38) / 0.45);
             const eu = 1 - Math.pow(1 - u, 2);
@@ -1558,6 +1647,25 @@ export class CutsceneSystem {
           thief.animateOnly(dt, 0);
         },
       },
+      ...((flood
+        ? [
+      {
+        // 2b'. Kết ngập: cận cảnh tên cướp ôm cột điện, sao vàng quay quanh đầu
+        duration: 2.0,
+        voice: 'cs4_pole',
+        speaker: ENDING_LINES.poleHit.speaker,
+        subtitle: ENDING_LINES.poleHit.text,
+        anchor: 'world',
+        fromPos: [0.2, 1.7, -22.6],
+        toPos: [0.7, 1.5, -23.6],
+        fromLook: [2.7, 0.6, -26.9],
+        toLook: [2.6, 0.7, -27.0],
+        fromFov: 46,
+        toFov: 40,
+        ease: 'inOut',
+      },
+          ]
+        : [
       {
         // 2b. Hài: cuốn bánh tráng bay vòng rồi rơi trúng đầu tên cướp
         duration: 1.9,
@@ -1583,6 +1691,7 @@ export class CutsceneSystem {
           if (k >= 1) roll.rotation.set(0, 0.6, 0);
         },
       },
+          ]) as Shot[]),
       {
         // 3. Trượt ngang chặn đầu: máy quay sát mặt đường phía sau, vệt đèn hậu kéo dài
         duration: 2.4,
@@ -1599,6 +1708,11 @@ export class CutsceneSystem {
         onEnter: () => {
           c.sfx?.('screech');
           this.startTailTrail(c.scene);
+          // Sinh viên bị tông tự chống tay ngồi dậy (FacePlant chạy ngược)
+          if (student) {
+            student.root.rotation.y = headingFor(CROOK_REST.x - student.root.position.x, CROOK_REST.z - student.root.position.z);
+            student.controller?.playReverse('FacePlant', 'stand_idle', 0.7);
+          }
         },
         onUpdate: (t, dt) => {
           const e = 1 - Math.pow(1 - t, 2.4);
@@ -1609,6 +1723,8 @@ export class CutsceneSystem {
           // nghiêng sâu khi trượt rồi dựng lại khi dừng
           player.group.rotation.set(0, yaw, -0.5 * Math.min(1, t * 2.2) * (t > 0.75 ? 1 - (t - 0.75) / 0.25 : 1));
           this.pushTailTrail(px + Math.sin(yaw) * 0.95, 0.72, pz + Math.cos(yaw) * 0.95);
+          splash(px, pz);
+          splash(px, pz);
           if (t < 0.85 && Math.random() < 0.85) c.fx?.sparks(px - Math.sin(yaw) * 0.2, 0.08, pz + 0.3, 3, 1);
           if (Math.random() < 0.5) c.fx?.smokePuff(px + Math.sin(yaw) * 0.7, 0.15, pz + Math.cos(yaw) * 0.7, 1, 0xd1d5db, 0.45, 0.6);
           player.animateOnly(dt, 8 * (1 - t));
@@ -1699,16 +1815,17 @@ export class CutsceneSystem {
         subtitle: ENDING_LINES.booth.text,
         anchor: 'world',
         fromPos: [-2.6, 2.2, -22.2],
-        toPos: [-1.0, 1.7, -26.0],
-        fromLook: [3.0, 1.1, -29.2],
-        toLook: [3.4, 1.1, -29.8],
+        // Kết ngập: máy quay tiến qua cổng vào sân trường
+        toPos: [-1.0 + dx * 0.9, 1.7, -26.0],
+        fromLook: [3.0 + dx, 1.1, -29.2],
+        toLook: [3.4 + dx, 1.1, -29.8],
         fromFov: 50,
         toFov: 44,
         onEnter: () => {
           if (voucher) voucher.visible = false;
           if (booth) {
             booth.visible = true;
-            booth.position.set(4.3, 0, B - 17);
+            booth.position.set(4.3 + dx, 0, B - 17);
             booth.rotation.y = -Math.PI / 2;
             this.mpcSeller?.controller?.play('offer', { loop: true });
           }
@@ -1718,8 +1835,8 @@ export class CutsceneSystem {
           if (!me) return;
           if (t < 0.55) {
             const k = t / 0.55;
-            me.root.position.set(THREE.MathUtils.lerp(ME_STAND.x, 2.6, k), 0, THREE.MathUtils.lerp(ME_STAND.z, B - 16.6, k));
-            me.root.rotation.y = headingFor(1.7, -4.2);
+            me.root.position.set(THREE.MathUtils.lerp(ME_STAND.x, 2.6 + dx, k), 0, THREE.MathUtils.lerp(ME_STAND.z, B - 16.6, k));
+            me.root.rotation.y = headingFor(1.7 + dx, -4.2);
           } else if (this.banhTrang && !this.banhTrang.visible) {
             me.root.rotation.y = headingFor(1, 0);
             me.controller?.play('cheer', { loop: true });
@@ -1752,7 +1869,7 @@ export class CutsceneSystem {
       const center = new THREE.Vector3(2.0, 0, oz - 15);
       if (me) {
         me.root.visible = true;
-        me.root.position.set(2.6, 0, oz - 16.4);
+        me.root.position.set(2.6 + this.venueDx, 0, oz - 16.4);
         // Quay về phía máy quay (đứng phía trước, lệch lề trái)
         me.root.rotation.set(0, headingFor(-0.8, -1), 0);
         me.controller?.play('cheer', { loop: true });
@@ -1767,12 +1884,16 @@ export class CutsceneSystem {
         this.backupPolice.controller?.play('direct_traffic', { loop: true });
       }
       this.showCampus(oz);
+      if (this.endingVariant === 'flood') {
+        if (this.stars) this.stars.visible = true;
+        if (this.pole) this.pole.visible = true;
+      }
       ctx.player.group.visible = false;
       ctx.thief.group.visible = false;
       if (this.snackStudent) {
         // Sinh viên đã đứng dậy, nhìn tên cướp bị còng
         this.snackStudent.root.visible = true;
-        this.snackStudent.root.position.set(3.4, 0, oz - 14.8);
+        this.snackStudent.root.position.set(3.4, groundY(3.4), oz - 14.8);
         this.snackStudent.root.rotation.set(0, headingFor(-2.2, 1.2), 0);
         this.snackStudent.controller?.play('stand_idle', { loop: true });
       }
@@ -1816,12 +1937,10 @@ export class CutsceneSystem {
       // Thắng: máy quay đứng phía trước (-Z) lệch lề trái nhìn về quầy MPC — CSHS ở gần máy nhất,
       // cướp + chi viện ở xa phía sau nên không che; lắc lư nhẹ cho sống động
       const sway = Math.sin(tb.t * 0.35) * 0.7;
-      camera.position.set(-2.2 + sway, 3.0, tb.center.z - 6.2);
-      camera.lookAt(2.4, -0.3, tb.center.z - 0.6);
-      if (Math.abs(camera.fov - 50) > 0.1) {
-        camera.fov = 50;
-        camera.updateProjectionMatrix();
-      }
+      const vdx = this.venueDx;
+      camera.position.set(-2.2 + sway + vdx * 0.6, 3.0, tb.center.z - 6.2);
+      camera.lookAt(2.4 + vdx * 0.8, -0.3, tb.center.z - 0.6);
+      this.applyFov(camera, 50);
       return;
     }
     // Thua: máy quay xoay chậm; nhìn thấp hơn nhân vật để nhân vật nằm nửa trên màn hình (thẻ kết quả ở dưới)
@@ -1832,8 +1951,23 @@ export class CutsceneSystem {
     const cx = THREE.MathUtils.clamp(tb.center.x + side * Math.sin(a) * r, -maxX, maxX);
     camera.position.set(cx, 2.4, tb.center.z + Math.cos(a) * r);
     camera.lookAt(tb.center.x, -0.4, tb.center.z);
-    if (Math.abs(camera.fov - 50) > 0.1) {
-      camera.fov = 50;
+    this.applyFov(camera, 50);
+  }
+
+  /**
+   * Đặt FOV dọc cho cảnh quay. Góc quay được dựng cho màn ngang; màn dọc điện thoại (hẹp) thì nới FOV
+   * để giữ góc nhìn ngang tối thiểu như ở tỉ lệ CUTSCENE.FOV_REF_ASPECT → thấy đủ 2 bên, không bị "zoom".
+   */
+  private applyFov(camera: THREE.PerspectiveCamera, fov: number): void {
+    const aspect = camera.aspect || 1;
+    let v = fov;
+    if (aspect < CUTSCENE.FOV_REF_ASPECT) {
+      const half = THREE.MathUtils.degToRad(fov / 2);
+      const hTan = Math.tan(half) * CUTSCENE.FOV_REF_ASPECT;
+      v = Math.min(CUTSCENE.FOV_MAX, THREE.MathUtils.radToDeg(2 * Math.atan(hTan / aspect)));
+    }
+    if (Math.abs(camera.fov - v) > 0.05) {
+      camera.fov = v;
       camera.updateProjectionMatrix();
     }
   }
@@ -1891,20 +2025,37 @@ export class CutsceneSystem {
   /** Hoạt ảnh sinh viên trong khuôn viên + sinh viên ăn bánh tráng */
   private updateCampus(dt: number): void {
     if (this.campus?.group.visible) for (const s of this.campus.students) s.controller?.update(dt, 0, 0);
+    if (this.park?.group.visible) for (const s of this.park.students) s.controller?.update(dt, 0, 0);
+    if (this.stars?.visible) {
+      // Sao xoay quanh đầu tên cướp đang nằm
+      // Đặt theo xương đầu thật (tư thế nằm sấp), nâng hẳn lên trên để sao không lẫn vào model
+      const head = this.thiefActor?.foxGroup.getObjectByName('head');
+      if (head) {
+        head.getWorldPosition(this.tmpB);
+        this.stars.position.set(this.tmpB.x, Math.max(this.tmpB.y + 0.45, 0.9), this.tmpB.z);
+      }
+      spinDizzyStars(this.stars, this.time);
+    }
     if (this.snackStudent?.root.visible) this.snackStudent.controller?.update(dt, 0, 0);
   }
 
-  /** Hiện khuôn viên trường + quầy MPC tại gốc cảnh kết B */
+  /** Hiện bối cảnh kết (công viên hoặc sân trường Nhà Bè) + quầy MPC tại gốc cảnh kết B */
   private showCampus(B: number): void {
+    const bx = 4.3 + this.venueDx;
     if (this.mpcBooth) {
       this.mpcBooth.visible = true;
-      this.mpcBooth.position.set(4.3, 0, B - 17);
+      this.mpcBooth.position.set(bx, ROAD.SIDEWALK_HEIGHT, B - 17);
       this.mpcBooth.rotation.y = -Math.PI / 2;
       this.mpcSeller?.controller?.play('offer', { loop: true });
     }
+    const flood = this.endingVariant === 'flood';
     if (this.campus) {
-      this.campus.group.visible = true;
-      this.campus.group.position.set(4.3, 0, B - 17);
+      this.campus.group.visible = flood;
+      this.campus.group.position.set(bx, ROAD.SIDEWALK_HEIGHT, B - 17);
+    }
+    if (this.park) {
+      this.park.group.visible = !flood;
+      this.park.group.position.set(bx, ROAD.SIDEWALK_HEIGHT, B - 17);
     }
   }
 

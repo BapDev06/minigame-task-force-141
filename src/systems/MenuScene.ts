@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import { MENU_SCENE, ROAD } from '../config';
 import { AnimationLibrary } from '../characters/AnimationLibrary';
 import { CharacterFactory, type CharacterInstance, type FoxRole } from '../characters/CharacterFactory';
-import { attachToHand, makeGoldenPipe, makeLaptop, makePoliceStation, makeTeaStall } from '../entities/StoryProps';
+import { attachToHand, makeGoldenPipe, makeLaptop, makeTeaStall } from '../entities/StoryProps';
+import { addStationBikes, makePoliceStation } from '../entities/PoliceStation';
 import { MenuTraffic } from '../world/MenuTraffic';
+import { CAMPUS_FACADE_X, makeCampus } from '../entities/CampusProps';
 import type { Road } from '../world/Road';
 import type { FxSystem } from './FxSystem';
 
@@ -18,6 +20,7 @@ interface MenuShot {
  * Phố đêm ở điểm xuất phát (z ≈ 0):
  * - Đồn công an phường ven đường (bên phải, phía sau vạch xuất phát) + xe CSHS đỗ sát lề.
  * - Cảnh đời thường: ông chú hút điếu cày vàng bên bàn trà đá, nhóm uống trà đá, sinh viên giải code ở gian MPC.
+ * - Trường ĐH Mở TP.HCM sát lề trái phía trước (sinh viên tan học đứng ở cổng).
  * Ở menu, máy quay luân phiên các góc này (luôn thấy một phần con đường).
  */
 export class MenuScene {
@@ -38,6 +41,7 @@ export class MenuScene {
   private inited = false;
   private smokeTimer = 0;
   private traffic: MenuTraffic | null = null;
+  private campusGroup: THREE.Group | null = null;
   private time = 0;
 
   constructor(scene: THREE.Scene) {
@@ -82,6 +86,7 @@ export class MenuScene {
   init(): void {
     if (this.inited) return;
     this.inited = true;
+    addStationBikes(this.station.children[0]);
     const L = -(ROAD.WIDTH / 2 + ROAD.CURB_WIDTH + 1.3); // vỉa hè trái
     const R = ROAD.WIDTH / 2 + ROAD.CURB_WIDTH + 1.3; // vỉa hè phải
     const faceRight = -Math.PI / 2;
@@ -123,7 +128,28 @@ export class MenuScene {
     this.addActor('civilian', R - 0.9, -7.0, faceLeft, 'Idle');
     this.addActor('shopkeeper', R - 0.9, -7.8, faceLeft, 'Cheer');
 
-    // 4. Xe cộ qua lại 2 chiều
+    // 4. Trường ĐH Mở sát lề trái: xoay 180° để mặt tiền quay ra đường; sân nhỏ chỉ còn bậc thềm
+    const facadeX = -(ROAD.WIDTH / 2 + ROAD.CURB_WIDTH + ROAD.SIDEWALK_WIDTH + MENU_SCENE.CAMPUS_SETBACK);
+    const gx = facadeX + CAMPUS_FACADE_X;
+    const yardFrom = gx + ROAD.WIDTH / 2 + ROAD.CURB_WIDTH + ROAD.SIDEWALK_WIDTH;
+    const campus = makeCampus({
+      yardFrom,
+      flags: false,
+      lookAt: new THREE.Vector3(yardFrom - 2, 0, 0),
+      spots: [
+        { x: CAMPUS_FACADE_X - 1.9, z: -1.2, role: 'student', clip: 'call', bag: 0x1d4ed8 },
+        { x: CAMPUS_FACADE_X - 2.3, z: -0.4, role: 'student', clip: 'wave', bag: 0xdc2626 },
+        { x: CAMPUS_FACADE_X - 2.0, z: 3.6, role: 'student', clip: 'stand_idle', bag: 0x16a34a, snack: true },
+      ],
+    });
+    campus.group.position.set(gx, ROAD.SIDEWALK_HEIGHT, MENU_SCENE.CAMPUS_Z);
+    campus.group.rotation.y = Math.PI;
+    campus.group.visible = true;
+    this.group.add(campus.group);
+    this.campusGroup = campus.group;
+    this.actors.push(...campus.students);
+
+    // 5. Xe cộ qua lại 2 chiều
     this.traffic = new MenuTraffic(this.group);
     this.traffic.setSpawning(this.active);
   }
@@ -131,11 +157,21 @@ export class MenuScene {
   /** Vùng nhà của đồn công an cần để trống trên Road (gọi lại sau mỗi lần Road.reset) */
   applyRoad(road: Road): void {
     road.addClearZone(MENU_SCENE.STATION_Z + 5, MENU_SCENE.STATION_Z - 5);
+    road.addClearZone(MENU_SCENE.CAMPUS_Z + 15, MENU_SCENE.CAMPUS_Z - 15, -1);
   }
 
   setActorsVisible(v: boolean): void {
     for (const a of this.actors) a.root.visible = v;
+    // Qua khỏi phố xuất phát: ẩn luôn đồn + trường cho đỡ tốn draw call
+    this.station.visible = v;
+    if (this.campusGroup) this.campusGroup.visible = v;
     if (!v) this.traffic?.hideAll();
+  }
+
+  /** Ngừng sinh và ẩn ngay mọi xe trang trí (cảnh mở đầu khi cướp phóng tới) */
+  clearTraffic(): void {
+    this.traffic?.setSpawning(false);
+    this.traffic?.hideAll();
   }
 
   start(camera: THREE.PerspectiveCamera): void {

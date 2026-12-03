@@ -40,6 +40,8 @@ export class EndlessMode implements ModeStrategy {
 
   private readonly phase: PhaseSystem;
   private spawnedSegments = 0;
+  /** Pha mà các segment đang sinh phía trước thuộc về (đi trước pha thật 1 đoạn đường trống) */
+  private plannedPhase: 1 | 2 = 1;
 
   constructor(phase: PhaseSystem) {
     this.phase = phase;
@@ -51,23 +53,47 @@ export class EndlessMode implements ModeStrategy {
 
   reset(): void {
     this.spawnedSegments = 0;
+    this.plannedPhase = 1;
     this.phase.reset('endless');
   }
 
+  /** Debug nhảy vòng: các segment sinh tiếp theo đúng pha hiện tại */
+  syncPlan(): void {
+    this.plannedPhase = this.phase.currentPhase === 2 ? 2 : 1;
+  }
+
+  /**
+   * Chọn segment kế. Gần hết pha hiện tại thì chèn 1 đoạn đường trống: người chơi chạy tới giữa đoạn
+   * này mới đổi pha (Game gọi advanceEndless), các segment sau nó đã sinh sẵn theo pha mới → không còn
+   * cảnh xoá map rồi sinh lại.
+   */
   readonly segmentPicker: SegmentPicker = (ctx) => {
     const biome = EndlessBalance.biomeForSegment(this.spawnedSegments);
-    this.spawnedSegments += 1;
-
     const loop = this.phase.loop;
     // 2 segment đầu vòng 1 luôn dễ để làm quen
-    const early = loop === 1 && this.spawnedSegments <= 2;
+    const early = loop === 1 && this.spawnedSegments < 2;
     const diffs = early ? [1] : ctx.rng.next() < EndlessBalance.hardRatioForLoop(loop) ? [3] : [1, 2];
+    const data = pickSegment(ctx.allSegments, biome, diffs, ctx.recentIds, ctx.rng);
 
+    if (this.plannedPhase === this.phase.currentPhase) {
+      // Segment này chạy xong sau thời điểm hết pha → thay bằng đoạn trống chuyển pha
+      const speed = Math.max(1, this.phase.currentSpeed);
+      const endEta = (ctx.playerZ - (ctx.nextSpawnZ - data.length)) / speed;
+      if (endEta > this.phase.remaining) {
+        this.plannedPhase = this.plannedPhase === 1 ? 2 : 1;
+        return { kind: 'breather', length: Math.max(ENDLESS.BREATHER_MIN_LEN, speed * ENDLESS.BREATHER_SEC) };
+      }
+    }
+
+    this.spawnedSegments += 1;
+    const close = this.plannedPhase === 2;
     return {
       kind: 'segment',
-      data: pickSegment(ctx.allSegments, biome, diffs, ctx.recentIds, ctx.rng),
-      vehicleKeepRatio: this.phase.currentPhase === 2 ? PHASE_2.VEHICLE_KEEP_RATIO : 1,
-      oncoming: this.phase.currentPhase === 2,
+      data,
+      vehicleKeepRatio: close ? PHASE_2.VEHICLE_KEEP_RATIO : 1,
+      oncoming: close,
+      // Áp sát: chỉ còn đồ cướp ném (giữ vật cản chui + xe ngã tư như Casual P2)
+      suppressObstacles: close,
     };
   };
 }

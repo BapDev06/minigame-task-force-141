@@ -13,6 +13,7 @@ export type FoxRole =
   | 'shopkeeper'
   | 'civilian'
   | 'vendor'
+  | 'student'
   | 'mpc';
 
 interface RoleConfig {
@@ -50,6 +51,23 @@ export class CharacterFactory {
   private static sirenMats: { blue: THREE.Material[]; red: THREE.Material[] } = { blue: [], red: [] };
   private static tunedMaterials = new WeakSet<THREE.Material>();
 
+  /**
+   * Skinned mesh: vùng bao lấy theo tư thế gốc (bind pose) rồi nới x2 để tư thế lái xe / ngã không bị cắt,
+   * thay vì tắt hẳn culling (tắt thì nhân vật ngoài màn hình vẫn bị vẽ + tính xương → tốn GPU trên điện thoại).
+   */
+  private static padSkinnedBounds(m: THREE.Mesh): void {
+    if (!(m as THREE.SkinnedMesh).isSkinnedMesh) return;
+    const sm = m as THREE.SkinnedMesh;
+    if (!sm.geometry.boundingSphere) sm.geometry.computeBoundingSphere();
+    const bs = sm.geometry.boundingSphere;
+    if (!bs) {
+      sm.frustumCulled = false;
+      return;
+    }
+    sm.boundingSphere = bs.clone();
+    sm.boundingSphere.radius *= 2;
+  }
+
   static create(role: FoxRole, withBike = true): CharacterInstance {
     const cfg = ROLES_CONFIG[role];
     const lib = AnimationLibrary.getInstance();
@@ -65,7 +83,7 @@ export class CharacterFactory {
       foxGroup.traverse((o) => {
         const m = o as THREE.Mesh;
         if (m.isMesh) {
-          m.frustumCulled = false; // bbox của skinned mesh không theo animation → tránh bị cắt mất
+          CharacterFactory.padSkinnedBounds(m);
           this.tuneMaterial(m.material);
         }
       });

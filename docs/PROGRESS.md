@@ -444,3 +444,45 @@ Hai bên cùng làm Phase 7. Nền giữ bản của nhánh này (đã có đủ
   - Bấm chơi thì ngừng sinh xe mới; xe đang chạy tự đi hết rồi ẩn.
 - Camera trên nóc xe tải: nâng theo độ cao mặt đỡ (cả dốc), cao thêm 0,9 m, lùi 1,2 m và nhìn xa thêm 5 m; đang bay giữa 2 nóc thì giữ độ cao (rơi xuống đất mới hạ). Nhảy dưới đất không còn nhún camera.
 - Voucher + thoại cảnh kết gom vào `src/data/ending.ts` (VOUCHER.BADGE trên tấm voucher 3D, VOUCHER.DEAL_TEXT trong thoại, ENDING_LINES cho từng shot).
+
+### Đợt 17: ĐH Mở, công viên Phù Đổng, easter egg huy hiệu OU, mưa ngập, tối ưu (2026-12-03, nhánh `feat/ou-easter-egg`)
+
+Đã làm:
+- Endless: chuyển pha Truy đuổi ↔ Áp sát qua đoạn đường trống (`breather`), đổi pha khi tới giữa đoạn; bỏ `clearAndRefillAhead` (hết nháy map). Segment mang cờ `suppressObstacles` riêng.
+- Phố xuất phát: Trường ĐH Mở sát lề trái (vùng trống Road theo từng bên `addClearZone(..., side)`), trụ sở Công an phường làm lại chi tiết; xe cộ menu chỉ dùng vai có xe máy (trước đó vendor/shopkeeper không có xe → "lái xe vô hình").
+- Vai `student` dùng `fox_sinhvien.glb` (đã đeo balo `ACC_BaloOU`); balo rời `item_balo_ou.glb` là món đồ bị giật.
+- Cảnh kết thường: Công viên Phù Đổng; kết ngập nước: ĐH Mở cơ sở Nhà Bè + cột điện + sao chóng mặt. Sinh viên tự ngồi dậy (`AnimationController.playReverse`). Chó đứng 3 chân (`poseDogPee`, xoay xương `thigh.L`).
+- Easter egg 5 huy hiệu OU (`BadgeSystem`), thời tiết `flood` (mặt nước dâng chỉ phủ lòng đường), cờ lưu `floodEnding`, phím debug F.
+- Cài đặt: âm lượng hiệu ứng / nhạc (2 bus Web Audio); mặc định đồ họa THẤP (bản lưu cũ chưa có âm lượng được chuyển 1 lần sang THẤP).
+- Tối ưu: bỏ PointLight trang trí (thay sprite quầng sáng, tránh biên dịch lại shader khi ẩn/hiện), ẩn đồn + trường khi rời phố xuất phát, nhân vật có xương bật lại frustum culling (vùng bao bind pose x2).
+- Cutscene: nới FOV theo tỉ lệ màn hình dọc để thấy 2 bên.
+
+Giả định:
+- "Mưa, nắng, mưa ngập là 3 hiệu ứng random": giữ 4 kiểu thời tiết cũ, thêm `flood` (33%) khi đã mở easter egg, chỉ ở chế độ Thường.
+- Pha Endless vẫn theo thời gian (60/30s) thay vì đếm 32 segment, để giữ HUD đếm giờ; đoạn trống dài max(120 m, 4,5 s chạy).
+
+Còn lại / cần test máy thật:
+- NGUYÊN NHÂN LAG CHÍNH: mỗi model cáo ~50k tam giác (skinned), 8 nhân vật ≈ 400k tam giác. Cần giảm lưới các `fox_*.glb` xuống ~8–12k (Blender Decimate ~0,2 giữ weight, hoặc `gltf-transform simplify`).
+- Hướng balo rời `item_balo_ou` (giả định mặt trước +Z), khung hình cảnh kết 2 bối cảnh, mực nước, vị trí huy hiệu.
+
+### Đợt 17b: phản hồi thêm (2026-12-03)
+- Cảnh mở đầu: ẩn xe cộ phố khi cướp phóng tới (hết cảnh xe cướp đi xuyên xe).
+- CS2/CS3: nhạc pha mới vào ngay đầu cutscene; dọn sạch xe, vật cản, tiền, buff, sự kiện đường phố trong lúc chiếu.
+- Máy hút bụi gắn ở đầu xe (`BUFF.VACUUM_RIG_*`).
+- Bảng xếp hạng: endpoint `taskforce141`; đủ `LEADERBOARD.MAX_RECORDS` (100) thì ghi đè bản ghi điểm thấp nhất (quét 1 lượt, không sort).
+- Xe cấp cứu / cứu hoả ngược chiều tốc độ cao (`EmergencySystem`), luôn có khoảng né WARN_SEC 2 s.
+- Huy hiệu OU chỉ ở Phase 1–2. Sao chóng mặt bám xương đầu, máy quay lùi xa hơn.
+- Cảnh kết: xe cướp không còn đè lên bó vỉa, quầy / công viên / sinh viên đứng đúng mặt vỉa hè, voucher nằm phẳng trên đất (Euler `YXZ`).
+- Cần test máy thật: cảm giác né xe ưu tiên ở tốc độ cao (Endless vòng cao), hướng xe ưu tiên, khung hình cảnh kết.
+
+### Đợt 17c — Phase 3 đổi làn + debug không gửi điểm
+- Phase 3 khó hơn: cướp lạng làn ngẫu nhiên (`PHASE_3.THIEF_HOLD_MIN/MAX`, càng đầy thanh càng lạng dày), chạy trước mũi xe 2,8→2,0 m. Người chơi vuốt / phím trái-phải đổi làn; chạm (TAP của InputManager, vuốt không tính) hoặc Space để đập; chỉ trúng khi cùng làn và cướp đã vào gần tâm làn (`HIT_TOLERANCE_X`), lệch làn hiện "HỤT!" không tính. Bot Tự chơi bám làn rồi đập.
+- Debug (`?debug=1`): không ghi kỷ lục `bestOverall`, `LeaderboardApi.submitBest` bỏ qua (chỉ đọc bảng).
+- Cần test máy thật: độ khó Phase 3 (30 nhát / 10s khi phải bám làn) — chỉnh `PHASE_3.*` nếu quá khó.
+- Hướng dẫn: nút BỎ QUA góc phải (chặn lan sự kiện xuống input game); HUD thêm lớp `hud-tutorial` ẩn thanh trên (điểm, tiền, vòng, khoảng cách). Sửa kẹt bài 5: trước đây chỉ xong khi sang đoạn không phải bài học, nhưng đoạn đệm lại là bài 4 → chạy mãi; giờ cứ ra khỏi đoạn bài 5 là xong. Nút "Bỏ qua, vào luôn" ở hộp chọn lần đầu đổi sang chữ đỏ viền đỏ (trước trắng trên nền kem).
+
+### Đợt 17d — Link CLB, ảnh chia sẻ, SEO
+- Link CLB (`ClubLink`): PC mở tab mới; điện thoại + link Facebook mở app qua `fb://facewebmodal/f?href=…`, kèm nút "Mở bằng trình duyệt" nếu máy không có app. Bấm mở xong không chơi liền: hộp đổi sang "ĐÃ NHẬN QUÀ!", bấm "HỒI SINH & CHẠY TIẾP" mới hồi sinh (quà được ghi ngay lúc mở link).
+- Ảnh chia sẻ: thua thì chụp bằng `PhotoCamera` đặt chéo phía trước nhìn vào CSHS (trước đây chụp khung đang chơi nên bị vật che nửa ảnh); thắng chụp khung cảnh kết. Ẩn khung hitbox debug khi chụp.
+- SEO: thêm keywords, canonical, og:image/og:url/og:locale, twitter card; ảnh `public/og-image.jpg` chụp từ cảnh menu (headless Chrome) + tiêu đề. Đặt `VITE_SITE_URL` lúc build để link ảnh tuyệt đối (Facebook/Zalo cần).
+- Cần test máy thật: mở app Facebook trên iOS/Android, góc chụp ảnh chia sẻ ở nhiều kiểu ngã.

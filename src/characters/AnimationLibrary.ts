@@ -12,6 +12,7 @@ export const MODEL_FILES = {
   fox_dan2: 'fox_dan2.glb',
   fox_mpc: 'fox_mpc.glb',
   fox_banhangrong: 'fox_banhangrong.glb',
+  fox_sinhvien: 'fox_sinhvien.glb',
   bike_cshs: 'bike_cshs.glb',
   bike_congan: 'bike_congan.glb',
   bike_csgt: 'bike_csgt.glb',
@@ -21,6 +22,7 @@ export const MODEL_FILES = {
   item_vacuum: 'item_vacuum.glb',
   mpc_booth: 'mpc_booth.glb',
   mrgold: 'mrgold.glb',
+  item_balo_ou: 'item_balo_ou.glb',
 } as const;
 
 export type ModelKey = keyof typeof MODEL_FILES;

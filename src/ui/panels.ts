@@ -60,10 +60,32 @@ export function settingsPanel(onChange: (s: Readonly<SaveSettings>) => void): HT
       });
       wrap.appendChild(r);
     };
+    // Thanh kéo âm lượng 0–100% (áp dụng ngay khi kéo, không dựng lại danh sách)
+    const slider = (label: string, value: number, set: (v: number) => void): void => {
+      const r = el('label', 'set-row set-slider');
+      const pct = el('b', '', `${Math.round(value * 100)}%`);
+      const input = el('input');
+      input.type = 'range';
+      input.min = '0';
+      input.max = '100';
+      input.step = '5';
+      input.value = String(Math.round(value * 100));
+      input.addEventListener('input', () => {
+        const v = Number(input.value) / 100;
+        pct.textContent = `${input.value}%`;
+        set(v);
+        onChange(Storage.getSettings());
+      });
+      input.addEventListener('change', () => UiSound.click());
+      r.append(el('span', '', label), input, pct);
+      wrap.appendChild(r);
+    };
     const low = s.quality === 'low';
     const qLabel = { low: 'THẤP', medium: 'VỪA', high: 'CAO' } as const;
     const order = ['low', 'medium', 'high'] as const;
     row('Âm thanh', s.muted ? 'TẮT' : 'BẬT', () => Storage.updateSettings({ muted: !s.muted }));
+    slider('Âm lượng hiệu ứng', s.sfxVolume, (v) => Storage.updateSettings({ sfxVolume: v }));
+    slider('Âm lượng nhạc', s.musicVolume, (v) => Storage.updateSettings({ musicVolume: v }));
     row('Rung phản hồi', s.vibrate ? 'BẬT' : 'TẮT', () => Storage.updateSettings({ vibrate: !s.vibrate }));
     row('Đồ họa', qLabel[s.quality], () => Storage.updateSettings({ quality: order[(order.indexOf(s.quality) + 1) % 3] }));
     row('Bóng đổ', low ? '—' : s.shadows ? 'BẬT' : 'TẮT', () => Storage.updateSettings({ shadows: !s.shadows }), low);

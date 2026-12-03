@@ -59,17 +59,37 @@ export const LeaderboardApi = {
   },
 
   /**
+   * Thêm bản ghi mới. Bảng đã đủ MAX_RECORDS (giới hạn mockapi) thì quét 1 lượt tìm bản ghi điểm THẤP NHẤT
+   * (không sắp xếp cả danh sách) và ghi đè lên nó nếu điểm mới cao hơn; thấp hơn thì không lên bảng.
+   */
+  async insert(body: Omit<LeaderboardEntry, 'id'>): Promise<void> {
+    const all = await request<LeaderboardEntry[]>(`${endpointUrl()}?page=1&limit=${LEADERBOARD.MAX_RECORDS + 1}`);
+    const list = Array.isArray(all) ? all : [];
+    if (list.length < LEADERBOARD.MAX_RECORDS) {
+      await request(endpointUrl(), { method: 'POST', body: JSON.stringify(body) });
+      return;
+    }
+    let lowest: LeaderboardEntry | null = null;
+    for (const e of list) if (!lowest || e.score < lowest.score) lowest = e;
+    if (lowest && body.score > lowest.score) {
+      await request(`${endpointUrl()}/${lowest.id}`, { method: 'PUT', body: JSON.stringify(body) });
+    }
+  },
+
+  /**
    * Đẩy điểm cao nhất của mình lên (chỉ ghi đè khi điểm mới cao hơn; đổi tên thì cập nhật tên).
    * Trả về hạng hiện tại trong top (null nếu ngoài top / lỗi).
    */
   async submitBest(): Promise<number | null> {
+    // Đang debug (?debug=1): chỉ đọc bảng, không ghi gì lên API
+    if (new URLSearchParams(window.location.search).get('debug') === '1') return null;
     const profile = Storage.getProfile();
     const best = Storage.data.bestOverall;
     if (!profile.name || best.score <= 0) return null;
     const existing = await this.mine();
     const body = { playerId: profile.playerId, name: profile.name, score: best.score, mode: best.mode, updatedAt: Date.now() };
     if (!existing) {
-      await request(endpointUrl(), { method: 'POST', body: JSON.stringify(body) });
+      await this.insert(body);
     } else if (best.score > existing.score || existing.name !== profile.name) {
       const keep = best.score > existing.score ? body : { ...body, score: existing.score, mode: existing.mode };
       await request(`${endpointUrl()}/${existing.id}`, { method: 'PUT', body: JSON.stringify(keep) });

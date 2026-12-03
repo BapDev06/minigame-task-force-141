@@ -11,6 +11,7 @@ import {
   PLAYER,
   RENDER,
   TUTORIAL,
+  EMERGENCY,
   type BuffType,
 } from '../config';
 import { TutorialSystem } from '../systems/TutorialSystem';
@@ -31,6 +32,8 @@ import { CollisionSystem } from '../systems/CollisionSystem';
 import { CutsceneSystem, type CutsceneContext } from '../systems/CutsceneSystem';
 import { FxSystem } from '../systems/FxSystem';
 import { WeatherSystem } from '../systems/WeatherSystem';
+import { BadgeSystem } from '../systems/BadgeSystem';
+import { EmergencySystem } from '../systems/EmergencySystem';
 import { MenuScene } from '../systems/MenuScene';
 import { GraphicsSystem, castShadows } from '../systems/GraphicsSystem';
 import { updateOutlines } from '../systems/HighlightOutline';
@@ -50,6 +53,7 @@ import { Screens } from '../ui/Screens';
 import { UiSound } from '../ui/kit';
 import { MissionSystem } from '../systems/MissionSystem';
 import { ReviveOffer, clubUrl } from '../ui/ReviveOffer';
+import { PhotoCamera } from '../systems/PhotoCamera';
 import { Road } from '../world/Road';
 import { SegmentManager } from '../world/SegmentManager';
 import { RoadsideCrowd } from '../world/RoadsideCrowd';
@@ -89,6 +93,10 @@ export class Game {
   private readonly audio: AudioSystem;
   private readonly fx: FxSystem;
   private weather!: WeatherSystem;
+  /** Easter egg huy hiệu OU (chế độ Thường) */
+  private badges!: BadgeSystem;
+  /** Xe cấp cứu / cứu hoả lao ngược chiều */
+  private readonly emergency = new EmergencySystem();
   private readonly graphics: GraphicsSystem;
   private readonly hemiLight: THREE.HemisphereLight;
   private readonly crowd: RoadsideCrowd;
@@ -102,6 +110,7 @@ export class Game {
   /** Màn hướng dẫn lần đầu (chạy trên nền Endless, đồng hồ đứng, không tính điểm) */
   private readonly tutorial: TutorialSystem;
   private readonly reviveOffer: ReviveOffer;
+  private readonly photoCam: PhotoCamera;
   /** Đã dùng lượt hồi sinh của ván này chưa */
   private reviveUsed = false;
   /** Chỉ số của ván (nhiệm vụ / thành tựu) */
@@ -187,12 +196,9 @@ export class Game {
     }
   };
 
-  /** Bấm liên tục trong Phase 3 (tap màn hình / click chuột) */
-  private readonly onPhase3PointerDown = (e: PointerEvent): void => {
+  /** Phase 3: chạm/click giờ đi qua InputManager ('TAP') để vuốt đổi làn không bị tính là đập */
+  private readonly onPhase3PointerDown = (): void => {
     this.audio.unlock();
-    if (!this.state.is('Playing') || this.mode !== 'casual' || this.phase.currentPhase !== 3) return;
-    e.preventDefault();
-    this.triggerPhase3Tap();
   };
 
   private readonly onAnyPointerDown = (): void => this.audio.unlock();
@@ -248,9 +254,16 @@ export class Game {
         this.updateDebugOverlay();
         return;
       }
+      if (e.code === 'KeyF' && this.state.is('Playing')) {
+        // Bật mưa ngập ngay (kiểm tra easter egg / cảnh kết ĐH Mở cơ sở Nhà Bè)
+        this.weather.set('flood', Storage.getSettings().quality === 'low');
+        this.weather.startFlood();
+        return;
+      }
       if (e.code === 'KeyN' && this.state.is('Playing') && this.mode === 'endless') {
         // Nhảy thẳng lên vòng 13 (40 m/s) để kiểm tra trần tốc độ
         this.phase.debugSetLoop(13);
+        this.endlessMode.syncPlan();
         this.updateDebugOverlay();
         return;
       }
@@ -354,6 +367,7 @@ export class Game {
     // 5. Âm thanh
     this.audio = new AudioSystem();
     this.audio.setMuted(Storage.getSettings().muted);
+    this.audio.setVolumes(Storage.getSettings().sfxVolume, Storage.getSettings().musicVolume);
     this.audio.preloadMusic();
 
     // 6. Hiệu ứng hạt, đường 3 làn, Người chơi & Tên cướp
@@ -441,8 +455,10 @@ export class Game {
 
     // 8. UI: Screens, HUD, CutsceneSystem (không còn toast giữa màn)
     this.hud = new Hud(this.container);
-    this.tutorial = new TutorialSystem(new TutorialOverlay(this.container));
+    this.badges = new BadgeSystem(this.scene, this.hud.element);
+    this.tutorial = new TutorialSystem(new TutorialOverlay(this.container, () => this.skipTutorial()));
     this.reviveOffer = new ReviveOffer(this.container);
+    this.photoCam = new PhotoCamera(this.renderer, this.scene);
     this.autoBadge = document.createElement('div');
     this.autoBadge.className = 'auto-badge hidden';
     this.autoBadge.textContent = 'TỰ CHƠI';
@@ -469,8 +485,12 @@ export class Game {
         this.showMenu();
       },
       captureScene: () => {
-        this.graphics.render();
-        return this.renderer.domElement;
+        // Thắng: cảnh kết đã dàn dựng sẵn → chụp đúng khung đó; còn lại dùng máy ảnh riêng nhìn vào CSHS
+        if (this.state.is('Win')) {
+          this.graphics.render();
+          return this.renderer.domElement;
+        }
+        return this.photoCam.shoot(this.player.x, this.player.z);
       },
     });
 
@@ -567,7 +587,7 @@ export class Game {
     if (this.screens.modal.isOpen) this.screens.modal.close();
     this.resumeScale = PAUSE.RESUME_FROM;
     this.input.clearBuffer();
-    this.input.setEnabled(!(this.mode === 'casual' && this.phase.currentPhase === 3));
+    this.input.setEnabled(true);
     this.phase.resumeClock();
     this.audio.resumeMusic();
     this.state.transition('Playing');
@@ -586,6 +606,7 @@ export class Game {
 
   private applySettings(settings: Readonly<SaveSettings>): void {
     this.audio.setMuted(settings.muted);
+    this.audio.setVolumes(settings.sfxVolume, settings.musicVolume);
     this.renderer.setPixelRatio(this.getTargetPixelRatio());
     this.graphics.apply(this.perf.adjust(settings));
     this.applyQualityProfile(settings);
@@ -658,6 +679,7 @@ export class Game {
 
   private showMenu(): void {
     this.tutorial.stop();
+    this.hud.setTutorial(false);
     this.reviveOffer.hide();
     this.cutscenes.cancelAll();
     if (this.state.current !== 'Boot' && this.state.current !== 'Menu') this.resetWorldState(this.mode);
@@ -695,15 +717,23 @@ export class Game {
     this.autoRun = false;
     this.screens.hideAll();
     this.hud.setVisible(true);
+    this.hud.setTutorial(true);
     this.phase.pauseClock();
     this.input.setEnabled(true);
     this.audio.startMusic();
     this.state.transition('Playing');
   }
 
+  /** Nút BỎ QUA trong lúc học: kết thúc luôn như học xong */
+  private skipTutorial(): void {
+    if (this.tutorial.active && this.state.is('Playing')) this.finishTutorial();
+  }
+
   private finishTutorial(): void {
+    this.hud.setTutorial(false);
     Storage.markTutorialSeen();
     this.tutorial.stop();
+    this.hud.setTutorial(false);
     this.state.transition('Cutscene');
     this.input.setEnabled(false);
     this.hud.setVisible(false);
@@ -715,6 +745,7 @@ export class Game {
 
   private startRun(mode: GameMode): void {
     this.tutorial.stop();
+    this.hud.setTutorial(false);
     this.audio.unlock();
     if (history.state?.cd141 !== 'play') history.pushState({ cd141: 'play' }, '');
     this.mode = mode;
@@ -778,6 +809,7 @@ export class Game {
     this.reviveOffer.hide();
     this.sabotage.reset();
     this.street.reset();
+    this.emergency.reset();
     this.hazards.clear();
     this.fx.clear();
 
@@ -795,7 +827,10 @@ export class Game {
     this.road.reset();
     this.menuScene.applyRoad(this.road);
     this.crowd.reset();
-    if (!keepWeather) this.weather.randomize(this.rng, Storage.getSettings().quality === 'low');
+    // Đã mở easter egg huy hiệu OU: ván Thường có thể gặp mưa ngập (kết ĐH Mở cơ sở Nhà Bè)
+    const allowFlood = mode === 'casual' && !this.tutorial.active && Storage.hasFloodEnding();
+    if (!keepWeather) this.weather.randomize(this.rng, Storage.getSettings().quality === 'low', allowFlood);
+    this.badges.reset(mode === 'casual' && !this.tutorial.active);
     this.player.visualOverride = false;
     this.player.setBatonOut(false);
     this.cutscenes.clearStolen();
@@ -847,6 +882,13 @@ export class Game {
 
   /** Phase 3: mỗi lần chạm, CSHS vung gậy baton đánh trúng tên cướp chạy bên cạnh */
   private triggerPhase3Tap(): void {
+    // Phải cùng làn với cướp mới với gậy tới; lệch làn = vung hụt, không tính
+    if (!this.thief.hittableFrom(this.player.lane)) {
+      this.player.swingBaton();
+      const m = new THREE.Vector3(this.player.x, 1.8, this.player.z - 1.5).project(this.camera);
+      if (m.z < 1) this.hud.hitPop(((m.x + 1) / 2) * window.innerWidth, ((1 - m.y) / 2) * window.innerHeight, 'HỤT!');
+      return;
+    }
     this.phase.registerPhase3Tap();
     this.hud.pulseMashBar();
     this.player.swingBaton();
@@ -874,17 +916,25 @@ export class Game {
     }
   }
 
+  /** Cutscene chuyển phase: dọn sạch xe, vật cản, tiền, buff, sự kiện đường phố; đoạn sinh tiếp để trống */
+  private clearRoadForCutscene(): void {
+    this.segments.setClearRoad(true);
+    this.segments.clearAndRefillAhead(this.player.z, 10);
+    this.street.reset();
+    this.sabotage.reset();
+    this.projectiles.clearAll();
+  }
+
   private handlePhaseTransition(endedPhase: 1 | 2, finalGap: number): void {
     if (!this.state.is('Playing')) return;
 
     // Endless: chuyển nhịp Truy đuổi <-> Áp sát liên tục không cutscene ngắt quãng
     if (this.mode === 'endless') {
+      // Gọi khi người chơi tới giữa đoạn đường trống chuyển pha: segment phía sau đã sinh sẵn theo pha mới
       this.projectiles.clearAll();
       this.phase.advanceEndless();
-      this.segments.setSuppressObstacles(this.phase.currentPhase === 2);
       this.audio.startMusic(this.phase.currentPhase === 2 ? 'phase2' : 'phase1');
       this.buffs.resetPityForPhase();
-      this.segments.clearAndRefillAhead(this.player.z);
       return;
     }
 
@@ -899,8 +949,11 @@ export class Game {
       this.hud.setVisible(false);
       this.hazards.clear();
       this.segments.setSuppressObstacles(true);
-      this.segments.clearAndRefillAhead(this.player.z, 10);
+      this.clearRoadForCutscene();
+      // Nhạc Phase 2 vào ngay từ đầu cutscene
+      this.audio.startMusic('phase2');
       this.cutscenes.play('CS2', this.cutsceneCtx(), () => {
+        this.segments.setClearRoad(false);
         this.camera.fov = CAMERA.FOV;
         this.camera.updateProjectionMatrix();
         this.camOffsetY = CAMERA.PHASE2_OFFSET_Y;
@@ -911,7 +964,6 @@ export class Game {
         // Phase 2: chỉ còn đồ cướp ném ra (không sinh vật cản segment)
         this.segments.setSuppressObstacles(true);
         this.phase.startPhase(2);
-        this.audio.startMusic('phase2');
         this.buffs.resetPityForPhase();
         this.segments.clearAndRefillAhead(this.player.z, 48);
         this.hud.setVisible(true);
@@ -926,8 +978,10 @@ export class Game {
     this.hud.setVisible(false);
     this.hazards.clear();
     this.segments.setSuppressObstacles(true);
-    this.segments.clearAndRefillAhead(this.player.z, 10);
+    this.clearRoadForCutscene();
+    this.audio.startMusic('phase3');
     this.cutscenes.play('CS3', this.cutsceneCtx(), () => {
+      this.segments.setClearRoad(false);
       this.camera.fov = CAMERA.FOV;
       this.camera.updateProjectionMatrix();
       this.camOffsetY = CAMERA.PHASE3_OFFSET_Y;
@@ -941,11 +995,14 @@ export class Game {
       this.buffs.reset();
       this.player.setBlinking(false, 0);
       this.player.centerForPhase3();
+      this.thief.startPhase3();
       this.phase.startPhase(3);
-      this.audio.startMusic('phase3');
+      // Mưa ngập: nước dâng ngập đường đoạn rượt cuối
+      this.weather.startFlood();
       this.segments.clearAndRefillAhead(this.player.z);
       this.phase.resumeClock();
-      this.input.setEnabled(false);
+      // Phase 3 vẫn đổi làn được (vuốt trái/phải), chạm = vung gậy
+      this.input.setEnabled(true);
       this.state.transition('Playing');
     });
   }
@@ -971,10 +1028,10 @@ export class Game {
         this.cutscenes.play('CSGT_INTRO', this.cutsceneCtx(), () => {
           this.camera.fov = CAMERA.FOV;
           this.camera.updateProjectionMatrix();
-          this.segments.setSuppressObstacles(this.phase.currentPhase === 2);
+          this.segments.setSuppressObstacles(this.mode === 'casual' && this.phase.currentPhase === 2);
           this.hud.setVisible(true);
           this.phase.resumeClock();
-          this.input.setEnabled(!(this.mode === 'casual' && this.phase.currentPhase === 3));
+          this.input.setEnabled(true);
           this.state.transition('Playing');
           // Nạp lại trọn thời gian CSGT sau khi hết cutscene
           this.buffs.activateBuff('csgt');
@@ -1018,6 +1075,32 @@ export class Game {
     });
   }
 
+  /** Huy hiệu OU: nhặt → lấp lánh; đủ 5 → mưa ngập ngay + mở easter egg; nước ngập thì bánh xe tóe nước */
+  private updateBadges(dt: number): void {
+    if (this.weather.waterLevel > 0.03 && this.player.grounded && this.player.y < 0.3 && Math.random() < 0.6) {
+      this.fx.smokePuff(this.player.x + (Math.random() - 0.5) * 0.5, 0.15, this.player.z + 0.7, 1, 0xd6ecff, 0.45, 1.1);
+    }
+    const r = this.badges.update(dt, {
+      // Phase 3 (đứng yên bấm liên tục) không di chuyển được → không sinh / ẩn huy hiệu
+      allowed: !(this.mode === 'casual' && this.phase.currentPhase === 3),
+      elapsed: this.phase.totalGameplayElapsed,
+      player: this.player,
+      speed: this.speed,
+      obstacles: this.segments.activeObstacles,
+      groundAt: (x, z) => this.segments.groundHeightAt(x, z),
+    });
+    if (!r) return;
+    const b = this.badges.position;
+    this.audio.playMoney();
+    this.fx.sparks(b.x, b.y, b.z, 18, 0, 0x9fc4ff);
+    if (r !== 'complete') return;
+    this.audio.playBuffGeneric();
+    if (!this.autoRun) Storage.unlockFloodEnding();
+    this.weather.set('flood', Storage.getSettings().quality === 'low');
+    this.weather.startFlood();
+    this.hud.showThiefBubble('Cướp: "Trời đổ mưa to... đường tới trường ngập hết rồi!"', 2.6);
+  }
+
   private handleWin(remainingSec: number): void {
     if (!this.state.is('Playing')) return;
     this.state.transition('Cutscene');
@@ -1026,6 +1109,9 @@ export class Game {
     this.input.setEnabled(false);
     this.hud.setVisible(false);
     // Có nhạc cảnh kết riêng thì phát suốt cutscene, nhạc thắng để dành cho màn kết quả
+    const flood = this.badges.complete || this.weather.current === 'flood';
+    this.cutscenes.setEndingVariant(flood ? 'flood' : 'park');
+    if (flood) this.weather.startFlood();
     const hasEnding = this.audio.playEndingMusic();
     if (!hasEnding) this.audio.playWinMusic();
 
@@ -1068,6 +1154,7 @@ export class Game {
     this.reviveOffer.show({
       kind,
       url,
+      onClubOpened: () => Storage.grantClubPerk(),
       onRevive: () => {
         if (kind === 'club-invite') Storage.grantClubPerk();
         this.revive();
@@ -1094,7 +1181,7 @@ export class Game {
     this.camera.updateProjectionMatrix();
     this.hud.setVisible(true);
     this.input.clearBuffer();
-    this.input.setEnabled(!(this.mode === 'casual' && this.phase.currentPhase === 3));
+    this.input.setEnabled(true);
     this.phase.resumeClock();
     this.audio.startMusic(this.phase.currentPhase === 3 ? 'phase3' : this.phase.currentPhase === 2 ? 'phase2' : 'phase1');
     this.audio.playSiren();
@@ -1113,7 +1200,8 @@ export class Game {
         ? Storage.submitEndlessDistance(summary.distance)
         : Storage.submitCasualScore(summary.finalScore);
     // Điểm cao nhất mọi chế độ (cờ mode) cho bảng xếp hạng
-    if (!auto) Storage.submitOverall(summary.finalScore, this.mode);
+    // Debug (?debug=1): không ghi kỷ lục → không bao giờ đẩy điểm debug lên bảng xếp hạng
+    if (!auto && !this.isDebug) Storage.submitOverall(summary.finalScore, this.mode);
     if (!auto) MissionSystem.recordRun({
       runs: 1,
       distance: summary.distance,
@@ -1181,6 +1269,17 @@ export class Game {
   }
 
   /** Pha ném đồ: xe ngược chiều bị bom mất lái chặn 2 làn / người dân sang đường */
+  /** Xe ưu tiên hú còi lao ngược chiều: còi + biển cảnh báo trên làn, đồ cướp ném tạm dừng 1 nhịp */
+  private updateEmergency(dt: number): void {
+    const canAct =
+      this.state.is('Playing') && !this.tutorial.active && !this.buffs.isCsgtActive && !(this.mode === 'casual' && this.phase.currentPhase === 3);
+    const ev = this.emergency.update(dt, canAct, this.player.lane, this.player.z, this.speed, this.rng, this.segments);
+    if (!ev) return;
+    this.projectiles.holdOff(EMERGENCY.WARN_SEC + 0.5);
+    this.audio.playSiren();
+    this.hazards.show([ev.lane], 'lane');
+  }
+
   private updateStreetEvents(dt: number): void {
     const canAct =
       this.state.is('Playing') &&
@@ -1274,6 +1373,10 @@ export class Game {
     // 1. Cập nhật đồng hồ Phase & khoảng cách gap
     this.phase.update(dt, this.thief.lane, this.buffs.extraGapCloseRate);
     if (!this.state.is('Playing')) return;
+    this.updateBadges(dt);
+    if (this.mode === 'endless' && !this.tutorial.active && this.segments.consumeBreatherAt(this.player.z)) {
+      this.handlePhaseTransition(this.phase.currentPhase === 2 ? 2 : 1, this.phase.gap);
+    }
 
     const baseSpeed = this.tutorial.active ? TUTORIAL.SPEED : this.phase.currentSpeed;
     this.speed = baseSpeed * this.buffs.speedMultiplier * this.player.stunSpeedFactor;
@@ -1282,7 +1385,26 @@ export class Game {
 
     // 2. Cập nhật người chơi
     this.player.update(dt, this.speed);
-    if (!(this.mode === 'casual' && this.phase.currentPhase === 3)) {
+    if (this.mode === 'casual' && this.phase.currentPhase === 3) {
+      // Phase 3: chỉ đổi làn (đuổi theo làn cướp) + chạm để đập; nhảy/chui bỏ qua (Space đập ở onGlobalKeyDown)
+      this.input.consume((action) => {
+        if (action === 'TAP') {
+          if (!this.autoRun) this.triggerPhase3Tap();
+          return true;
+        }
+        if (action !== 'LEFT' && action !== 'RIGHT') return true;
+        const ok = this.player.handleAction(action);
+        if (ok) this.audio.playSwipe();
+        return ok;
+      });
+      this.input.update(dt);
+      if (this.autoRun) {
+        // Bot: bám làn cướp rồi đập
+        const d = this.thief.lane - this.player.lane;
+        if (d !== 0 && this.autopilot.mash(dt)) this.player.handleAction(d < 0 ? 'LEFT' : 'RIGHT');
+        else if (d === 0 && this.autopilot.mash(dt)) this.triggerPhase3Tap();
+      }
+    } else {
       this.input.consume((action) => {
         const ok = this.player.handleAction(action);
         if (ok) {
@@ -1307,8 +1429,6 @@ export class Game {
         );
         if (act) this.player.handleAction(act);
       }
-    } else if (this.autoRun && this.autopilot.mash(dt)) {
-      this.triggerPhase3Tap();
     }
 
     // Còi hụ CSGT lặp lại suốt lúc Dọn đường
@@ -1349,6 +1469,7 @@ export class Game {
     });
     this.updateSabotage(dt);
     this.updateStreetEvents(dt);
+    this.updateEmergency(dt);
     this.hazards.update(dt, this.player.z, this.player.y);
     this.thief.update(
       dt,

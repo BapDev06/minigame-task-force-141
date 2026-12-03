@@ -241,6 +241,8 @@ export class PhaseSystem {
 
     if (this._elapsed >= this.duration) {
       this._elapsed = this.duration;
+      // Endless: chờ người chơi tới đoạn đường trống mới đổi pha (Game gọi advanceEndless)
+      if (this._mode === 'endless') return;
       this._ended = true;
       this.events.emit('phase:end', { phase: 1, finalGap: this._gap });
     }
@@ -254,6 +256,8 @@ export class PhaseSystem {
 
     if (this._elapsed >= this.duration) {
       this._elapsed = this.duration;
+      // Endless: chờ người chơi tới đoạn đường trống mới đổi pha (Game gọi advanceEndless)
+      if (this._mode === 'endless') return;
       this._ended = true;
       this.events.emit('phase:end', { phase: 2, finalGap: this._gap });
     }

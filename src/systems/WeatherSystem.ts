@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import { RENDER, WEATHER } from '../config';
+import { EASTER_EGG, RENDER, ROAD, WEATHER } from '../config';
 import type { Rng } from '../core/Rng';
 
-export type WeatherKind = 'clear' | 'rain' | 'storm' | 'fog';
+/** flood = mưa ngập (easter egg huy hiệu OU): mưa to, nước dâng ngập mặt đường khi startFlood() */
+export type WeatherKind = 'clear' | 'rain' | 'storm' | 'fog' | 'flood';
 
 export interface WeatherHooks {
   /** Tiếng mưa lặp (0 = tắt) */
@@ -16,6 +17,7 @@ export interface WeatherHooks {
 /**
  * Thời tiết ngẫu nhiên mỗi ván: quang đãng / mưa / giông (mưa to + sét) / sương mù.
  * Mưa là các vệt nước InstancedMesh (1 draw call) bám theo camera; sét làm sáng loá trời trong tích tắc.
+ * Mưa ngập: thêm 1 mặt nước phẳng phủ lòng đường (bám theo camera), dâng dần khi startFlood().
  */
 export class WeatherSystem {
   private readonly scene: THREE.Scene;
@@ -28,6 +30,9 @@ export class WeatherSystem {
   private readonly drops: Float32Array; // x, y, z tương đối camera
   private readonly dummy = new THREE.Object3D();
   private activeDrops = 0;
+  private readonly water: THREE.Mesh;
+  private floodLevel = 0;
+  private floodTarget = 0;
 
   private kind: WeatherKind = 'clear';
   private lightningTimer = 0;
@@ -50,6 +55,25 @@ export class WeatherSystem {
     this.drops = new Float32Array(WEATHER.MAX_DROPS * 3);
     for (let i = 0; i < WEATHER.MAX_DROPS; i++) this.respawnDrop(i, true);
     scene.add(this.rain);
+
+    // Mặt nước ngập: chỉ phủ lòng đường + bó vỉa (vỉa hè cao hơn mực nước nên vẫn khô)
+    this.water = new THREE.Mesh(
+      new THREE.PlaneGeometry(ROAD.WIDTH + ROAD.CURB_WIDTH * 2, 220),
+      new THREE.MeshPhongMaterial({ color: 0x4e6a86, specular: 0x9fb8d8, shininess: 110, transparent: true, opacity: 0.62, depthWrite: false }),
+    );
+    this.water.rotation.x = -Math.PI / 2;
+    this.water.visible = false;
+    scene.add(this.water);
+  }
+
+  /** Mực nước hiện tại (m), 0 = không ngập */
+  get waterLevel(): number {
+    return this.floodLevel;
+  }
+
+  /** Bắt đầu cho nước dâng (chỉ khi đang mưa ngập) */
+  startFlood(): void {
+    if (this.kind === 'flood') this.floodTarget = EASTER_EGG.FLOOD_LEVEL;
   }
 
   get current(): WeatherKind {
@@ -57,7 +81,11 @@ export class WeatherSystem {
   }
 
   /** Chọn thời tiết ngẫu nhiên theo trọng số trong config */
-  randomize(rng: Rng, lowQuality: boolean): WeatherKind {
+  randomize(rng: Rng, lowQuality: boolean, allowFlood = false): WeatherKind {
+    if (allowFlood && rng.next() < EASTER_EGG.FLOOD_CHANCE) {
+      this.set('flood', lowQuality);
+      return 'flood';
+    }
     const w = WEATHER.WEIGHTS;
     const total = w.clear + w.rain + w.storm + w.fog;
     let r = rng.next() * total;
@@ -75,8 +103,11 @@ export class WeatherSystem {
 
   set(kind: WeatherKind, lowQuality = false): void {
     this.kind = kind;
-    const wet = kind === 'rain' || kind === 'storm';
-    const density = kind === 'storm' ? 1 : kind === 'rain' ? 0.6 : 0;
+    this.floodLevel = 0;
+    this.floodTarget = 0;
+    this.water.visible = false;
+    const wet = kind === 'rain' || kind === 'storm' || kind === 'flood';
+    const density = kind === 'storm' || kind === 'flood' ? 1 : kind === 'rain' ? 0.6 : 0;
     this.activeDrops = Math.round(WEATHER.MAX_DROPS * density * (lowQuality ? 0.4 : 1));
     this.rain.count = this.activeDrops;
     this.rain.visible = this.activeDrops > 0;
@@ -129,8 +160,15 @@ export class WeatherSystem {
       this.rain.instanceMatrix.needsUpdate = true;
     }
 
+    // Nước dâng dần, mặt nước bám theo camera
+    if (this.floodTarget > this.floodLevel) {
+      this.floodLevel = Math.min(this.floodTarget, this.floodLevel + (EASTER_EGG.FLOOD_LEVEL / EASTER_EGG.FLOOD_RISE_SEC) * dt);
+    }
+    this.water.visible = this.floodLevel > 0.005;
+    if (this.water.visible) this.water.position.set(0, this.floodLevel, camera.position.z - 80);
+
     // Giông: sét đánh ngẫu nhiên — trời loá 2 nhịp rồi sấm
-    if (this.kind === 'storm') {
+    if (this.kind === 'storm' || this.kind === 'flood') {
       this.lightningTimer -= dt;
       if (this.lightningTimer <= 0) {
         this.lightningTimer = WEATHER.LIGHTNING_MIN + Math.random() * (WEATHER.LIGHTNING_MAX - WEATHER.LIGHTNING_MIN);
@@ -143,7 +181,7 @@ export class WeatherSystem {
       const t = this.flashT;
       const on = t > 0.25 || (t > 0.05 && t < 0.15);
       this.hemi.intensity = on ? this.baseHemi * 4 : this.baseHemi;
-      this.sky.set(on ? 0x8892b8 : this.kind === 'storm' ? WEATHER.RAIN_SKY : RENDER.SKY_COLOR);
+      this.sky.set(on ? 0x8892b8 : this.kind === 'storm' || this.kind === 'flood' ? WEATHER.RAIN_SKY : RENDER.SKY_COLOR);
     }
   }
 
@@ -152,5 +190,8 @@ export class WeatherSystem {
     this.rain.geometry.dispose();
     (this.rain.material as THREE.Material).dispose();
     this.scene.remove(this.rain);
+    this.water.geometry.dispose();
+    (this.water.material as THREE.Material).dispose();
+    this.scene.remove(this.water);
   }
 }

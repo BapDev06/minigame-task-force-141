@@ -13,15 +13,15 @@
 - Độ dài nên khớp thời gian đọc câu (khoảng 1s cho mỗi 15 ký tự)
 - Định dạng nhận: `.mp3`, `.ogg`, `.wav`, `.m4a`
 
-## Danh sách file cần (0/31 đã có)
+## Danh sách file cần (0/32 đã có)
 
 | Tên file (khoá) | Đã có | Nội dung | Yêu cầu |
 | --- | --- | --- | --- |
 | `cs0_intro.mp3` | — | 23 giờ. Phố đêm vẫn tấp nập xe cộ... | Giọng dẫn truyện trầm, chậm |
 | `cs0_purse_1.mp3` | — | Cô Lan: Vừa rút tiền xong, cô Lan ôm chặt chiếc ví đỏ đi bộ về nhà... | Dẫn truyện nhẹ nhàng |
 | `cs0_purse_2.mp3` | — | Cô Lan: Cướp!! Nó giật mất ví tiền của tôi rồi! | Phụ nữ hốt hoảng kêu cứu |
-| `cs0_backpack_1.mp3` | — | Bạn sinh viên: Tan lớp đêm, cậu sinh viên đeo balo laptop vừa đi vừa nghĩ đồ án... | Dẫn truyện |
-| `cs0_backpack_2.mp3` | — | Bạn sinh viên: Á! Balo của em! Cả đồ án trong đó! | Nam trẻ hoảng hốt |
+| `cs0_backpack_1.mp3` | — | Sinh viên ĐH Mở: Tan lớp đêm ở Trường ĐH Mở, cậu sinh viên đeo balo laptop vừa ra cổng vừa nghĩ đồ án... | Dẫn truyện |
+| `cs0_backpack_2.mp3` | — | Sinh viên ĐH Mở: Á! Balo của em! Cả đồ án trong đó! | Nam trẻ hoảng hốt |
 | `cs0_pipe_1.mp3` | — | Ông Bảy: Ông Bảy rít một hơi điếu cày dát vàng, khoe khắp cả phố... | Dẫn truyện hài hước |
 | `cs0_pipe_2.mp3` | — | Ông Bảy: Trời ơi! Cái điếu cày vàng của tui!! | Giọng ông già miền Nam, tiếc của |
 | `cs0_dog_1.mp3` | — | Anh Tú: Anh Tú dắt "cậu Vàng" đi dạo một vòng sau bữa tối... | Dẫn truyện |
@@ -33,6 +33,7 @@
 | `cs0_chase.mp3` | — | Rồ ga lao ra đường lớn, bám theo tên cướp! | Dẫn truyện gấp gáp |
 | `cs4_1.mp3` | — | Bám sát đuôi — CSHS húc mạnh vào hông xe tên cướp! | Dẫn truyện cao trào |
 | `cs4_2.mp3` | — | Cả hai xe trượt ngang, tóe lửa trên mặt đường! | Dẫn truyện |
+| `cs4_pole.mp3` | — | Tên cướp (kết ngập nước): Trượt nước... ôm luôn cột điện... sao ở đâu mà nhiều thế... | Giọng choáng váng, lè nhè |
 | `cs4_3.mp3` | — | Lao thẳng vào! | Hô lớn |
 | `cs4_4.mp3` | — | Tổ Công Tác 141: Tên cướp nằm gục — chi viện ập tới khống chế, còng tay đưa về đồn! | Giọng nam hào hứng |
 | `cs4_5.mp3` | — | CSHS Tổ 141: Ơ... trong túi nó rơi ra tấm VOUCHER GIẢM 50% gian hàng MPC! | Ngạc nhiên, hài hước |

@@ -157,6 +157,16 @@ export const PHASE_3 = {
   /** Ngừng bấm > IDLE_GRACE_SEC thì thanh tụt DECAY_PER_SEC nấc/giây */
   DECAY_PER_SEC: 2,
   IDLE_GRACE_SEC: 0.38,
+  /** Cướp giữ 1 làn ngẫu nhiên MIN..MAX giây rồi lạng sang làn kề (càng đầy thanh càng lạng nhanh) */
+  THIEF_HOLD_MIN: 0.7,
+  THIEF_HOLD_MAX: 1.5,
+  /** Tốc độ lạng làn của cướp (hệ số lerp, nhỏ hơn THIEF.LANE_CHANGE_SPEED cho người chơi kịp theo) */
+  THIEF_LANE_SPEED: 6,
+  /** Cướp chạy trước mũi xe mình (m), lerp theo % thanh: đầu → cuối */
+  THIEF_DIST_START: 2.8,
+  THIEF_DIST_END: 2.0,
+  /** Chỉ đập trúng khi cùng làn và cướp lệch tâm làn không quá (m) */
+  HIT_TOLERANCE_X: 0.7,
 } as const;
 
 export const THIEF = {
@@ -253,6 +263,9 @@ export const BUFF = {
 
   /** Máy hút bụi */
   VACUUM_BASE_DURATION: 30,
+  /** Máy hút bụi gắn ở đầu xe: cao bấy nhiêu mét, nhô trước mũi xe bấy nhiêu mét */
+  VACUUM_RIG_Y: 0.8,
+  VACUUM_RIG_FRONT: 0.05,
   VACUUM_RADIUS: 15,
   VACUUM_PULL_SPEED: 34,
 
@@ -594,6 +607,27 @@ export const OBSTACLES = {
     accentColor: 0xff2a1f,
     multiLane: true,
   },
+  // Xe ưu tiên ngược chiều tốc độ cao (EmergencySystem sinh động, không đặt trong segment)
+  ambulance: {
+    avoid: 'lane',
+    width: 1.8,
+    height: 2.3,
+    length: 5.2,
+    yBottom: 0,
+    color: 0xf8fafc,
+    accentColor: 0xff2a1f,
+    multiLane: false,
+  },
+  fireTruck: {
+    avoid: 'lane',
+    width: 1.9,
+    height: 2.6,
+    length: 7.0,
+    yBottom: 0,
+    color: 0xc8161d,
+    accentColor: 0xf5f5f5,
+    multiLane: false,
+  },
   sedan: {
     avoid: 'lane',
     width: 1.62,
@@ -700,6 +734,14 @@ export const PROJECT = {
  * Link CLB: lần đầu ngã xe sẽ mời mở trang CLB; bấm mở → hồi sinh ngay và từ đó mỗi ván được 1 lần hồi sinh.
  * Để trống URL = tắt tính năng. Có thể đặt lúc build bằng biến môi trường VITE_CLUB_URL (ưu tiên hơn).
  */
+/** Máy ảnh chụp ảnh chia sẻ (PhotoCamera): lệch [ngang, cao, dọc] so với xe mình, -dọc = phía trước */
+export const SHARE_PHOTO = {
+  FOV: 42,
+  OFFSET: [1.7, 1.45, -4.6] as readonly [number, number, number],
+  LOOK_Y: 1.0,
+  LOOK_DZ: -0.4,
+} as const;
+
 export const CLUB = {
   URL: `${PROJECT.FACEBOOK_URL}?action=like`,
   NAME: PROJECT.AUTHOR,
@@ -726,6 +768,11 @@ export const OUTLINE = {
 
 /** Nhịp cutscene & phụ đề */
 export const CUTSCENE = {
+  /** Màn hẹp hơn tỉ lệ này (dọc điện thoại) thì nới FOV cutscene để giữ góc nhìn ngang; trần FOV dọc */
+  FOV_REF_ASPECT: 0.85,
+  FOV_MAX: 82,
+  /** Kết ngập nước: quầy MPC lùi sâu vào sân trường Nhà Bè thêm bấy nhiêu mét */
+  FLOOD_BOOTH_DX: 4.5,
   /** Kéo dài mọi shot (cho kịp đọc) */
   PACE: 1.35,
   /** Tốc độ đọc tối thiểu & thời gian đệm mỗi câu */
@@ -769,7 +816,9 @@ export const WEATHER = {
  */
 export const LEADERBOARD = {
   BASE_URL: 'https://6b102056c997849d0c516db2.mockapi.io/:endpoint',
-  ENDPOINT: 'leaderboard',
+  ENDPOINT: 'taskforce141',
+  /** Số bản ghi tối đa trên mockapi; đầy thì ghi đè bản ghi điểm thấp nhất (nếu điểm mới cao hơn) */
+  MAX_RECORDS: 100,
   TOP_LIMIT: 30,
   TIMEOUT_MS: 8000,
 } as const;
@@ -786,9 +835,49 @@ export const MENU_SCENE = {
   STATION_Z: 16,
   /** Xe CSHS đỗ sát lề trước cửa đồn */
   BIKE_X: 2.3,
+  /** Trường ĐH Mở sát lề trái: tâm toà nhà ở z này, mặt tiền lùi khỏi mép vỉa hè bấy nhiêu mét */
+  CAMPUS_Z: -30,
+  CAMPUS_SETBACK: 1.6,
   /** Mỗi góc máy menu giữ bao lâu & thời gian chuyển góc */
   SHOT_SEC: 7,
   BLEND_SEC: 1.8,
+} as const;
+
+/**
+ * Xe cấp cứu / cứu hoả lao NGƯỢC CHIỀU tốc độ cao (Phase 1–2 Casual, mọi pha Endless).
+ * Sinh cách người chơi (tốc độ mình + SPEED) × WARN_SEC để luôn đủ thời gian né sau khi nghe còi + thấy biển cảnh báo.
+ */
+export const EMERGENCY = {
+  FIRST_SEC: 22,
+  INTERVAL_MIN: 16,
+  INTERVAL_MAX: 28,
+  /** Tốc độ xe ưu tiên lao về phía người chơi (m/s) */
+  SPEED: 20,
+  /** Thời gian từ lúc cảnh báo tới lúc xe tới chỗ người chơi (giây) */
+  WARN_SEC: 2.0,
+  /** Tỉ lệ xe cứu hoả (còn lại là cấp cứu) */
+  FIRE_CHANCE: 0.4,
+  /** Không có làn sạch để sinh thì thử lại sau (giây) */
+  RETRY_SEC: 2,
+} as const;
+
+/** Easter egg huy hiệu OU (chỉ chế độ Thường) */
+export const EASTER_EGG = {
+  /** Số huy hiệu mỗi ván và thời điểm (giây chơi) huy hiệu xuất hiện phía trước */
+  BADGE_TIMES: [16, 41, 68, 104, 142],
+  /** Huy hiệu hiện ở khoảng cách (giây chạy) phía trước người chơi */
+  BADGE_AHEAD_SEC: 3.2,
+  /** Tỉ lệ huy hiệu treo cao (phải nhảy mới lấy được) */
+  HIGH_CHANCE: 0.45,
+  GROUND_Y: 0.9,
+  HIGH_Y: 2.3,
+  /** Bán kính nhặt (m) */
+  PICK_RADIUS: 1.0,
+  /** Đã mở easter egg: tỉ lệ ván Thường gặp mưa ngập */
+  FLOOD_CHANCE: 0.33,
+  /** Nước dâng lên tới mức này (m) trong FLOOD_RISE_SEC giây */
+  FLOOD_LEVEL: 0.13,
+  FLOOD_RISE_SEC: 7,
 } as const;
 
 /** Xe cộ qua lại ở phố xuất phát (cảnh menu, chỉ trang trí) */
@@ -897,8 +986,12 @@ export const DROP = {
 
 /** Chế độ Endless: vòng = Truy đuổi 60s + Áp sát 30s */
 export const ENDLESS = {
+  /** Thời lượng mỗi pha; hết giờ thì pha chỉ đổi khi người chơi tới giữa đoạn đường trống chuyển pha */
   CHASE_SEC: 60,
   CLOSE_SEC: 30,
+  /** Đoạn đường trống chuyển pha: dài ít nhất BREATHER_MIN_LEN m hoặc BREATHER_SEC giây chạy */
+  BREATHER_MIN_LEN: 120,
+  BREATHER_SEC: 4.5,
   SPEED_BASE: 18,
   SPEED_STEP: 2,
   SPEED_CAP: 44,

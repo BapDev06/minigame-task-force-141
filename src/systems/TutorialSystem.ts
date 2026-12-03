@@ -139,8 +139,8 @@ export class TutorialSystem {
       this.lessonIndex = idx;
       const l = LESSONS[idx];
       this.overlay.setLesson(`BÀI ${idx + 1}/${LESSONS.length} · ${l.title}`, l.text);
-    } else if (this.lessonIndex === LESSONS.length - 1 && idx < 0 && id !== null) {
-      // Qua hết bài cuối → hoàn thành
+    } else if (this.lessonIndex === LESSONS.length - 1 && id !== null && id !== LESSONS[this.lessonIndex].segmentId) {
+      // Qua hết bài cuối (sang đoạn đệm phía sau, dù có làm theo hay không) → hoàn thành
       this._done = true;
       this.release();
       this.scale = 1;

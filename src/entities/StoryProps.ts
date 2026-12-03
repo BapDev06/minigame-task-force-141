@@ -139,9 +139,65 @@ export function animateDog(dog: THREE.Object3D, t: number, speed: number): void 
   if (tail) tail.rotation.z = Math.sin(t * 10) * 0.35;
 }
 
-/** Balo sinh viên */
+const peeAxis = new THREE.Vector3();
+const peeQ = new THREE.Quaternion();
+const peeQ2 = new THREE.Quaternion();
+
+/**
+ * Chó đứng 3 chân "đánh dấu lãnh thổ": đứng yên, nhấc chân sau TRÁI dạng ngang ra (amount 0..1).
+ * Trả vị trí bàn chân nhấc (thế giới) để phun tia nước. Gọi mỗi khung hình thay cho animateDog.
+ */
+export function poseDogPee(dog: THREE.Object3D, t: number, amount: number, out: THREE.Vector3): THREE.Vector3 {
+  animateDog(dog, t, 0);
+  const rig = dog.userData.dogRig as DogRig | undefined;
+  if (!rig) {
+    // Chó dựng bằng khối: chân sau trái là leg2 (chó nhìn -Z, bên trái là -X)
+    const leg = dog.getObjectByName('leg2');
+    if (leg) {
+      leg.rotation.z = -1.1 * amount;
+      leg.getWorldPosition(out);
+    } else dog.getWorldPosition(out);
+    return out;
+  }
+  const thigh = dog.getObjectByName('thigh.L');
+  const model = dog.children[0];
+  if (!thigh?.parent || !model) return dog.getWorldPosition(out);
+  // Mixer ghi đè xương mỗi khung (clip Idle) → xoay thêm quanh trục dọc thân chó (trục +Z của model)
+  model.getWorldQuaternion(peeQ);
+  peeAxis.set(0, 0, 1).applyQuaternion(peeQ);
+  thigh.parent.getWorldQuaternion(peeQ2).invert();
+  peeAxis.applyQuaternion(peeQ2).normalize();
+  peeQ.setFromAxisAngle(peeAxis, 1.25 * amount);
+  thigh.quaternion.premultiply(peeQ);
+  thigh.updateMatrixWorld(true);
+  const paw = dog.getObjectByName('hpaw.L') ?? thigh;
+  return paw.getWorldPosition(out);
+}
+
+/** Tên phụ kiện balo OU đeo sẵn sau lưng model fox_sinhvien (ẩn khi bị giật, hiện lại khi được trả) */
+export const WORN_BACKPACK_NODE = 'ACC_BaloOU';
+
+/**
+ * Balo sinh viên rời (món đồ bị giật): model public/models/item_balo_ou.glb, chuẩn hoá cao ~0,4 m, tâm ở gốc.
+ * Thiếu file thì dựng khối hộp màu `color`.
+ */
 export function makeBackpack(color = 0x2563eb): THREE.Group {
   const g = new THREE.Group();
+  const gltf = AnimationLibrary.getInstance().getModel('item_balo_ou');
+  if (gltf) {
+    const model = gltf.scene.clone(true);
+    const bb = new THREE.Box3().setFromObject(model);
+    const size = bb.getSize(new THREE.Vector3());
+    const k = 0.4 / Math.max(0.001, size.y);
+    model.scale.multiplyScalar(k);
+    const c = bb.getCenter(new THREE.Vector3()).multiplyScalar(k);
+    model.position.sub(c);
+    model.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) o.castShadow = true;
+    });
+    g.add(model);
+    return g;
+  }
   g.add(mesh(new THREE.BoxGeometry(0.3, 0.38, 0.16), lam(color), 0, 0, 0));
   g.add(mesh(new THREE.BoxGeometry(0.24, 0.16, 0.06), lam(0x1e3a8a), 0, -0.08, 0.1));
   for (const s of [-1, 1]) g.add(mesh(new THREE.BoxGeometry(0.04, 0.34, 0.03), lam(0x111827), s * 0.09, 0.02, -0.09));
@@ -224,49 +280,6 @@ export function makeLaptop(): THREE.Group {
   return g;
 }
 
-/** Đồn công an phường ven đường: tường vàng, biển đỏ, cờ đỏ sao vàng, đèn cổng */
-export function makePoliceStation(): THREE.Group {
-  const g = new THREE.Group();
-  const wall = lam(0xf1c40f);
-  g.add(mesh(new THREE.BoxGeometry(7, 4.2, 6), wall, 0, 2.1, 0));
-  g.add(mesh(new THREE.BoxGeometry(7.4, 0.3, 6.4), lam(0x9a3412), 0, 4.35, 0));
-  // Cửa ra vào sáng đèn hướng ra đường (-X)
-  g.add(mesh(new THREE.BoxGeometry(0.06, 2.2, 1.8), new THREE.MeshBasicMaterial({ color: 0xfff1c2, toneMapped: false }), -3.52, 1.1, 0));
-  for (const z of [-2, 2]) g.add(mesh(new THREE.BoxGeometry(0.06, 1.1, 1.2), new THREE.MeshBasicMaterial({ color: 0xffe9a8, toneMapped: false }), -3.52, 2.6, z));
-  const signTex = canvasTex(512, 128, (c) => {
-    c.fillStyle = '#b91c1c';
-    c.fillRect(0, 0, 512, 128);
-    c.fillStyle = '#fde047';
-    c.font = 'bold 54px "Anton SC", Impact, sans-serif';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText('CÔNG AN PHƯỜNG', 256, 66);
-  });
-  const sign = mesh(new THREE.PlaneGeometry(5, 1.2), new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false }), -3.55, 3.55, 0);
-  sign.rotation.y = -Math.PI / 2;
-  g.add(sign);
-  // Cột cờ + cờ đỏ sao vàng
-  g.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 6, 6), lam(0xd1d5db), -3.2, 3, 3.6));
-  const flagTex = canvasTex(150, 100, (c) => {
-    c.fillStyle = '#da251d';
-    c.fillRect(0, 0, 150, 100);
-    c.fillStyle = '#ffcd00';
-    c.beginPath();
-    for (let i = 0; i < 10; i++) {
-      const r = i % 2 === 0 ? 30 : 12;
-      const a = -Math.PI / 2 + (i * Math.PI) / 5;
-      c.lineTo(75 + Math.cos(a) * r, 50 + Math.sin(a) * r);
-    }
-    c.fill();
-  });
-  const flag = mesh(new THREE.PlaneGeometry(1.2, 0.8), new THREE.MeshBasicMaterial({ map: flagTex, side: THREE.DoubleSide }), -3.2, 5.5, 3.0);
-  flag.rotation.y = Math.PI / 2;
-  flag.name = 'flag';
-  g.add(flag);
-  g.add(glowSprite(0xfff1c2, 2.5, -3.6, 1.2, 0, 0.5));
-  return g;
-}
-
 /** Voucher giảm giá gian hàng MPC */
 export function makeVoucher(): THREE.Mesh {
   const tex = canvasTex(256, 128, (c) => {
@@ -285,6 +298,8 @@ export function makeVoucher(): THREE.Mesh {
     c.fillText(VOUCHER_BADGE, 128, 98, 232);
   });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.21), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false }));
+  // Xoay quanh trục đứng TRƯỚC rồi mới lật X: rotation.x = -PI/2 luôn nằm phẳng trên đất dù quay Y bao nhiêu
+  m.rotation.order = 'YXZ';
   return m;
 }
 

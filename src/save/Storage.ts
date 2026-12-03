@@ -4,6 +4,9 @@ export type GraphicsQuality = 'low' | 'medium' | 'high';
 
 export interface SaveSettings {
   muted: boolean;
+  /** Âm lượng hiệu ứng / nhạc (0..1) */
+  sfxVolume: number;
+  musicVolume: number;
   vibrate: boolean;
   quality: GraphicsQuality;
   /** Bóng đổ động */
@@ -38,6 +41,8 @@ export interface SaveData {
   bestDistance: number;
   csgtIntroSeen: boolean;
   tutorialSeen: boolean;
+  /** Easter egg: đã gom đủ 5 huy hiệu OU 1 lần → các ván Thường sau có thể gặp mưa ngập (kết Nhà Bè) */
+  floodEnding: boolean;
   /** Đã mở trang CLB → mỗi ván được 1 lần hồi sinh miễn phí */
   clubPerk: boolean;
   /** Đã hiện lời mời CLB (chỉ mời 1 lần) */
@@ -53,14 +58,6 @@ export interface SaveData {
   achievementsClaimed: string[];
 }
 
-function isTouchDevice(): boolean {
-  try {
-    return window.matchMedia?.('(pointer: coarse)').matches ?? false;
-  } catch {
-    return false;
-  }
-}
-
 function defaultSave(): SaveData {
   return {
     version: STORAGE_KEYS.SAVE_VERSION,
@@ -70,11 +67,13 @@ function defaultSave(): SaveData {
     bestDistance: 0,
     csgtIntroSeen: false,
     tutorialSeen: false,
+    floodEnding: false,
     clubPerk: false,
     clubPromptShown: false,
     playCount: 0,
     // Điện thoại (cảm ứng): mặc định tắt bóng đổ để giữ 60fps; máy tính bật sẵn
-    settings: { muted: false, vibrate: true, quality: 'medium', shadows: !isTouchDevice(), bloom: true, dof: false, autoPlay: false },
+    // Mặc định đồ họa THẤP cho mọi máy (mượt trước, ai máy khoẻ tự nâng trong Cài đặt)
+    settings: { muted: false, sfxVolume: 0.8, musicVolume: 0.7, vibrate: true, quality: 'low', shadows: false, bloom: false, dof: false, autoPlay: false },
     profile: { playerId: '', name: '' },
     bestOverall: { score: 0, mode: '' },
     stats: {},
@@ -90,6 +89,10 @@ function readRaw(key: string): string | null {
   } catch {
     return null;
   }
+}
+
+function vol(v: unknown, fallback: number): number {
+  return typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : fallback;
 }
 
 function safeInt(value: unknown, min = 0, max = Number.MAX_SAFE_INTEGER): number {
@@ -115,6 +118,7 @@ function sanitize(raw: Partial<SaveData>): SaveData {
   const d = defaultSave();
   const up = (raw.upgrades ?? {}) as Partial<Record<BuffType, number>>;
   const st = (raw.settings ?? {}) as Partial<SaveSettings>;
+  const legacy = typeof st.sfxVolume !== 'number';
   return {
     version: STORAGE_KEYS.SAVE_VERSION,
     wallet: safeInt(raw.wallet),
@@ -128,15 +132,19 @@ function sanitize(raw: Partial<SaveData>): SaveData {
     bestDistance: safeInt(raw.bestDistance),
     csgtIntroSeen: raw.csgtIntroSeen === true,
     tutorialSeen: raw.tutorialSeen === true,
+    floodEnding: raw.floodEnding === true,
     clubPerk: raw.clubPerk === true,
     clubPromptShown: raw.clubPromptShown === true,
     playCount: safeInt(raw.playCount),
     settings: {
       muted: st.muted === true,
+      sfxVolume: vol(st.sfxVolume, d.settings.sfxVolume),
+      musicVolume: vol(st.musicVolume, d.settings.musicVolume),
       vibrate: st.vibrate !== false,
-      quality: st.quality === 'low' || st.quality === 'medium' || st.quality === 'high' ? st.quality : d.settings.quality,
-      shadows: typeof st.shadows === 'boolean' ? st.shadows : d.settings.shadows,
-      bloom: typeof st.bloom === 'boolean' ? st.bloom : d.settings.bloom,
+      // Bản lưu cũ (chưa có âm lượng): chuyển 1 lần sang đồ họa THẤP mặc định
+      quality: !legacy && (st.quality === 'low' || st.quality === 'medium' || st.quality === 'high') ? st.quality : d.settings.quality,
+      shadows: !legacy && typeof st.shadows === 'boolean' ? st.shadows : d.settings.shadows,
+      bloom: !legacy && typeof st.bloom === 'boolean' ? st.bloom : d.settings.bloom,
       dof: typeof st.dof === 'boolean' ? st.dof : d.settings.dof,
       autoPlay: st.autoPlay === true,
     },
@@ -262,6 +270,15 @@ export const Storage = {
 
   hasSeenCsgtIntro(): boolean {
     return load().csgtIntroSeen;
+  },
+
+  hasFloodEnding(): boolean {
+    return load().floodEnding;
+  },
+
+  unlockFloodEnding(): void {
+    load().floodEnding = true;
+    persist();
   },
 
   markCsgtIntroSeen(): void {

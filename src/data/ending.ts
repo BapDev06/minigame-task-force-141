@@ -38,6 +38,8 @@ export const ENDING_LINES = {
   finalHit: { speaker: 'CSHS Tổ 141', text: 'Nhát cuối — dừng xe lại!' },
   thiefCrash: { speaker: 'Tên cướp', text: 'Áaa — mất lái rồi!!' },
   snackStudent: { speaker: 'Sinh viên ĐH Mở', text: 'Ơ kìa!! Cuốn bánh tráng của tui... mới cắn có một miếng!' },
+  /** Kết ngập nước: cướp trượt trên nước đâm cột điện */
+  poleHit: { speaker: 'Tên cướp', text: 'Trượt nước... ôm luôn cột điện... sao ở đâu mà nhiều thế...' },
   slideBlock: { text: 'Bẻ lái trượt ngang — chặn đầu!' },
   arrest: { title: 'BẮT GỌN!', speaker: 'CSHS Tổ 141', text: 'Nằm im! Cảnh sát đây — anh đã bị bắt!' },
   /** Cậu Vàng (chó bị cướp) thoát ra và "trả đũa" tên cướp */

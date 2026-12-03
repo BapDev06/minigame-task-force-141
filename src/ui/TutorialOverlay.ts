@@ -13,7 +13,7 @@ export class TutorialOverlay {
   private readonly praiseEl: HTMLDivElement;
   private praiseTimer = 0;
 
-  constructor(container: HTMLElement) {
+  constructor(container: HTMLElement, onSkip: () => void) {
     this.root = el('div', 'tut-overlay hidden');
     const card = el('div', 'tut-card');
     this.lessonTitle = el('div', 'tut-card-title');
@@ -24,7 +24,15 @@ export class TutorialOverlay {
     this.promptText = el('div', 'tut-prompt-text');
     this.prompt.append(this.arrow, this.promptText);
     this.praiseEl = el('div', 'tut-praise hidden', 'CHUẨN!');
-    this.root.append(card, this.prompt, this.praiseEl);
+    const skip = el('button', 'tut-skip', 'BỎ QUA ›');
+    skip.type = 'button';
+    // Không để chạm vào nút lọt xuống thành thao tác vuốt / chạm của game
+    for (const ev of ['pointerdown', 'touchstart', 'mousedown'] as const) skip.addEventListener(ev, (e) => e.stopPropagation());
+    skip.addEventListener('click', (e) => {
+      e.stopPropagation();
+      onSkip();
+    });
+    this.root.append(card, this.prompt, this.praiseEl, skip);
     container.appendChild(this.root);
   }
 
