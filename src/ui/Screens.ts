@@ -3,7 +3,8 @@ import { Storage, type SaveSettings } from '../save/Storage';
 import { LeaderboardApi } from '../services/LeaderboardApi';
 import type { RunSummary } from '../systems/ScoreSystem';
 import type { GameMode } from '../systems/UpgradeSystem';
-import { el, vnd } from './kit';
+import { el } from './kit';
+import { drawShareCard } from './ShareCard';
 import { MainMenu } from './MainMenu';
 import { Modal } from './Modal';
 import {
@@ -28,6 +29,8 @@ export interface ScreensCallbacks {
   onPause: () => void;
   onResume: () => void;
   onQuitFromPause: () => void;
+  /** Render 1 khung hình cảnh 3D rồi trả canvas WebGL (cho ảnh chia sẻ) */
+  captureScene?: () => HTMLCanvasElement | null;
 }
 
 /**
@@ -176,31 +179,14 @@ export class Screens {
     const s = this.lastSummary;
     const o = this.lastOpts;
     if (!s || !o) return;
-    const canvas = document.createElement('canvas');
-    canvas.width = 800;
-    canvas.height = 420;
-    const g = canvas.getContext('2d');
-    if (!g) return;
-    const grad = g.createLinearGradient(0, 0, 800, 420);
-    grad.addColorStop(0, '#7f1d1d');
-    grad.addColorStop(1, '#111827');
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 800, 420);
-    g.strokeStyle = '#ffcd00';
-    g.lineWidth = 6;
-    g.strokeRect(16, 16, 768, 388);
-    g.fillStyle = '#ffcd00';
-    g.font = 'bold 46px "Anton SC", Impact, sans-serif';
-    g.fillText('CHIẾN DỊCH 141', 46, 86);
-    g.fillStyle = '#fff';
-    g.font = 'bold 26px sans-serif';
-    const mode = o.mode === 'endless' ? `ENDLESS · VÒNG ${o.loopReached}` : s.won ? `THƯỜNG · BẮT GỌN ${'★'.repeat(s.stars)}` : 'THƯỜNG';
-    g.fillText(`${Storage.getProfile().name || 'Cán bộ 141'} — ${mode}`, 46, 130);
-    g.font = 'bold 96px "Anton SC", Impact, sans-serif';
-    g.fillText(s.finalScore.toLocaleString('vi-VN'), 46, 250);
-    g.font = 'bold 28px sans-serif';
-    g.fillStyle = '#fde68a';
-    g.fillText(`${s.distance.toLocaleString('vi-VN')} m · Thu hồi ${vnd(s.moneyEarned)}`, 46, 320);
+    const mode = o.mode === 'endless' ? `ENDLESS · VÒNG ${o.loopReached}` : s.won ? 'THƯỜNG · BẮT GỌN' : 'THƯỜNG';
+    // Chụp cảnh 3D cuối ván ngay sau khi render (cùng 1 lượt JS nên ảnh WebGL còn nguyên)
+    const canvas = drawShareCard({
+      summary: s,
+      playerName: Storage.getProfile().name || 'Cán bộ 141',
+      modeLabel: mode,
+      scene: this.cb.captureScene?.() ?? null,
+    });
     const text = `Chiến Dịch 141 (${mode}) — ${s.finalScore.toLocaleString('vi-VN')} điểm!`;
     try {
       const blob = await new Promise<Blob | null>((res) => canvas.toBlob(res, 'image/png'));

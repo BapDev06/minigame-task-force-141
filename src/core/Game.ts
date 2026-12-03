@@ -456,6 +456,10 @@ export class Game {
         this.loop.resume();
         this.showMenu();
       },
+      captureScene: () => {
+        this.graphics.render();
+        return this.renderer.domElement;
+      },
     });
 
     if (this.isDebug) {
