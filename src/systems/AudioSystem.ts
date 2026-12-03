@@ -248,6 +248,17 @@ export class AudioSystem {
     this.playNoise(0.5, 0.22, 'bandpass', 1800, 600, 2);
   }
 
+  /** Tên cướp bắn 1 loạt 3 phát */
+  playGunshot(): void {
+    if (this.playFile('gunshot')) return;
+    for (let i = 0; i < 3; i++) {
+      setTimeout(() => {
+        this.playNoise(0.09, 0.42, 'bandpass', 2600, 700, 1.1);
+        this.playTone(140, 'square', 0.05, 0.16, 60);
+      }, i * 95);
+    }
+  }
+
   playCrash(): void {
     if (this.playFile('crash')) return;
     this.playTone(160, 'sawtooth', 0.38, 0.32, 42);

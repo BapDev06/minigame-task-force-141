@@ -50,6 +50,7 @@ Game tự **quét thư mục `src/assets/audio/` lúc build**. Thả file đúng
 | `thunder.mp3` | — | Sấm sét | Tiếng sấm rền 1,5–3s |
 | `baton_hit.mp3` | — | Gậy baton đánh trúng tên cướp (Phase 3, mỗi lần chạm) | 0,1–0,25s, tiếng "bốp" đanh gọn |
 | `screech.mp3` | — | Lốp xe rít khi trượt ngang ở cảnh kết | 1–2s, rít cao rồi tắt dần |
+| `gunshot.mp3` | — | Tên cướp bắn 1 loạt súng ngắn (Phase 2) | 0,3–0,5s, 3 phát nổ đanh liên tiếp |
 
 ## Lồng tiếng (`src/assets/audio/voice/`)
 

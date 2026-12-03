@@ -579,6 +579,26 @@ export class SegmentManager {
     this.looseObstacles.push(obs);
   }
 
+  /**
+   * Làn đang có vật cản (kể cả xe ngã tư / người đi bộ đang chờ lao ra, xe mất lái đang trượt tới)
+   * trong khoảng z từ zNear (gần người chơi) tới zFar (xa phía trước). Xe mất lái tính mọi khoảng cách phía trước.
+   */
+  busyLanes(zNear: number, zFar: number): boolean[] {
+    const out = [false, false, false];
+    for (const obs of this.activeObstacles) {
+      if (obs.pushedAside || obs.spec.avoid === 'none' || !obs.group.visible) continue;
+      const half = obs.spec.length / 2 + 3;
+      const ahead = obs.worldZ - half < zNear;
+      if (!ahead) continue;
+      if (obs.type !== 'wreck' && obs.worldZ + half < zFar) continue;
+      if (obs.enter) {
+        // Xe / người từ đường ngang: chặn từ lề phía đó tới làn dừng
+        for (const l of [0, 1, 2] as LaneIndex[]) if (obs.enter === 'left' ? l <= obs.lanes[0] : l >= obs.lanes[0]) out[l] = true;
+      } else for (const l of obs.lanes) out[l] = true;
+    }
+    return out;
+  }
+
   /** Đồ cướp hất xuống đường (thùng phi lăn / bao cát) ở pha ném */
   spawnThrownObstacle(type: ObstacleType, lane: LaneIndex, worldZ: number, roll = 0): void {
     const obs = this.acquireObstacle(type, 1);

@@ -1303,6 +1303,13 @@ export class Game {
           else this.audio.playThrow();
         },
         groundAt: (x, z) => this.segments.groundHeightAt(x, z),
+        busyLanes: (zNear, zFar) => this.segments.busyLanes(zNear, zFar),
+        onFire: (type, x, z) => {
+          if (type !== 'gun') return;
+          // Chớp lửa đầu nòng ở xe cướp
+          this.audio.playGunshot();
+          this.fx.sparks(x, 1.3, z + 0.8, 12, 1, 0xffe08a);
+        },
         dropObstacle: (type, lane, z) =>
           type === 'barrel'
             ? this.segments.spawnThrownObstacle('rollingBarrel', lane, z, PHASE_2.BARREL_ROLL_SPEED)

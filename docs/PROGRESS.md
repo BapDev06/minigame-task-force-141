@@ -386,3 +386,8 @@ Hai bên cùng làm Phase 7. Nền giữ bản của nhánh này (đã có đủ
 - Cảnh nền thắng: máy quay đứng phía trước lệch lề trái nhìn về quầy MPC, CSHS quay về phía máy — cướp + chi viện ở xa phía sau, không còn che.
 
 **Cần test máy thật**: độ khó Phase 2 mới (có thể quá dày ở 25s cuối).
+
+### Đợt 10: Đảm bảo đường né, vạch ngắm, súng (2026-12-03)
+- Đợt ném xét vật cản map (vật chui, xe ngã tư / người đi bộ đang chờ, xe mất lái, cột đổ) trong vùng từ trước mũi xe tới quá xe cướp 35 m (`SegmentManager.busyLanes`): có 1 làn bận → chỉ ném 1 món vào làn trống, còn ≥ 1 làn sạch; ≥ 2 làn bận → hoãn 0,4s rồi thử lại. Sự kiện đường phố cũng chỉ xảy ra khi làn thoát không có vật cản map.
+- Phóng lợn: dải đỏ mờ nhấp nháy trên mặt đường dọc làn bị ngắm, từ lúc ngắm tới khi bay qua.
+- Súng mới (`gun`): cướp ngắm 0,8s (tia laser đỏ mảnh nháy nhanh), bắn loạt 3 viên vạch sáng thẳng dọc 1 làn (70 m/s tương đối), chớp lửa đầu nòng + âm `sfx/gunshot` (có âm tổng hợp dự phòng). Phải đổi làn.

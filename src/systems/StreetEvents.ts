@@ -35,9 +35,12 @@ export class StreetEvents {
     this.timer = rng.range(PHASE_2.WRECK_INTERVAL_MIN, PHASE_2.WRECK_INTERVAL_MAX);
     const lead = Math.max(14, speed) * PHASE_2.WRECK_LEAD_SEC;
 
+    // Vật cản map quanh chỗ sự kiện: phải chừa được ≥ 1 làn sạch
+    const busy = segments.busyLanes(playerZ - lead + 30, playerZ - lead - 30);
     if (rng.next() < PHASE_2.STREET_CROSSER_CHANCE) {
       // Người bước ra làn sát lề phía mình (ưu tiên làn người chơi đang đứng nếu đó là làn lề)
       const lane: LaneIndex = playerLane === 1 ? (rng.next() < 0.5 ? 0 : 2) : playerLane;
+      if (busy.filter((b, l) => !b && l !== lane).length === 0) return null;
       segments.spawnCrosser(lane, playerZ - lead, lane === 0 ? 'left' : 'right');
       return { kind: 'crosser', lanes: [lane], z: playerZ - lead };
     }
@@ -47,7 +50,11 @@ export class StreetEvents {
       [0, 1],
       [1, 2],
     ];
-    const lanes = rng.pick(pairs.filter((p) => p.includes(playerLane)));
+    // Làn còn lại (không bị xe chặn) phải sạch vật cản map
+    const ok = pairs.filter((p) => !busy[([0, 1, 2] as LaneIndex[]).find((l) => !p.includes(l)) ?? 0]);
+    if (ok.length === 0) return null;
+    const mine = ok.filter((p) => p.includes(playerLane));
+    const lanes = rng.pick(mine.length > 0 ? mine : ok);
     const z = playerZ - lead;
     segments.spawnDynamicObstacle('wreck', lanes, z, false, -1, 0, true);
     const travel = PHASE_2.WRECK_ONCOMING_SPEED * (PHASE_2.WRECK_DRIVE_SEC + PHASE_2.WRECK_SPIN_SEC / 4);

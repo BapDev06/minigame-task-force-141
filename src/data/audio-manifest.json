@@ -150,6 +150,10 @@
     "screech": {
       "desc": "Lốp xe rít khi trượt ngang ở cảnh kết",
       "hint": "1–2s, rít cao rồi tắt dần"
+    },
+    "gunshot": {
+      "desc": "Tên cướp bắn 1 loạt súng ngắn (Phase 2)",
+      "hint": "0,3–0,5s, 3 phát nổ đanh liên tiếp"
     }
   },
   "voice": {

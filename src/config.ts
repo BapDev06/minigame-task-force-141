@@ -123,6 +123,12 @@ export const PHASE_2 = {
   /** Súng phóng lựu: đạn bay chậm từ đúng vị trí xe cướp về phía người chơi (tốc độ tương đối m/s) */
   /** Phóng lợn lao rất nhanh; bù lại cướp ngắm lâu hơn (biển cảnh báo nháy 3 lần trước) */
   ROCKET_REL_SPEED: 42,
+  /** Súng: loạt 3 viên bay thẳng dọc 1 làn, có tia laser ngắm báo trước */
+  GUN_REL_SPEED: 70,
+  GUN_WINDUP_SEC: 0.8,
+  GUN_Y: 1.15,
+  /** Khoảng cách giữa các viên trong loạt (m) */
+  GUN_SPACING: 2.2,
   ROCKET_WINDUP_SEC: 0.9,
   ROCKET_Y: 1.0,
   ROCKET_HALF_WIDTH: 0.45,
