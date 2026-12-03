@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BUFF, PLAYER, type BuffType, type ObstacleType } from '../config';
+import { BUFF, type BuffType, type ObstacleType } from '../config';
 import { AnimationLibrary } from '../characters/AnimationLibrary';
 import { CharacterFactory, type CharacterInstance } from '../characters/CharacterFactory';
 import type { EventBus } from '../core/EventBus';
@@ -18,6 +18,8 @@ export interface BuffHudState {
   vacuumTotal: number;
   doubleRemaining: number;
   doubleTotal: number;
+  expRemaining: number;
+  expTotal: number;
 }
 
 type EscortState = 'off' | 'arrive' | 'ride' | 'leave';
@@ -70,13 +72,16 @@ export class BuffSystem {
   private cscdScheduledCount = 0;
   private vacuumScheduledCount = 0;
   private lastDoubleSlotSec = -999;
+  private expRemaining = 0;
+  private expTotal: number = BUFF.EXP_BASE_DURATION;
+  private lastExpSlotSec = -999;
+  private expScheduledCount = 0;
   private doubleScheduledCount = 0;
 
   // Hình ảnh đi kèm
   private readonly csgtEscorts: Escort[] = [];
   private readonly cscdEscort: Escort;
   private readonly riotShield: THREE.Group;
-  private readonly vacuumRig = new THREE.Group();
   private readonly disposables: { geos: THREE.BufferGeometry[]; mats: THREE.Material[]; texs: THREE.Texture[] } = {
     geos: [],
     mats: [],
@@ -96,8 +101,6 @@ export class BuffSystem {
     this.cscdEscort = this.makeEscort('cscd', 1);
     this.riotShield = this.buildRiotShield();
     this.cscdEscort.root.add(this.riotShield);
-    this.buildVacuumRig();
-    this.group.add(this.vacuumRig);
 
     scene.add(this.group);
   }
@@ -117,13 +120,6 @@ export class BuffSystem {
       this.cscdEscort.char = CharacterFactory.create('cscd', true);
       this.cscdEscort.root.add(this.cscdEscort.char.root);
       this.cscdEscort.root.add(this.riotShield);
-    }
-    const vacGltf = lib.getModel('item_vacuum');
-    if (vacGltf) {
-      this.vacuumRig.clear();
-      const v = vacGltf.scene.clone(true);
-      v.scale.multiplyScalar(1.1);
-      this.vacuumRig.add(v);
     }
   }
 
@@ -156,6 +152,8 @@ export class BuffSystem {
   private buildRiotShield(): THREE.Group {
     const g = new THREE.Group();
     const body = new THREE.Group();
+    body.scale.setScalar(BUFF.CSCD_SHIELD_SCALE);
+    body.position.z = BUFF.CSCD_SHIELD_PULL_Z;
     g.add(body);
     const R = 1.6; // bán kính cong
     const H = 1.45; // chiều cao
@@ -287,22 +285,6 @@ export class BuffSystem {
     return g;
   }
 
-  private buildVacuumRig(): void {
-    const gltf = AnimationLibrary.getInstance().getModel('item_vacuum');
-    if (gltf) {
-      const v = gltf.scene.clone(true);
-      v.scale.multiplyScalar(1.1);
-      this.vacuumRig.add(v);
-    } else {
-      const geo = new THREE.CylinderGeometry(0.24, 0.32, 0.55, 10);
-      const mat = new THREE.MeshLambertMaterial({ color: 0x29e3f0, emissive: 0x29e3f0, emissiveIntensity: 0.6 });
-      this.vacuumRig.add(new THREE.Mesh(geo, mat));
-      this.disposables.geos.push(geo);
-      this.disposables.mats.push(mat);
-    }
-    this.vacuumRig.visible = false;
-  }
-
   get isCsgtActive(): boolean {
     return this.csgtRemaining > 0;
   }
@@ -323,7 +305,6 @@ export class BuffSystem {
     return this._hasShield;
   }
 
-  /** Máy hút bụi hút tiền — tạm ngưng trong lúc CSGT Dọn đường (bất tử không kèm hút tiền) */
   /** Đang nhân đôi tiền */
   get isDoubleActive(): boolean {
     return this.doubleRemaining > 0;
@@ -333,8 +314,14 @@ export class BuffSystem {
     return this.doubleRemaining > 0 ? BUFF.DOUBLE_MULTIPLIER : 1;
   }
 
+  /** Máy hút bụi hút tiền (chạy cả trong lúc CSGT Dọn đường) */
   get isVacuumActive(): boolean {
-    return this.vacuumRemaining > 0 && this.csgtRemaining <= 0;
+    return this.vacuumRemaining > 0;
+  }
+
+  /** Hệ số điểm (x2 EXP) */
+  get scoreMultiplier(): number {
+    return this.expRemaining > 0 ? BUFF.EXP_MULTIPLIER : 1;
   }
 
   get speedMultiplier(): number {
@@ -359,6 +346,8 @@ export class BuffSystem {
       vacuumTotal: this.vacuumTotal,
       doubleRemaining: this.doubleRemaining,
       doubleTotal: this.doubleTotal,
+      expRemaining: this.expRemaining,
+      expTotal: this.expTotal,
     };
   }
 
@@ -382,6 +371,11 @@ export class BuffSystem {
     if (slotEtaSec >= cscdDueAt) candidates.push({ type: 'cscd', overdue: slotEtaSec - cscdDueAt });
     const doubleDueAt = this.doubleScheduledCount === 0 ? BUFF.PITY.DOUBLE_FIRST_SEC : this.lastDoubleSlotSec + BUFF.PITY.DOUBLE_INTERVAL_SEC;
     if (slotEtaSec >= doubleDueAt) candidates.push({ type: 'double', overdue: slotEtaSec - doubleDueAt + 1 });
+    // x2 EXP chỉ có ở Endless
+    if (this.mode === 'endless') {
+      const expDueAt = this.expScheduledCount === 0 ? BUFF.PITY.EXP_FIRST_SEC : this.lastExpSlotSec + BUFF.PITY.EXP_INTERVAL_SEC;
+      if (slotEtaSec >= expDueAt) candidates.push({ type: 'exp', overdue: slotEtaSec - expDueAt + 2 });
+    }
     if (candidates.length === 0) return null;
 
     candidates.sort((a, b) => b.overdue - a.overdue);
@@ -395,6 +389,9 @@ export class BuffSystem {
     } else if (chosen === 'double') {
       this.doubleScheduledCount += 1;
       this.lastDoubleSlotSec = slotEtaSec;
+    } else if (chosen === 'exp') {
+      this.expScheduledCount += 1;
+      this.lastExpSlotSec = slotEtaSec;
     } else {
       this.vacuumScheduledCount += 1;
       this.lastVacuumSlotSec = slotEtaSec;
@@ -429,10 +426,15 @@ export class BuffSystem {
       return;
     }
 
+    if (type === 'exp') {
+      this.expRemaining = duration;
+      this.expTotal = duration;
+      return;
+    }
+
     if (type === 'vacuum') {
       this.vacuumRemaining = duration;
       this.vacuumTotal = duration;
-      this.vacuumRig.visible = true;
       return;
     }
 
@@ -506,13 +508,8 @@ export class BuffSystem {
     }
 
     if (this.doubleRemaining > 0) this.doubleRemaining = Math.max(0, this.doubleRemaining - dt);
-
-    // Máy hút bụi: tạm dừng đếm & ẩn trong lúc CSGT Dọn đường, hết CSGT thì chạy tiếp
-    if (this.vacuumRemaining > 0) {
-      const paused = this.csgtRemaining > 0;
-      if (!paused) this.vacuumRemaining = Math.max(0, this.vacuumRemaining - dt);
-      this.vacuumRig.visible = this.vacuumRemaining > 0 && !paused;
-    }
+    if (this.expRemaining > 0) this.expRemaining = Math.max(0, this.expRemaining - dt);
+    if (this.vacuumRemaining > 0) this.vacuumRemaining = Math.max(0, this.vacuumRemaining - dt);
 
     // Xe CSGT 2 bên
     for (const e of this.csgtEscorts) {
@@ -532,11 +529,6 @@ export class BuffSystem {
     this.playerBack += (wantBack - this.playerBack) * (1 - Math.exp(-6 * dt));
     if (this.cscdEscort.state !== 'off') {
       this.riotShield.children[0].position.y = Math.sin(this.animTime * 6) * 0.03;
-    }
-
-    if (this.vacuumRig.visible) {
-      // Gắn ở đầu xe (người chơi chạy về -Z), ngang tay lái
-      this.vacuumRig.position.set(playerX, playerY + BUFF.VACUUM_RIG_Y, playerZ - PLAYER.LENGTH / 2 - BUFF.VACUUM_RIG_FRONT);
     }
 
     CharacterFactory.tickSirens(this.animTime);
@@ -604,6 +596,9 @@ export class BuffSystem {
     this.doubleRemaining = 0;
     this.lastDoubleSlotSec = -999;
     this.doubleScheduledCount = 0;
+    this.expRemaining = 0;
+    this.lastExpSlotSec = -999;
+    this.expScheduledCount = 0;
     this.lastCsgtSlotSec = -999;
     this.lastCscdSlotSec = -999;
     this.lastVacuumSlotSec = -999;
@@ -617,7 +612,6 @@ export class BuffSystem {
     }
     this.riotShield.visible = true;
     this.riotShield.scale.setScalar(1);
-    this.vacuumRig.visible = false;
     this.playerBack = 0;
   }
 

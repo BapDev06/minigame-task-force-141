@@ -289,6 +289,10 @@ export class Game {
           this.handleBuffCollect('double');
           return;
         }
+        if (e.code === 'KeyE') {
+          this.handleBuffCollect('exp');
+          return;
+        }
       }
     }
 
@@ -1145,7 +1149,7 @@ export class Game {
    */
   private offerReviveOrFinish(): void {
     const url = clubUrl() || (this.isDebug ? 'https://example.com' : '');
-    const kind = !url || this.reviveUsed || this.autoRun ? null : Storage.hasClubPerk() ? 'perk' : !Storage.hasShownClubPrompt() ? 'club-invite' : null;
+    const kind = !url || this.reviveUsed || this.autoRun ? null : Storage.hasClubPerk() ? 'perk' : 'club-invite'; // chưa ghé CLB: lần ngã nào cũng mời, tới khi bấm mở trang
     if (!kind) {
       this.audio.playLose();
       this.finishRun('crash', 0);
@@ -1455,6 +1459,7 @@ export class Game {
     this.player.setBlinking(this.buffs.isPlayerBlinking, this.blinkClock);
 
     // 4. Quãng đường, đường vô tận, segment, cột điện đổ & tên cướp
+    this.score.setScoreMultiplier(this.buffs.scoreMultiplier);
     this.score.addDistance(this.speed * dt);
     this.road.update(this.player.z);
     this.crowd.update(dt, this.player.z, this.road, this.rng);

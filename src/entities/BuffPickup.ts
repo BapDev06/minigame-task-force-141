@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { BUFF, COLORS, type BuffType } from '../config';
-import { AnimationLibrary } from '../characters/AnimationLibrary';
 import { BUFF_COLORS, iconDataUrl } from '../ui/icons';
 
 /**
@@ -13,6 +12,7 @@ export class BuffPickupAssets {
     cscd: BuffPickupAssets.makeIconMaterial('cscd'),
     vacuum: BuffPickupAssets.makeIconMaterial('vacuum'),
     double: BuffPickupAssets.makeIconMaterial('double'),
+    exp: BuffPickupAssets.makeIconMaterial('exp'),
   };
 
   /** Vòng sáng xanh lá nhạt (viền buff) */
@@ -129,7 +129,6 @@ export class BuffPickup {
   private readonly ringMesh: THREE.Mesh;
   private readonly iconSprite: THREE.Sprite;
   private readonly halo: THREE.Sprite;
-  private vacuumModel: THREE.Object3D | null = null;
   private baseY: number = BUFF.PICKUP_Y;
 
   type: BuffType = 'cscd';
@@ -178,18 +177,6 @@ export class BuffPickup {
       this.iconMesh.geometry = assets.vacuumGeo;
       this.iconMesh.material = assets.vacuumMat;
     }
-    // Máy hút bụi: dùng model item_vacuum.glb nếu có
-    if (type === 'vacuum' && !this.vacuumModel) {
-      const gltf = AnimationLibrary.getInstance().getModel('item_vacuum');
-      if (gltf) {
-        this.vacuumModel = gltf.scene.clone(true);
-        this.vacuumModel.userData.shared = true;
-        this.vacuumModel.scale.multiplyScalar(1.25);
-        this.vacuumModel.position.set(0, -0.3, 0);
-        this.group.add(this.vacuumModel);
-      }
-    }
-    if (this.vacuumModel) this.vacuumModel.visible = false;
     this.iconMesh.visible = false;
     this.iconSprite.material = assets.iconMats[type];
     const ringMat = this.ringMesh.material as THREE.MeshStandardMaterial;
@@ -220,7 +207,6 @@ export class BuffPickup {
     this.halo.scale.set(h, h, 1);
     this.ringMesh.rotation.z = time * 1.5;
     this.group.position.y = this.baseY + Math.sin(time * 4 + this.phaseOffset) * 0.16;
-    if (this.vacuumModel?.visible) this.vacuumModel.rotation.y = time * 2.6 + this.phaseOffset;
   }
 
 

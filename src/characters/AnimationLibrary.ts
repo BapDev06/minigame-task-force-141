@@ -19,7 +19,6 @@ export const MODEL_FILES = {
   bike_cscd: 'bike_cscd.glb',
   bike_xeso: 'bike_xeso.glb',
   cash_stacks: 'cash_stacks.glb',
-  item_vacuum: 'item_vacuum.glb',
   mpc_booth: 'mpc_booth.glb',
   mrgold: 'mrgold.glb',
   item_balo_ou: 'item_balo_ou.glb',
