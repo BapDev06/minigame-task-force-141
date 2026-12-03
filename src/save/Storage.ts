@@ -38,6 +38,8 @@ export interface SaveData {
   bestDistance: number;
   csgtIntroSeen: boolean;
   tutorialSeen: boolean;
+  /** Easter egg: đã gom đủ 5 huy hiệu OU 1 lần → các ván Thường sau có thể gặp mưa ngập (kết Nhà Bè) */
+  floodEnding: boolean;
   /** Đã mở trang CLB → mỗi ván được 1 lần hồi sinh miễn phí */
   clubPerk: boolean;
   /** Đã hiện lời mời CLB (chỉ mời 1 lần) */
@@ -70,6 +72,7 @@ function defaultSave(): SaveData {
     bestDistance: 0,
     csgtIntroSeen: false,
     tutorialSeen: false,
+    floodEnding: false,
     clubPerk: false,
     clubPromptShown: false,
     playCount: 0,
@@ -128,6 +131,7 @@ function sanitize(raw: Partial<SaveData>): SaveData {
     bestDistance: safeInt(raw.bestDistance),
     csgtIntroSeen: raw.csgtIntroSeen === true,
     tutorialSeen: raw.tutorialSeen === true,
+    floodEnding: raw.floodEnding === true,
     clubPerk: raw.clubPerk === true,
     clubPromptShown: raw.clubPromptShown === true,
     playCount: safeInt(raw.playCount),
@@ -262,6 +266,15 @@ export const Storage = {
 
   hasSeenCsgtIntro(): boolean {
     return load().csgtIntroSeen;
+  },
+
+  hasFloodEnding(): boolean {
+    return load().floodEnding;
+  },
+
+  unlockFloodEnding(): void {
+    load().floodEnding = true;
+    persist();
   },
 
   markCsgtIntroSeen(): void {

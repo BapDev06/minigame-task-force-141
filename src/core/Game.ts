@@ -31,6 +31,7 @@ import { CollisionSystem } from '../systems/CollisionSystem';
 import { CutsceneSystem, type CutsceneContext } from '../systems/CutsceneSystem';
 import { FxSystem } from '../systems/FxSystem';
 import { WeatherSystem } from '../systems/WeatherSystem';
+import { BadgeSystem } from '../systems/BadgeSystem';
 import { MenuScene } from '../systems/MenuScene';
 import { GraphicsSystem, castShadows } from '../systems/GraphicsSystem';
 import { updateOutlines } from '../systems/HighlightOutline';
@@ -89,6 +90,8 @@ export class Game {
   private readonly audio: AudioSystem;
   private readonly fx: FxSystem;
   private weather!: WeatherSystem;
+  /** Easter egg huy hiệu OU (chế độ Thường) */
+  private badges!: BadgeSystem;
   private readonly graphics: GraphicsSystem;
   private readonly hemiLight: THREE.HemisphereLight;
   private readonly crowd: RoadsideCrowd;
@@ -442,6 +445,7 @@ export class Game {
 
     // 8. UI: Screens, HUD, CutsceneSystem (không còn toast giữa màn)
     this.hud = new Hud(this.container);
+    this.badges = new BadgeSystem(this.scene, this.hud.element);
     this.tutorial = new TutorialSystem(new TutorialOverlay(this.container));
     this.reviveOffer = new ReviveOffer(this.container);
     this.autoBadge = document.createElement('div');
@@ -796,7 +800,10 @@ export class Game {
     this.road.reset();
     this.menuScene.applyRoad(this.road);
     this.crowd.reset();
-    if (!keepWeather) this.weather.randomize(this.rng, Storage.getSettings().quality === 'low');
+    // Đã mở easter egg huy hiệu OU: ván Thường có thể gặp mưa ngập (kết ĐH Mở cơ sở Nhà Bè)
+    const allowFlood = mode === 'casual' && !this.tutorial.active && Storage.hasFloodEnding();
+    if (!keepWeather) this.weather.randomize(this.rng, Storage.getSettings().quality === 'low', allowFlood);
+    this.badges.reset(mode === 'casual' && !this.tutorial.active);
     this.player.visualOverride = false;
     this.player.setBatonOut(false);
     this.cutscenes.clearStolen();
@@ -942,6 +949,8 @@ export class Game {
       this.player.setBlinking(false, 0);
       this.player.centerForPhase3();
       this.phase.startPhase(3);
+      // Mưa ngập: nước dâng ngập đường đoạn rượt cuối
+      this.weather.startFlood();
       this.audio.startMusic('phase3');
       this.segments.clearAndRefillAhead(this.player.z);
       this.phase.resumeClock();
@@ -1018,6 +1027,30 @@ export class Game {
     });
   }
 
+  /** Huy hiệu OU: nhặt → lấp lánh; đủ 5 → mưa ngập ngay + mở easter egg; nước ngập thì bánh xe tóe nước */
+  private updateBadges(dt: number): void {
+    if (this.weather.waterLevel > 0.03 && this.player.grounded && this.player.y < 0.3 && Math.random() < 0.6) {
+      this.fx.smokePuff(this.player.x + (Math.random() - 0.5) * 0.5, 0.15, this.player.z + 0.7, 1, 0xd6ecff, 0.45, 1.1);
+    }
+    const r = this.badges.update(dt, {
+      elapsed: this.phase.totalGameplayElapsed,
+      player: this.player,
+      speed: this.speed,
+      obstacles: this.segments.activeObstacles,
+      groundAt: (x, z) => this.segments.groundHeightAt(x, z),
+    });
+    if (!r) return;
+    const b = this.badges.position;
+    this.audio.playMoney();
+    this.fx.sparks(b.x, b.y, b.z, 18, 0, 0x9fc4ff);
+    if (r !== 'complete') return;
+    this.audio.playBuffGeneric();
+    if (!this.autoRun) Storage.unlockFloodEnding();
+    this.weather.set('flood', Storage.getSettings().quality === 'low');
+    this.weather.startFlood();
+    this.hud.showThiefBubble('Cướp: "Trời đổ mưa to... đường tới trường ngập hết rồi!"', 2.6);
+  }
+
   private handleWin(remainingSec: number): void {
     if (!this.state.is('Playing')) return;
     this.state.transition('Cutscene');
@@ -1026,6 +1059,9 @@ export class Game {
     this.input.setEnabled(false);
     this.hud.setVisible(false);
     // Có nhạc cảnh kết riêng thì phát suốt cutscene, nhạc thắng để dành cho màn kết quả
+    const flood = this.badges.complete || this.weather.current === 'flood';
+    this.cutscenes.setEndingVariant(flood ? 'flood' : 'park');
+    if (flood) this.weather.startFlood();
     const hasEnding = this.audio.playEndingMusic();
     if (!hasEnding) this.audio.playWinMusic();
 
@@ -1274,6 +1310,7 @@ export class Game {
     // 1. Cập nhật đồng hồ Phase & khoảng cách gap
     this.phase.update(dt, this.thief.lane, this.buffs.extraGapCloseRate);
     if (!this.state.is('Playing')) return;
+    this.updateBadges(dt);
     if (this.mode === 'endless' && !this.tutorial.active && this.segments.consumeBreatherAt(this.player.z)) {
       this.handlePhaseTransition(this.phase.currentPhase === 2 ? 2 : 1, this.phase.gap);
     }

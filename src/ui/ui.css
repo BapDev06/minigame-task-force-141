@@ -1134,3 +1134,49 @@
   display: block;
   margin: 12px auto 0;
 }
+
+/* ===== Easter egg: bộ đếm huy hiệu OU (góc trái, dưới thanh trên) ===== */
+.ou-badges {
+  position: fixed;
+  left: 10px;
+  top: calc(max(10px, env(safe-area-inset-top)) + 96px);
+  z-index: 801;
+  display: flex;
+  gap: 4px;
+  padding: 4px 6px;
+  background: rgba(11, 16, 32, 0.72);
+  border: 2px solid #121212;
+  border-radius: 999px;
+  pointer-events: none;
+}
+.ou-badges.hidden {
+  display: none;
+}
+.ou-badge {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #f8fafc url('../assets/brand/ou-logo.png') center / 78% no-repeat;
+  border: 2px solid #64748b;
+  opacity: 0.28;
+  filter: grayscale(1);
+}
+.ou-badge.on {
+  opacity: 1;
+  filter: none;
+  border-color: #f5c542;
+}
+.ou-badges.done {
+  box-shadow: 0 0 12px #f5c542;
+}
+.ou-badges.pop {
+  animation: ou-pop 0.45s ease-out;
+}
+@keyframes ou-pop {
+  0% {
+    transform: scale(1.35);
+  }
+  100% {
+    transform: scale(1);
+  }
+}

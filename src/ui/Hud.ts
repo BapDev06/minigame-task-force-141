@@ -174,6 +174,11 @@ export class Hud {
     container.appendChild(this.root);
   }
 
+  /** Gốc DOM của HUD (thành phần phụ gắn vào để ẩn/hiện cùng HUD) */
+  get element(): HTMLElement {
+    return this.root;
+  }
+
   setVisible(visible: boolean): void {
     this.root.classList.toggle('hidden', !visible);
   }

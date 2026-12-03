@@ -796,6 +796,25 @@ export const MENU_SCENE = {
   BLEND_SEC: 1.8,
 } as const;
 
+/** Easter egg huy hiệu OU (chỉ chế độ Thường) */
+export const EASTER_EGG = {
+  /** Số huy hiệu mỗi ván và thời điểm (giây chơi) huy hiệu xuất hiện phía trước */
+  BADGE_TIMES: [16, 41, 68, 104, 142],
+  /** Huy hiệu hiện ở khoảng cách (giây chạy) phía trước người chơi */
+  BADGE_AHEAD_SEC: 3.2,
+  /** Tỉ lệ huy hiệu treo cao (phải nhảy mới lấy được) */
+  HIGH_CHANCE: 0.45,
+  GROUND_Y: 0.9,
+  HIGH_Y: 2.3,
+  /** Bán kính nhặt (m) */
+  PICK_RADIUS: 1.0,
+  /** Đã mở easter egg: tỉ lệ ván Thường gặp mưa ngập */
+  FLOOD_CHANCE: 0.33,
+  /** Nước dâng lên tới mức này (m) trong FLOOD_RISE_SEC giây */
+  FLOOD_LEVEL: 0.13,
+  FLOOD_RISE_SEC: 7,
+} as const;
+
 /** Xe cộ qua lại ở phố xuất phát (cảnh menu, chỉ trang trí) */
 export const MENU_TRAFFIC = {
   SPAWN_MIN_SEC: 1.1,
