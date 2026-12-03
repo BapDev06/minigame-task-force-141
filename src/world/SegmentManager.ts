@@ -10,6 +10,8 @@ import {
   resolveObstacleLanes,
   stretchSegment,
   validateSegmentData,
+  composeSegmentChains,
+  MAX_CHAIN_PARTS,
   type ObstaclePlacement,
   type SegmentData,
 } from './SegmentSchema';
@@ -237,9 +239,13 @@ export class SegmentManager {
   }
 
   private loadAndValidateCatalog(): void {
-    for (const [path, data] of Object.entries(segmentModules)) {
-      const errors = validateSegmentData(data);
-      if (errors.length > 0) throw new Error(`Segment lỗi (${path}):\n- ${errors.join('\n- ')}`);
+    // Map nối map: ghép chuỗi `next` thành 1 segment dài rồi mới kiểm tra (chỗ nối không cần 10m trống)
+    const { playable, errors: chainErrors } = composeSegmentChains(Object.values(segmentModules));
+    if (chainErrors.length > 0) throw new Error(`Chuỗi segment lỗi:\n- ${chainErrors.join('\n- ')}`);
+    for (const data of playable) {
+      const composite = data.id.includes('+');
+      const errors = validateSegmentData(data, undefined, SEGMENT.LENGTH * 3 * (composite ? MAX_CHAIN_PARTS : 1));
+      if (errors.length > 0) throw new Error(`Segment lỗi (${data.id}):\n- ${errors.join('\n- ')}`);
       this.catalog.push(data);
     }
     if (this.catalog.length === 0) throw new Error('Không tìm thấy segment JSON nào trong src/data/segments/');
@@ -356,7 +362,7 @@ export class SegmentManager {
       nextSpawnZ: this.nextSpawnZ,
     });
     if (this.forcedSegmentId && pick.kind === 'segment') {
-      const forced = this.catalog.find((s) => s.id === this.forcedSegmentId);
+      const forced = this.catalog.find((s) => s.id === this.forcedSegmentId || s.id.split('+').includes(this.forcedSegmentId ?? ''));
       if (forced) pick = { kind: 'segment', data: forced };
     }
 

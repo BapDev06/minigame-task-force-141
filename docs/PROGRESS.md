@@ -407,3 +407,8 @@ Hai bên cùng làm Phase 7. Nền giữ bản của nhánh này (đã có đủ
 - Phase 3: tên cướp kêu la bong bóng thoại cạnh đầu ("Ui da! Đau quá anh ơi!", "Tha em đi mà!!", "Đừng đánh mặt, mai em đi phỏng vấn!"...), mỗi ~1,1s một câu, không lặp câu vừa nói.
 
 - Sửa: cảnh nền thua đầu chiến sĩ xoay vòng liên tục (clip Idle không có track cho xương đầu/cổ nên phép xoay thêm bị cộng dồn mỗi khung) — giờ nhớ tư thế gốc, mỗi khung trả về gốc rồi mới xoay; trả lại tư thế khi rời cảnh.
+
+### Đợt 13: Map nối map + đoàn xe tải dài (2026-12-03)
+- Segment JSON có thể khai báo `"next": "<id>"` (bắt buộc nối ngay sau) và `"chainOnly": true` (không bao giờ đứng 1 mình). Lúc tải, chuỗi được ghép thành 1 segment dài (id `a+b+c`, tối đa 4 đoạn) rồi mới kiểm tra luật → chỗ nối KHÔNG cần 10m trống, đoàn xe tải chạy xuyên qua được. Luật biên 10m vẫn áp cho đầu/cuối cả chuỗi. Cả validator TS (`composeSegmentChains`) và `scripts/validate-segments.mjs` đều hiểu chuỗi; `&seg=<id>` nhận cả id 1 đoạn trong chuỗi.
+- 14 file mới → 6 chuỗi "đường trên nóc": `city-skyway` (480m), `residential-skyway` (480m), `city-highway` (720m, 2 đoàn so le trái/phải), `residential-highway` (720m), `city-skyway-easy` / `residential-skyway-easy` (360m, độ khó 1). Đoàn xe liền nóc, cứ 4–5 xe lại có 1 xe dốc để leo lại nếu rơi; tiền + cọc 500k + buff trên nóc; dưới đất 1 làn toàn vật nhảy/chui, 1 làn xe cộ.
+- Tổng: 78 file → 70 segment chơi được; kiểm tra cả bản giãn 1,3x / 1,6x: 0 lỗi.

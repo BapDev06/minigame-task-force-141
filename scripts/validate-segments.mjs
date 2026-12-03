@@ -55,7 +55,7 @@ const VALID_BIOMES = new Set(['city', 'residential']);
 const VALID_LANES = new Set([0, 1, 2]);
 const VALID_MONEY_KINDS = new Set(['trail', 'bundle', 'stack']);
 
-function validateSegment(seg) {
+function validateSegment(seg, maxLength = SEGMENT_LENGTH * 3) {
   const errors = [];
   if (!seg || typeof seg !== 'object') {
     return ['File JSON phải là một object'];
@@ -64,7 +64,7 @@ function validateSegment(seg) {
   if (typeof seg.id !== 'string' || seg.id.trim() === '') errors.push('Thiếu hoặc sai trường id');
   if (!VALID_BIOMES.has(seg.biome)) errors.push(`biome không hợp lệ: ${seg.biome}`);
   if (![1, 2, 3].includes(seg.difficulty)) errors.push(`difficulty phải là 1|2|3 (nhận: ${seg.difficulty})`);
-  if (typeof seg.length !== 'number' || seg.length % SEGMENT_LENGTH !== 0 || seg.length < SEGMENT_LENGTH || seg.length > SEGMENT_LENGTH * 3)
+  if (typeof seg.length !== 'number' || seg.length % SEGMENT_LENGTH !== 0 || seg.length < SEGMENT_LENGTH || seg.length > maxLength)
     errors.push(`length phải là 120, 240 hoặc 360 (nhận: ${seg.length})`);
   if (!Array.isArray(seg.obstacles)) errors.push('obstacles phải là mảng');
   if (!Array.isArray(seg.money)) errors.push('money phải là mảng');
@@ -254,19 +254,63 @@ function main() {
 
   const seenIds = new Set();
   let totalErrors = 0;
-
+  const all = [];
   for (const file of files) {
-    const fullPath = path.join(SEGMENTS_DIR, file);
-    let data;
     try {
-      data = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+      all.push({ file, data: JSON.parse(fs.readFileSync(path.join(SEGMENTS_DIR, file), 'utf8')) });
     } catch (err) {
       console.error(`✗ ${file}: JSON lỗi cú pháp — ${err.message}`);
       totalErrors += 1;
+    }
+  }
+  // Map nối map: ghép chuỗi `next` thành 1 segment dài rồi mới kiểm tra (chỗ nối không cần 10m trống)
+  const byId = new Map(all.map((e) => [e.data.id, e.data]));
+  const usedTail = new Set();
+  const targets = [];
+  for (const { file, data } of all) {
+    if (data.chainOnly) continue;
+    if (!data.next) {
+      targets.push({ file, data, maxLength: SEGMENT_LENGTH * 3, chainErrors: [] });
       continue;
     }
+    const parts = [data];
+    const chainErrors = [];
+    let cur = data;
+    while (cur.next) {
+      const nxt = byId.get(cur.next);
+      if (!nxt) {
+        chainErrors.push(`next "${cur.next}" không tồn tại`);
+        break;
+      }
+      if (!nxt.chainOnly) chainErrors.push(`${nxt.id} phải có "chainOnly": true`);
+      if (nxt.biome !== data.biome) chainErrors.push(`${nxt.id} khác biome`);
+      if (parts.includes(nxt) || parts.length >= 4) {
+        chainErrors.push('chuỗi lặp hoặc quá 4 đoạn');
+        break;
+      }
+      parts.push(nxt);
+      usedTail.add(nxt.id);
+      cur = nxt;
+    }
+    const merged = { id: parts.map((p) => p.id).join('+'), biome: data.biome, difficulty: Math.max(...parts.map((p) => p.difficulty)), length: 0, obstacles: [], money: [], buffSlots: [] };
+    for (const p of parts) {
+      const off = merged.length;
+      merged.obstacles.push(...p.obstacles.map((o) => ({ ...o, z: o.z + off })));
+      merged.money.push(...p.money.map((m) => ({ ...m, z: m.z + off })));
+      merged.buffSlots.push(...p.buffSlots.map((b) => ({ ...b, z: b.z + off })));
+      merged.length += p.length;
+    }
+    targets.push({ file: `${file} (+${parts.length - 1} đoạn nối)`, data: merged, maxLength: SEGMENT_LENGTH * 3 * 4, chainErrors });
+  }
+  for (const { file, data } of all) {
+    if (data.chainOnly && !usedTail.has(data.id)) {
+      console.error(`✗ ${file}: chainOnly nhưng không segment nào nối tới`);
+      totalErrors += 1;
+    }
+  }
 
-    const errors = validateSegment(data);
+  for (const { file, data, maxLength, chainErrors } of targets) {
+    const errors = [...chainErrors, ...validateSegment(data, maxLength)];
     if (data?.id) {
       if (seenIds.has(data.id)) {
         errors.push(`Trùng id segment "${data.id}"`);
@@ -287,7 +331,7 @@ function main() {
     }
   }
 
-  console.log(`\nĐã kiểm tra ${files.length} segment (tổng lỗi: ${totalErrors}).`);
+  console.log(`\nĐã kiểm tra ${files.length} file → ${targets.length} segment chơi được (tổng lỗi: ${totalErrors}).`);
   if (totalErrors > 0) {
     process.exit(1);
   }

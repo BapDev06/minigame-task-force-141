@@ -1,0 +1,267 @@
+{
+  "id": "city-skyway-2",
+  "biome": "city",
+  "difficulty": 2,
+  "length": 240,
+  "obstacles": [
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 4.5
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 22.1
+    },
+    {
+      "type": "rampTruck",
+      "lane": 1,
+      "z": 41.2
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 57.0
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 74.5
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 90.2
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 105.1
+    },
+    {
+      "type": "rampTruck",
+      "lane": 1,
+      "z": 123.8
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 140.0
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 156.6
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 171.7
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 186.9
+    },
+    {
+      "type": "rampTruck",
+      "lane": 1,
+      "z": 202.6
+    },
+    {
+      "type": "coach",
+      "lane": 0,
+      "z": 20.5
+    },
+    {
+      "type": "coach",
+      "lane": 0,
+      "z": 71.3
+    },
+    {
+      "type": "sedan",
+      "lane": 0,
+      "z": 112.2
+    },
+    {
+      "type": "coach",
+      "lane": 0,
+      "z": 150.8
+    },
+    {
+      "type": "motorbike",
+      "lane": 0,
+      "z": 194.7
+    },
+    {
+      "type": "scaffoldDebris",
+      "lane": 2,
+      "z": 1.2,
+      "lanes": [
+        2
+      ]
+    },
+    {
+      "type": "streetVendor",
+      "lane": 2,
+      "z": 29.1
+    },
+    {
+      "type": "boomGate",
+      "lane": 2,
+      "z": 58.5,
+      "lanes": [
+        2
+      ]
+    },
+    {
+      "type": "hangingSign",
+      "lane": 2,
+      "z": 86.3,
+      "lanes": [
+        2
+      ]
+    },
+    {
+      "type": "streetVendor",
+      "lane": 2,
+      "z": 119.9
+    },
+    {
+      "type": "hangingSign",
+      "lane": 2,
+      "z": 146.7,
+      "lanes": [
+        2
+      ]
+    },
+    {
+      "type": "streetVendor",
+      "lane": 2,
+      "z": 173.5
+    },
+    {
+      "type": "barrels",
+      "lane": 2,
+      "z": 200.0,
+      "lanes": [
+        2
+      ]
+    }
+  ],
+  "money": [
+    {
+      "lane": 1,
+      "z": 2.0,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 19.6,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 42.7,
+      "kind": "stack"
+    },
+    {
+      "lane": 1,
+      "z": 54.5,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 72.0,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 87.7,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 106.6,
+      "kind": "stack"
+    },
+    {
+      "lane": 1,
+      "z": 121.3,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 137.5,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 154.1,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 173.2,
+      "kind": "stack"
+    },
+    {
+      "lane": 1,
+      "z": 184.4,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 200.1,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 2,
+      "z": 40.8,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 2,
+      "z": 69.4,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 2,
+      "z": 100.1,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 2,
+      "z": 130.3,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 2,
+      "z": 157.1,
+      "kind": "trail",
+      "count": 4
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 1,
+      "z": 4.5
+    }
+  ],
+  "chainOnly": true
+}

@@ -36,6 +36,76 @@ export interface SegmentData {
   obstacles: ObstaclePlacement[];
   money: MoneyPlacement[];
   buffSlots: BuffSlotPlacement[];
+  /**
+   * Map nối map: id segment BẮT BUỘC đi ngay sau (vd. đoàn xe tải chạy xuyên qua chỗ nối).
+   * Chỗ nối không cần 10m trống; chuỗi được ghép thành 1 segment dài lúc tải.
+   */
+  next?: string;
+  /** Chỉ xuất hiện khi được nối sau segment khác (không bao giờ đứng 1 mình) */
+  chainOnly?: boolean;
+}
+
+/** Tối đa số đoạn trong 1 chuỗi nối */
+export const MAX_CHAIN_PARTS = 4;
+
+/**
+ * Ghép các chuỗi `next` thành segment dài (id "a+b+c"), bỏ các đoạn chainOnly khỏi danh sách chọn.
+ * Trả về danh sách segment chơi được + lỗi cấu trúc chuỗi (thiếu đoạn, khác biome, vòng lặp...).
+ */
+export function composeSegmentChains(all: readonly SegmentData[]): { playable: SegmentData[]; errors: string[] } {
+  const byId = new Map(all.map((s) => [s.id, s]));
+  const used = new Set<string>();
+  const playable: SegmentData[] = [];
+  const errors: string[] = [];
+  for (const head of all) {
+    if (head.chainOnly) continue;
+    if (!head.next) {
+      playable.push(head);
+      continue;
+    }
+    const parts: SegmentData[] = [head];
+    let cur = head;
+    while (cur.next) {
+      const nxt = byId.get(cur.next);
+      if (!nxt) {
+        errors.push(`${cur.id}: next "${cur.next}" không tồn tại`);
+        break;
+      }
+      if (!nxt.chainOnly) errors.push(`${nxt.id}: được nối sau ${cur.id} nên phải có "chainOnly": true`);
+      if (nxt.biome !== head.biome) errors.push(`${nxt.id}: biome khác đoạn đầu chuỗi ${head.id}`);
+      if (parts.includes(nxt) || parts.length >= MAX_CHAIN_PARTS) {
+        errors.push(`${head.id}: chuỗi nối bị lặp hoặc dài quá ${MAX_CHAIN_PARTS} đoạn`);
+        break;
+      }
+      parts.push(nxt);
+      used.add(nxt.id);
+      cur = nxt;
+    }
+    playable.push(mergeChain(parts));
+  }
+  for (const s of all) if (s.chainOnly && !used.has(s.id)) errors.push(`${s.id}: chainOnly nhưng không segment nào nối tới`);
+  return { playable, errors };
+}
+
+/** Nối các đoạn liên tiếp thành 1 segment (dời z theo chiều dài các đoạn trước) */
+function mergeChain(parts: readonly SegmentData[]): SegmentData {
+  const merged: SegmentData = {
+    id: parts.map((p) => p.id).join('+'),
+    biome: parts[0].biome,
+    difficulty: Math.max(...parts.map((p) => p.difficulty)) as SegmentDifficulty,
+    length: 0,
+    obstacles: [],
+    money: [],
+    buffSlots: [],
+  };
+  for (const p of parts) {
+    const off = merged.length;
+    for (const o of p.obstacles) merged.obstacles.push({ ...o, z: o.z + off });
+    for (const m of p.money) merged.money.push({ ...m, z: m.z + off });
+    for (const b of p.buffSlots) merged.buffSlots.push({ ...b, z: b.z + off });
+    merged.length += p.length;
+  }
+  return merged;
 }
 
 const VALID_BIOMES: readonly Biome[] = ['city', 'residential'];
@@ -128,6 +198,8 @@ export function stretchSegment(data: SegmentData, factor: number): SegmentData {
 export function validateSegmentData(
   raw: unknown,
   maxSpeed: number = SEGMENT.VALIDATE_MAX_SPEED,
+  /** Segment ghép từ chuỗi nối được dài hơn 360m */
+  maxLength: number = SEGMENT.LENGTH * 3,
 ): string[] {
   const errors: string[] = [];
 
@@ -147,7 +219,7 @@ export function validateSegmentData(
     errors.push(`difficulty phải là 1, 2 hoặc 3 (nhận: ${String(seg.difficulty)})`);
   }
   // Segment dài cho các chuỗi xe tải: bội số 120m (120 / 240 / 360)
-  if (typeof seg.length !== 'number' || seg.length % SEGMENT.LENGTH !== 0 || seg.length < SEGMENT.LENGTH || seg.length > SEGMENT.LENGTH * 3) {
+  if (typeof seg.length !== 'number' || seg.length % SEGMENT.LENGTH !== 0 || seg.length < SEGMENT.LENGTH || seg.length > maxLength) {
     errors.push(`length phải là 120, 240 hoặc 360m (nhận: ${String(seg.length)})`);
   }
   if (!Array.isArray(seg.obstacles)) {

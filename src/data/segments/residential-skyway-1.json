@@ -1,0 +1,252 @@
+{
+  "id": "residential-skyway-1",
+  "biome": "residential",
+  "difficulty": 2,
+  "length": 240,
+  "obstacles": [
+    {
+      "type": "rampTruck",
+      "lane": 0,
+      "z": 30.8
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 47.4
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 63.7
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 82.4
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 99.4
+    },
+    {
+      "type": "rampTruck",
+      "lane": 0,
+      "z": 117.0
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 135.8
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 149.6
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 164.7
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 179.6
+    },
+    {
+      "type": "rampTruck",
+      "lane": 0,
+      "z": 197.6
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 214.4
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 232.5
+    },
+    {
+      "type": "sedan",
+      "lane": 2,
+      "z": 30.6
+    },
+    {
+      "type": "cargoTricycle",
+      "lane": 2,
+      "z": 70.5
+    },
+    {
+      "type": "sedan",
+      "lane": 2,
+      "z": 105.6
+    },
+    {
+      "type": "cargoTricycle",
+      "lane": 2,
+      "z": 145.3
+    },
+    {
+      "type": "cargoTricycle",
+      "lane": 2,
+      "z": 189.1
+    },
+    {
+      "type": "cargoTricycle",
+      "lane": 2,
+      "z": 218.9
+    },
+    {
+      "type": "scaffoldDebris",
+      "lane": 1,
+      "z": 27.4,
+      "lanes": [
+        1
+      ]
+    },
+    {
+      "type": "scaffoldDebris",
+      "lane": 1,
+      "z": 59.1,
+      "lanes": [
+        1
+      ]
+    },
+    {
+      "type": "streetVendor",
+      "lane": 1,
+      "z": 86.9
+    },
+    {
+      "type": "streetVendor",
+      "lane": 1,
+      "z": 122.0
+    },
+    {
+      "type": "scaffoldDebris",
+      "lane": 1,
+      "z": 157.7,
+      "lanes": [
+        1
+      ]
+    },
+    {
+      "type": "clothesline",
+      "lane": 1,
+      "z": 185.5,
+      "lanes": [
+        1
+      ]
+    },
+    {
+      "type": "pothole",
+      "lane": 1,
+      "z": 218.2
+    }
+  ],
+  "money": [
+    {
+      "lane": 0,
+      "z": 28.3,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 44.9,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 61.2,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 83.9,
+      "kind": "stack"
+    },
+    {
+      "lane": 0,
+      "z": 96.9,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 114.5,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 133.3,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 151.1,
+      "kind": "stack"
+    },
+    {
+      "lane": 0,
+      "z": 162.2,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 177.1,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 195.1,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 215.9,
+      "kind": "stack"
+    },
+    {
+      "lane": 0,
+      "z": 230.0,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 70.0,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 1,
+      "z": 168.6,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 1,
+      "z": 198.8,
+      "kind": "trail",
+      "count": 4
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 0,
+      "z": 179.6
+    }
+  ],
+  "next": "residential-skyway-2"
+}
