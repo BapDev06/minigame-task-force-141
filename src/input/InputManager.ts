@@ -19,6 +19,20 @@ const KEY_MAP: Record<string, InputAction> = {
   KeyS: 'SLIDE',
 };
 
+/**
+ * Dự phòng theo ký tự: bộ gõ tiếng Việt (Unikey/EVKey, Telex) chặn phím rồi gửi lại ký tự
+ * → mất `e.code`, và 'w' bị đổi thành 'ư'. Khi đó đọc theo `e.key`.
+ */
+const CHAR_MAP: Record<string, InputAction> = {
+  a: 'LEFT',
+  d: 'RIGHT',
+  đ: 'RIGHT',
+  w: 'JUMP',
+  ư: 'JUMP',
+  ' ': 'JUMP',
+  s: 'SLIDE',
+};
+
 const PREVENT_SCROLL_KEYS = new Set([
   'ArrowLeft',
   'ArrowRight',
@@ -120,7 +134,8 @@ export class InputManager {
     }
     if (e.repeat) return;
 
-    const action = KEY_MAP[e.code];
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const action = KEY_MAP[e.code] ?? CHAR_MAP[e.key.toLowerCase()];
     if (action) {
       this.enqueue(action);
     }
