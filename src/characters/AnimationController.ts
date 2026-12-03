@@ -88,6 +88,26 @@ export class AnimationController {
     this.play(name, { loop: false, fadeIn: 0.08 });
   }
 
+  /**
+   * Chạy NGƯỢC 1 clip từ khung cuối về đầu rồi chuyển sang `then`
+   * (vd FacePlant chạy ngược = tự chống tay ngồi dậy, không cần clip riêng).
+   */
+  playReverse(name: AnimStateKey | string, then: AnimStateKey | string = 'stand_idle', speed = 1): void {
+    const clip = this.lib.getClip(this.modelKey, name, ANIM_FALLBACK_MAP[name as AnimStateKey]);
+    if (!clip) return;
+    const action = this.mixer.clipAction(clip);
+    action.reset();
+    action.setLoop(THREE.LoopOnce, 1);
+    action.clampWhenFinished = true;
+    action.timeScale = -speed;
+    action.time = clip.duration;
+    if (this.currentAction && this.currentAction !== action) action.crossFadeFrom(this.currentAction, 0.1, false);
+    action.play();
+    this.currentAction = action;
+    this.currentKey = `${name}#reverse`;
+    this.onFinishedCallback = () => this.play(then, { loop: true, fadeIn: 0.2 });
+  }
+
   update(dt: number, speed = 14, lateralLean = 0): void {
     this.mixer.update(dt);
 

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CharacterFactory, type CharacterInstance, type FoxRole } from '../characters/CharacterFactory';
-import { attachToHand, makeBackpack } from './StoryProps';
+import { attachToHand, makeBackpack, WORN_BACKPACK_NODE } from './StoryProps';
 import { drawOuLogo } from './OuLogo';
 
 /**
@@ -88,6 +88,8 @@ export function makeBanhTrangCuon(): THREE.Group {
 /** Sinh viên: nhân vật dân + balo sau lưng */
 export function makeStudent(role: FoxRole, bagColor: number): CharacterInstance {
   const s = CharacterFactory.create(role, false);
+  // Model sinh viên OU đã đeo sẵn balo
+  if (s.foxGroup.getObjectByName(WORN_BACKPACK_NODE)) return s;
   const bag = makeBackpack(bagColor);
   bag.position.set(0, 0.95, 0.22); // cáo quay mặt về -Z → lưng ở +Z
   bag.scale.setScalar(0.9);

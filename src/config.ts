@@ -726,6 +726,8 @@ export const OUTLINE = {
 
 /** Nhịp cutscene & phụ đề */
 export const CUTSCENE = {
+  /** Kết ngập nước: quầy MPC lùi sâu vào sân trường Nhà Bè thêm bấy nhiêu mét */
+  FLOOD_BOOTH_DX: 4.5,
   /** Kéo dài mọi shot (cho kịp đọc) */
   PACE: 1.35,
   /** Tốc độ đọc tối thiểu & thời gian đệm mỗi câu */
