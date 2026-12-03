@@ -521,3 +521,4 @@ Còn lại / cần test máy thật:
 - Cần test máy thật: cảnh kết công viên, khung shot ABSOLUTE CINEMA / drift trên màn dọc, toàn màn hình Android.
 - Bàn phím PC: bộ gõ tiếng Việt (Unikey/EVKey Telex) làm mất `e.code` và đổi 'w' → 'ư' nên WASD không ăn khi tắt CapsLock. Thêm dự phòng đọc theo ký tự `e.key` (kể cả dấu Telex ghép: sắc ← s, trăng/móc ← w, â ← aa, đ ← dd).
 - Cú drift cảnh kết: khói lốp thưa / nhỏ / sát đất (trước dày đặc che hết người do máy quay thấp ngay sau xe); bọt nước kết ngập cũng giảm.
+- Voucher cảnh kết: máy quay trước đặt sát CSHS nên thân người che kín khung → giờ hạ dần từ trên đầu tờ voucher. Shot drift: điểm nhìn bám theo xe đang trượt (luôn ở giữa). Cutscene trên màn dọc nới FOV hơn (`CUTSCENE.FOV_REF_ASPECT` 1,0, `FOV_MAX` 88) cho cảnh nhỏ lại, thấy đủ người.

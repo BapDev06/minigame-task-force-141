@@ -1519,6 +1519,8 @@ export class CutsceneSystem {
     const fanFrom: [number, number, number] = [0, 1.5, -20];
     const fanTo: [number, number, number] = [0, 1.5, -20];
     const fanLook: [number, number, number] = [3, 1.3, -24];
+    // Shot drift: điểm nhìn bám theo xe đang trượt (cập nhật mỗi khung) để xe luôn ở giữa khung hình
+    const slideLook: [number, number, number] = [0, 0.6, -19.5];
 
     this.finalize = () => {
       player.visualOverride = false;
@@ -1755,8 +1757,8 @@ export class CutsceneSystem {
         fromPos: [0.1, 0.45, -16.8],
         // Nhìn vào giữa cú drift (xe mình + cướp) và lùi máy ra một chút để màn dọc không cắt mất bên phải
         toPos: [-0.2, 0.75, -20.0],
-        fromLook: [0.3, 0.7, -21],
-        toLook: [0.9, 0.5, -25.4],
+        fromLook: slideLook,
+        toLook: slideLook,
         fromFov: 52,
         toFov: 46,
         ease: 'out',
@@ -1775,6 +1777,8 @@ export class CutsceneSystem {
           const px = lerp(0, SLIDE_END.x, e);
           const pz = lerp(oz - 19.5, SLIDE_END.z, e);
           player.group.position.set(px, 0, pz);
+          slideLook[0] = px - this.origin.x;
+          slideLook[2] = pz - oz - 0.6;
           // nghiêng sâu khi trượt rồi dựng lại khi dừng
           player.group.rotation.set(0, yaw, -0.5 * Math.min(1, t * 2.2) * (t > 0.75 ? 1 - (t - 0.75) / 0.25 : 1));
           this.pushTailTrail(px + Math.sin(yaw) * 0.95, 0.72, pz + Math.cos(yaw) * 0.95);
@@ -1882,12 +1886,13 @@ export class CutsceneSystem {
         speaker: ENDING_LINES.voucher.speaker,
         subtitle: ENDING_LINES.voucher.text,
         anchor: 'world',
-        fromPos: [0.6, 1.4, -23.4],
-        toPos: [1.95, 0.42, -25.0],
+        // Máy quay hạ dần xuống nhìn từ trên đầu tờ voucher (trước đặt sát CSHS nên bị thân người che kín)
+        fromPos: [2.25, 2.6, -24.6],
+        toPos: [2.3, 1.35, -25.35],
         fromLook: [2.1, 0.8, -26.0],
         toLook: [2.25, 0.04, -25.65],
         fromFov: 46,
-        toFov: 30,
+        toFov: 34,
         ease: 'inOut',
         onEnter: () => {
           if (voucher) {
