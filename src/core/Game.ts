@@ -122,6 +122,8 @@ export class Game {
   private cameraX = 0;
   private cameraRoll = 0;
   private camOffsetY: number = CAMERA.OFFSET_Y;
+  /** Độ cao "tầng" đang chạy (nóc xe tải / mặt đường), giữ nguyên khi đang bay giữa 2 nóc */
+  private camRoofLevel = 0;
   private camOffsetZ: number = CAMERA.OFFSET_Z;
   private camLookAheadZ: number = CAMERA.LOOK_AHEAD_Z;
   private shakeTimer = 0;
@@ -762,6 +764,7 @@ export class Game {
     this.cameraX = 0;
     this.cameraRoll = 0;
     this.camOffsetY = CAMERA.OFFSET_Y;
+    this.camRoofLevel = 0;
     this.camOffsetZ = CAMERA.OFFSET_Z;
     this.camLookAheadZ = CAMERA.LOOK_AHEAD_Z;
     this.camera.fov = CAMERA.FOV;
@@ -1450,23 +1453,29 @@ export class Game {
     const rollAlpha = 1 - Math.exp(-CAMERA.ROLL_LERP * dt);
     this.cameraRoll = THREE.MathUtils.lerp(this.cameraRoll, targetRoll, rollAlpha);
 
-    const surfLift = this.player.y * 0.55;
+    // Tầng đang chạy: đứng trên nóc → độ cao nóc; xuống đất → 0; đang bay → giữ nguyên (nhảy nối thùng không giật)
+    const roofTarget = this.player.grounded ? this.player.groundHeight : this.camRoofLevel;
+    const descending = !this.player.grounded && this.player.y < this.camRoofLevel - 1.2;
+    const roofGoal = descending ? 0 : roofTarget;
+    this.camRoofLevel += (roofGoal - this.camRoofLevel) * (1 - Math.exp(-CAMERA.ROOF_LERP * dt));
+    const roofK = THREE.MathUtils.clamp(this.camRoofLevel / 2.35, 0, 1);
+    const surfLift = this.camRoofLevel + roofK * CAMERA.ROOF_EXTRA_Y;
     const targetOffY =
       (isPhase3
         ? CAMERA.PHASE3_OFFSET_Y
         : this.phase.isThrowPhase
           ? CAMERA.PHASE2_OFFSET_Y
           : CAMERA.OFFSET_Y) + surfLift;
-    const targetOffZ = isPhase3
+    const targetOffZ = (isPhase3
       ? CAMERA.PHASE3_OFFSET_Z
       : this.phase.isThrowPhase
         ? CAMERA.PHASE2_OFFSET_Z
-        : CAMERA.OFFSET_Z;
-    const targetLookZ = isPhase3
+        : CAMERA.OFFSET_Z) + roofK * CAMERA.ROOF_PULLBACK_Z;
+    const targetLookZ = (isPhase3
       ? CAMERA.PHASE3_LOOK_AHEAD_Z
       : this.phase.isThrowPhase
         ? CAMERA.PHASE2_LOOK_AHEAD_Z
-        : CAMERA.LOOK_AHEAD_Z;
+        : CAMERA.LOOK_AHEAD_Z) + roofK * CAMERA.ROOF_LOOK_AHEAD_EXTRA;
 
     const zoomAlpha = 1 - Math.exp(-5 * dt);
     this.camOffsetY = THREE.MathUtils.lerp(this.camOffsetY, targetOffY, zoomAlpha);
@@ -1521,7 +1530,8 @@ export class Game {
     );
     this.camera.lookAt(
       this.cameraX * 0.7 + shakeX * 0.5,
-      CAMERA.LOOK_AT_Y + py * 0.4 + shakeY * 0.5,
+      // Nhìn theo tầng nóc xe (không nhún theo từng cú nhảy)
+      CAMERA.LOOK_AT_Y + this.camRoofLevel * 0.85 + (py - this.camRoofLevel) * 0.25 + shakeY * 0.5,
       pz + this.camLookAheadZ,
     );
 

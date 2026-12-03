@@ -442,3 +442,4 @@ Hai bên cùng làm Phase 7. Nền giữ bản của nhánh này (đã có đủ
   - 4 xe máy (cáo cưỡi xe) + 3 ô tô chạy 2 chiều theo luật đi bên phải: cùng chiều ở x = 0,6, ngược chiều ở x = −1,5, tránh chỗ xe CSHS đỗ.
   - Xe không chạy nhanh hơn xe trước cùng làn để không xuyên qua nhau.
   - Bấm chơi thì ngừng sinh xe mới; xe đang chạy tự đi hết rồi ẩn.
+- Camera trên nóc xe tải: nâng theo độ cao mặt đỡ (cả dốc), cao thêm 0,9 m, lùi 1,2 m và nhìn xa thêm 5 m; đang bay giữa 2 nóc thì giữ độ cao (rơi xuống đất mới hạ). Nhảy dưới đất không còn nhún camera.

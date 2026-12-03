@@ -992,6 +992,12 @@ export const CAMERA = {
   PITCH_UP_DEG: 3,
   ROLL_LERP: 10,
   /** Camera kéo gần hơn ở Phase 2 (Áp sát) và Phase 3 (Đường đê) */
+  /** Trên nóc xe tải: camera nâng theo mặt nóc + cao thêm, lùi ra và nhìn xa hơn để thấy thùng kế */
+  ROOF_EXTRA_Y: 0.9,
+  ROOF_PULLBACK_Z: 1.2,
+  ROOF_LOOK_AHEAD_EXTRA: -5,
+  /** Tốc độ bám độ cao nóc (càng lớn càng nhanh) */
+  ROOF_LERP: 4,
   PHASE2_OFFSET_Y: 3.6,
   PHASE2_OFFSET_Z: 5.9,
   PHASE2_LOOK_AHEAD_Z: -12.0,
