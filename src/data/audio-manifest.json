@@ -142,6 +142,14 @@
     "thunder": {
       "desc": "Sấm sét",
       "hint": "Tiếng sấm rền 1,5–3s"
+    },
+    "baton_hit": {
+      "desc": "Gậy baton đánh trúng tên cướp (Phase 3, mỗi lần chạm)",
+      "hint": "0,1–0,25s, tiếng \"bốp\" đanh gọn"
+    },
+    "screech": {
+      "desc": "Lốp xe rít khi trượt ngang ở cảnh kết",
+      "hint": "1–2s, rít cao rồi tắt dần"
     }
   },
   "voice": {

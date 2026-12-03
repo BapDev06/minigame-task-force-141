@@ -583,6 +583,8 @@ export class Game {
         else if (name === 'impact') this.audio.playImpact();
         else if (name === 'siren') this.audio.playSiren();
         else if (name === 'laugh') this.audio.playLaugh();
+        else if (name === 'baton') this.audio.playBatonHit();
+        else if (name === 'screech') this.audio.playScreech();
       },
       shake: (dur) => {
         this.shakeTimer = Math.max(this.shakeTimer, dur);
@@ -730,6 +732,7 @@ export class Game {
     this.crowd.reset();
     if (!keepWeather) this.weather.randomize(this.rng, Storage.getSettings().quality === 'low');
     this.player.visualOverride = false;
+    this.player.setBatonOut(false);
     this.cutscenes.clearStolen();
     this.segments.setSuppressObstacles(false);
     this.segments.reset();
@@ -742,31 +745,43 @@ export class Game {
     this.cutscenes.cancelAll();
     this.projectiles.reset();
     this.buffs.reset();
+    this.player.setBatonOut(false);
     this.mode = 'casual';
     this.modeStrategy = this.casualMode;
     this.phase.setMode('casual');
-    this.phase.startPhase(targetPhase);
+    // Phase 2/3: vào cuối phase trước rồi chạy cutscene chuyển phase như khi chơi thật
+    const from = (targetPhase === 1 ? 1 : targetPhase - 1) as CasualPhase;
+    this.phase.startPhase(from);
     this.phase.resumeClock();
     this.hud.setVisible(true);
-    this.audio.startMusic(targetPhase === 3 ? 'phase3' : targetPhase === 2 ? 'phase2' : 'phase1');
-
-    if (targetPhase === 3) {
-      this.player.centerForPhase3();
-      this.input.setEnabled(false);
-    } else {
-      this.input.setEnabled(true);
-    }
-
+    this.audio.startMusic(from === 2 ? 'phase2' : 'phase1');
+    this.input.setEnabled(true);
+    this.segments.setSuppressObstacles(false);
     this.segments.clearAndRefillAhead(this.player.z);
     this.state.transition('Playing');
+    if (targetPhase !== 1) this.handlePhaseTransition(from as 1 | 2, this.phase.gap);
     this.updateDebugOverlay();
   }
 
+  private readonly hitWords = ['BỐP!', 'CHÁT!', 'BỐP!', 'BỤP!', 'BINH!'];
+
+  /** Phase 3: mỗi lần chạm, CSHS vung gậy baton đánh trúng tên cướp chạy bên cạnh */
   private triggerPhase3Tap(): void {
     this.phase.registerPhase3Tap();
     this.hud.pulseMashBar();
-    this.audio.playRamTap();
-    this.shakeTimer = 0.08;
+    this.player.swingBaton();
+    this.thief.takeHit();
+    this.audio.playBatonHit();
+    this.shakeTimer = Math.max(this.shakeTimer, 0.08);
+    const tx = this.thief.worldX - 0.25;
+    const tz = this.thief.worldZ;
+    this.fx.sparks(tx, 1.3, tz, 6, 0, 0xfff3a0);
+    // Chữ BỐP! trên đầu tên cướp
+    const v = new THREE.Vector3(tx, 1.9, tz).project(this.camera);
+    if (v.z < 1) {
+      const word = this.hitWords[Math.floor(Math.random() * this.hitWords.length)];
+      this.hud.hitPop(((v.x + 1) / 2) * window.innerWidth, ((1 - v.y) / 2) * window.innerHeight, word);
+    }
   }
 
   private handlePhaseTransition(endedPhase: 1 | 2, finalGap: number): void {
@@ -815,10 +830,22 @@ export class Game {
       return;
     }
 
-    // Hết Phase 2 → CS3 → vào Phase 3 (đường đê không vật cản, tắt vuốt, bật TAP)
+    // Hết Phase 2 → CS3 (2 xe vẫn chạy, áp sát song song, rút gậy) → Phase 3 (đường đê, chạm để đánh)
+    this.hud.setVisible(false);
+    this.hazards.clear();
+    this.segments.setSuppressObstacles(true);
+    this.segments.clearAndRefillAhead(this.player.z, 10);
     this.cutscenes.play('CS3', this.cutsceneCtx(), () => {
       this.camera.fov = CAMERA.FOV;
       this.camera.updateProjectionMatrix();
+      this.camOffsetY = CAMERA.PHASE3_OFFSET_Y;
+      this.camOffsetZ = CAMERA.PHASE3_OFFSET_Z;
+      this.camLookAheadZ = CAMERA.PHASE3_LOOK_AHEAD_Z;
+      this.cameraX = 0;
+      this.cameraRoll = 0;
+      this.segments.setSuppressObstacles(false);
+      this.hud.setVisible(true);
+      this.player.setBatonOut(true);
       this.buffs.reset();
       this.player.setBlinking(false, 0);
       this.player.centerForPhase3();
@@ -1048,8 +1075,8 @@ export class Game {
     }
     if (this.state.is('Cutscene')) {
       // Trong CSGT_INTRO & CS2, tiếp tục chạy mượt trên đường trống thay vì đứng hình
-      if (this.cutscenes.currentId === 'CSGT_INTRO' || this.cutscenes.currentId === 'CS2') {
-        const isCs2 = this.cutscenes.currentId === 'CS2';
+      if (this.cutscenes.liveWorld) {
+        const isCs2 = this.cutscenes.currentId === 'CS2' || this.cutscenes.currentId === 'CS3';
         const cruise = isCs2 ? Math.max(24, this.speed) : Math.max(12, this.speed * 0.75);
         this.player.update(dt, cruise);
         this.road.update(this.player.z);
@@ -1301,7 +1328,7 @@ export class Game {
     this.weather.update(this.loop.lastFrameDelta, this.camera);
     const isRollingCutscene =
       this.state.is('Cutscene') &&
-      (this.cutscenes.currentId === 'CS2' || this.cutscenes.currentId === 'CSGT_INTRO');
+      this.cutscenes.liveWorld;
     const renderAlpha = this.state.is('Playing') || isRollingCutscene ? alpha : 1;
     this.player.syncVisual(renderAlpha);
     if (!this.cutscenes.controlsCamera && !this.menuScene.isActive) {

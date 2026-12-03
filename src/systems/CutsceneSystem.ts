@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CAMERA, CUTSCENE, PHASE_2, ROAD } from '../config';
 import { AnimationLibrary } from '../characters/AnimationLibrary';
 import { CharacterFactory, type CharacterInstance, type FoxRole } from '../characters/CharacterFactory';
+import { PHASE3_SIDE_X } from '../entities/Thief';
 import { animateDog, attachToHand, makeBackpack, makeBanhTrang, makeDog, makePhone, makePurse, makeVoucher, setDogClip } from '../entities/StoryProps';
 import type { MenuScene } from './MenuScene';
 import type { Player } from '../entities/Player';
@@ -22,7 +23,7 @@ export interface CutsceneContext {
   player: Player;
   thief: Thief;
   /** Gọi SFX (nếu âm thanh đang bật) */
-  sfx?: (name: 'whoosh' | 'crash' | 'rev' | 'impact' | 'siren' | 'laugh') => void;
+  sfx?: (name: 'whoosh' | 'crash' | 'rev' | 'impact' | 'siren' | 'laugh' | 'baton' | 'screech') => void;
   /** Rung camera nhẹ */
   shake?: (duration: number) => void;
   /** Hiệu ứng hạt (tia lửa, khói, mảnh vỡ) */
@@ -225,6 +226,11 @@ export class CutsceneSystem {
     window.addEventListener('keydown', this.onSkipKey);
   }
 
+  /** Cutscene mà đường & xe vẫn chạy (Game cập nhật xe mình) */
+  get liveWorld(): boolean {
+    return this.activeId === 'CSGT_INTRO' || this.activeId === 'CS2' || this.activeId === 'CS3';
+  }
+
   get isPlaying(): boolean {
     return this.activeId !== null;
   }
@@ -318,6 +324,66 @@ export class CutsceneSystem {
       this.ctx?.scene.add(this.stolen);
       this.stolen = null;
     }
+  }
+
+  // ===== Vệt đèn hậu kéo dài (cảnh trượt ngang) =====
+  private trailMesh: THREE.Mesh | null = null;
+  private readonly trailPts: THREE.Vector3[] = [];
+  private static readonly TRAIL_MAX = 70;
+
+  private startTailTrail(scene: THREE.Scene): void {
+    this.trailPts.length = 0;
+    if (!this.trailMesh) {
+      const n = CutsceneSystem.TRAIL_MAX;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 2 * 3), 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 2 * 4), 4));
+      const idx: number[] = [];
+      for (let i = 0; i < n - 1; i++) {
+        const a = i * 2;
+        idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+      geo.setIndex(idx);
+      const mat = new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+      });
+      this.trailMesh = new THREE.Mesh(geo, mat);
+      this.trailMesh.frustumCulled = false;
+      scene.add(this.trailMesh);
+    }
+    this.trailMesh.geometry.setDrawRange(0, 0);
+    this.trailMesh.visible = true;
+  }
+
+  private pushTailTrail(x: number, y: number, z: number): void {
+    const mesh = this.trailMesh;
+    if (!mesh) return;
+    this.trailPts.unshift(new THREE.Vector3(x, y, z));
+    if (this.trailPts.length > CutsceneSystem.TRAIL_MAX) this.trailPts.length = CutsceneSystem.TRAIL_MAX;
+    const pos = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const col = mesh.geometry.getAttribute('color') as THREE.BufferAttribute;
+    const n = this.trailPts.length;
+    for (let i = 0; i < n; i++) {
+      const p = this.trailPts[i];
+      const k = 1 - i / CutsceneSystem.TRAIL_MAX; // đầu vệt sáng nhất
+      const h = 0.07 + 0.05 * k;
+      pos.setXYZ(i * 2, p.x, p.y + h, p.z);
+      pos.setXYZ(i * 2 + 1, p.x, p.y - h, p.z);
+      for (const v of [i * 2, i * 2 + 1]) col.setXYZW(v, 1, 0.12 + 0.2 * k, 0.08, k * k);
+    }
+    pos.needsUpdate = true;
+    col.needsUpdate = true;
+    mesh.geometry.setDrawRange(0, Math.max(0, (n - 1) * 6));
+  }
+
+  private stopTailTrail(): void {
+    this.trailPts.length = 0;
+    if (this.trailMesh) this.trailMesh.visible = false;
   }
 
   /** Chớp trắng toàn màn hình */
@@ -444,7 +510,7 @@ export class CutsceneSystem {
     this.time += dt;
     this.ctx.menu?.animate(dt, this.ctx.fx);
     // Nhân vật chính & cướp vẫn cử động trong cutscene (không bị đứng hình ở tư thế cũ)
-    this.ctx.player.animateOnly(dt, 0);
+    if (!this.liveWorld) this.ctx.player.animateOnly(dt, 0);
 
     const base = this.getAnchor(shot.anchor, this.tmpA);
     const lookBase = this.getAnchor(shot.lookAnchor ?? shot.anchor, this.tmpB);
@@ -678,34 +744,103 @@ export class CutsceneSystem {
       }
 
       case 'CS3': {
+        // Cướp hết đồ ném → 2 xe áp sát chạy song song, CSHS rút gậy baton (thế giới vẫn chạy)
+        const sx = PHASE3_SIDE_X;
+        const startX = thief.worldX;
+        const startGap = Math.max(4, Math.min(30, player.z - thief.worldZ));
+        this.finalize = () => {
+          if (player.character) player.character.foxGroup.rotation.y = Math.PI;
+          thief.visualRoot.rotation.set(0, 0, 0);
+          thief.placeAt(sx, player.z - 1.5);
+        };
+        const look = (e: number): void => {
+          thief.visualRoot.rotation.y = -0.25 * e;
+          if (player.character) player.character.foxGroup.rotation.y = Math.PI + 0.32 * e;
+        };
         return [
           {
             duration: 1.7,
             title: 'GIAI ĐOẠN 3 — HẠ GỤC',
             speaker: 'Tên cướp',
-            subtitle: 'Chết tiệt — cốp trống rỗng, hết sạch đạn rồi!',
+            subtitle: 'Chết tiệt — hết sạch đồ ném rồi!',
             anchor: 'thief',
-            fromPos: [2.6, 1.7, 3.4],
-            toPos: [-2.0, 1.8, 3.8],
+            fromPos: [-1.9, 1.5, -4.4],
+            toPos: [-1.3, 1.6, -3.3],
             fromLook: [0, 1.0, 0],
-            toLook: [0, 1.0, 0],
+            toLook: [0, 1.0, 1.6],
             fromFov: 44,
             toFov: 48,
             onEnter: () => {
               c.sfx?.('whoosh');
+              player.centerForPhase3();
+              thief.character?.controller?.playOnce('ride_look_back', 'ride_idle');
+            },
+            onUpdate: (t, dt) => {
+              const e = EASE.inOut(t);
+              thief.placeAt(THREE.MathUtils.lerp(startX, sx, e), player.z - THREE.MathUtils.lerp(startGap, 7, e));
+              thief.animateOnly(dt, 24);
             },
           },
           {
-            duration: 1.4,
-            subtitle: 'Hai xe lao lên đường đê vắng — BẤM LIÊN TỤC ĐỂ HÚC NGÃ CƯỚP!',
+            duration: 1.6,
+            speaker: 'CSHS Tổ 141',
+            subtitle: 'Áp sát! Hết đường chạy rồi!',
             anchor: 'player',
-            fromPos: [-2.4, 2.5, 4.2],
+            fromPos: [-2.6, 1.1, 2.2],
+            toPos: [-2.3, 1.3, -0.8],
+            fromLook: [1.0, 1.0, -3],
+            toLook: [1.2, 1.1, -1.2],
+            fromFov: 46,
+            toFov: 40,
+            onEnter: () => c.sfx?.('rev'),
+            onUpdate: (t, dt) => {
+              const e = EASE.out(t);
+              thief.placeAt(sx, player.z - THREE.MathUtils.lerp(7, 1.5, e));
+              thief.animateOnly(dt, 24);
+              look(e);
+            },
+          },
+          {
+            duration: 1.5,
+            speaker: 'CSHS Tổ 141',
+            subtitle: 'Nhận lấy!',
+            anchor: 'player',
+            fromPos: [-1.5, 1.7, -3.4],
+            toPos: [-0.8, 1.8, -3.8],
+            fromLook: [0.7, 1.1, 0],
+            toLook: [0.9, 1.1, -0.6],
+            fromFov: 44,
+            toFov: 38,
+            onEnter: () => player.setBatonOut(true),
+            onUpdate: (t, dt) => {
+              thief.placeAt(sx, player.z - 1.5);
+              thief.animateOnly(dt, 24);
+              look(1);
+              if (t >= 0.45 && t - dt / 1.5 < 0.45) {
+                player.swingBaton();
+                thief.takeHit();
+                c.sfx?.('baton');
+                c.shake?.(0.12);
+                c.fx?.sparks(thief.worldX - 0.3, 1.3, thief.worldZ, 10, 0, 0xfff3a0);
+              }
+            },
+          },
+          {
+            duration: 1.2,
+            subtitle: 'CHẠM LIÊN TỤC ĐỂ ĐÁNH CƯỚP!',
+            anchor: 'player',
+            fromPos: [-1.8, 2.3, 3.2],
             toPos: [0, CAMERA.PHASE3_OFFSET_Y, CAMERA.PHASE3_OFFSET_Z],
-            fromLook: [0, 0.9, -8],
+            fromLook: [0.6, 1.0, -6],
             toLook: [0, CAMERA.LOOK_AT_Y, CAMERA.PHASE3_LOOK_AHEAD_Z],
             fromFov: 50,
             toFov: CAMERA.FOV,
             ease: 'out',
+            onUpdate: (t, dt) => {
+              thief.placeAt(sx, player.z - 1.5);
+              thief.animateOnly(dt, 24);
+              look(1 - EASE.out(t));
+            },
           },
         ];
       }
@@ -870,6 +1005,7 @@ export class CutsceneSystem {
     };
 
     this.finalize = () => {
+      this.stopTailTrail();
       player.visualOverride = false;
       player.group.visible = true;
       player.restoreVisual();
@@ -1149,29 +1285,36 @@ export class CutsceneSystem {
         },
       },
       {
-        duration: 2.4,
-        slowmo: [0.3, 1],
-        subtitle: 'Cả hai xe trượt ngang, tóe lửa trên mặt đường!',
+        // Trượt ngang: máy quay sát mặt đường phía sau, xe mình bẻ lái trượt nghiêng, vệt đèn hậu kéo dài
+        duration: 2.6,
+        slowmo: [0.28, 1],
+        subtitle: 'Bẻ lái — trượt ngang chặn đầu tên cướp!',
         anchor: 'world',
-        fromPos: [-4.5, 4.2, -2],
-        toPos: [4.2, 3.6, -13],
-        fromLook: [0.8, 0.5, -6],
-        toLook: [0.8, 0.5, -8],
-        fromFov: 48,
-        toFov: 44,
-        ease: 'linear',
-        onEnter: () => c.sfx?.('crash'),
+        fromPos: [0.1, 0.45, 2.2],
+        toPos: [-0.6, 0.6, -3.2],
+        fromLook: [0.3, 0.7, -4],
+        toLook: [-0.2, 0.6, -9.5],
+        fromFov: 52,
+        toFov: 40,
+        ease: 'out',
+        onEnter: () => {
+          c.sfx?.('screech');
+          this.startTailTrail(c.scene);
+        },
         onUpdate: (t, dt) => {
-          player.group.position.set(THREE.MathUtils.lerp(0.4, -1.1, t), 0, THREE.MathUtils.lerp(oz - 3.2, oz - 8.5, t));
-          player.group.rotation.set(0, 0.95 * Math.min(1, t * 2), -0.35 * Math.min(1, t * 2));
-          thief.placeAt(THREE.MathUtils.lerp(1.9, 2.4, t), THREE.MathUtils.lerp(oz - 5, oz - 11, t));
+          const e = 1 - Math.pow(1 - t, 2.4); // giảm tốc dần khi trượt
+          const yaw = 1.45 * Math.min(1, t * 1.8);
+          const px = THREE.MathUtils.lerp(0.4, -0.6, e);
+          const pz = THREE.MathUtils.lerp(oz - 3.2, oz - 9.4, e);
+          player.group.position.set(px, 0, pz);
+          player.group.rotation.set(0, yaw, -0.5 * Math.min(1, t * 2.2));
+          // Đèn hậu nằm sau đuôi xe → vệt đỏ kéo dài trên mặt đường
+          this.pushTailTrail(px + Math.sin(yaw) * 0.95, 0.72, pz + Math.cos(yaw) * 0.95);
+          thief.placeAt(THREE.MathUtils.lerp(1.9, 2.5, t), THREE.MathUtils.lerp(oz - 5, oz - 11.5, t));
           thief.group.rotation.set(0, -1.0 * Math.min(1, t * 2), 0.38 * Math.min(1, t * 2));
-          if (Math.random() < 0.8) {
-            c.fx?.sparks(player.group.position.x + 0.3, 0.12, player.group.position.z, 3, 1);
-            c.fx?.sparks(thief.worldX - 0.3, 0.12, thief.worldZ, 3, 1);
-          }
-          if (Math.random() < 0.3) c.fx?.smokePuff(player.group.position.x, 0.2, player.group.position.z + 0.5, 1, 0x9ca3af, 0.4, 0.5);
-          player.animateOnly(dt, 10);
+          if (Math.random() < 0.85) c.fx?.sparks(px - Math.sin(yaw) * 0.2, 0.08, pz + 0.3, 3, 1);
+          if (Math.random() < 0.5) c.fx?.smokePuff(px + Math.sin(yaw) * 0.7, 0.15, pz + Math.cos(yaw) * 0.7, 1, 0xd1d5db, 0.45, 0.6);
+          player.animateOnly(dt, 8);
           thief.animateOnly(dt, 10);
         },
       },
@@ -1187,8 +1330,8 @@ export class CutsceneSystem {
         toFov: 34,
         onEnter: () => c.sfx?.('rev'),
         onUpdate: (t, dt) => {
-          player.group.position.set(THREE.MathUtils.lerp(-1.1, 1.6, t), 0, THREE.MathUtils.lerp(oz - 8.5, oz - 10.6, t));
-          player.group.rotation.set(0, THREE.MathUtils.lerp(0.95, -0.7, Math.min(1, t * 2)), 0);
+          player.group.position.set(THREE.MathUtils.lerp(-0.6, 1.6, t), 0, THREE.MathUtils.lerp(oz - 9.4, oz - 10.6, t));
+          player.group.rotation.set(0, THREE.MathUtils.lerp(1.45, -0.7, Math.min(1, t * 2)), 0);
           player.animateOnly(dt, 24);
           if (t > 0.85 && t - dt <= 0.85) this.flash();
         },
@@ -1206,6 +1349,7 @@ export class CutsceneSystem {
         fromFov: 44,
         toFov: 50,
         onEnter: () => {
+          this.stopTailTrail();
           c.sfx?.('impact');
           c.shake?.(0.3);
           c.fx?.money(2.2, 1.2, oz - 12.5, 26);

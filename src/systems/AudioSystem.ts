@@ -255,6 +255,20 @@ export class AudioSystem {
     setTimeout(() => this.playNoise(0.4, 0.25, 'highpass', 2500, 6000), 80);
   }
 
+  /** Gậy baton đánh trúng (bốp) */
+  playBatonHit(): void {
+    if (this.playFile('baton_hit')) return;
+    this.playNoise(0.09, 0.42, 'bandpass', 1500, 600, 2);
+    this.playTone(170, 'square', 0.08, 0.2, 80);
+  }
+
+  /** Lốp xe rít dài khi trượt ngang */
+  playScreech(): void {
+    if (this.playFile('screech')) return;
+    this.playNoise(1.4, 0.22, 'bandpass', 3000, 1900, 8);
+    this.playTone(1500, 'sine', 1.1, 0.05, 1150);
+  }
+
   playRamTap(): void {
     if (this.playFile('ram_tap')) return;
     this.playTone(320, 'square', 0.07, 0.14, 580);

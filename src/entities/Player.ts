@@ -5,6 +5,7 @@ const PLAYER_FOLLOW_LAG: number = BUFF.CSCD_FOLLOW_LAG;
 import { CharacterFactory, type CharacterInstance } from '../characters/CharacterFactory';
 import type { InputAction } from '../input/InputManager';
 import { LaneSystem, type LaneIndex } from '../world/LaneSystem';
+import { attachToHand } from './StoryProps';
 
 export type PlayerState = 'Run' | 'LaneChange' | 'Jump' | 'Slide';
 
@@ -54,6 +55,11 @@ export class Player {
   private laneDirection: -1 | 0 | 1 = 0;
   private edgeShakeTimer = 0;
   private edgeShakeDir: -1 | 0 | 1 = 0;
+  // Gậy baton (Phase 3): cầm tay phải, mỗi lần chạm vung đánh sang phải
+  private baton: THREE.Group | null = null;
+  private swingT = -1;
+  private readonly swingQ = new THREE.Quaternion();
+  private readonly swingAxis = new THREE.Vector3();
   // Choáng sau khi cạ nhẹ góc cạnh vật cản
   private stunTimer = 0;
   private stunTotal = 0;
@@ -217,6 +223,61 @@ export class Player {
     return 1 - (1 - COLLISION.GRAZE_SPEED_FACTOR) * (this.stunTimer / this.stunTotal);
   }
 
+  /** Rút / cất gậy baton (gậy đeo hông ẩn đi khi đang cầm tay) */
+  setBatonOut(on: boolean): void {
+    const fox = this.character?.foxGroup;
+    if (!fox) return;
+    if (on && !this.baton) {
+      const g = new THREE.Group();
+      const black = new THREE.MeshPhongMaterial({ color: 0x111827, shininess: 60, specular: 0x555555 });
+      const grip = new THREE.MeshLambertMaterial({ color: 0x374151 });
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 0.56, 8), black);
+      shaft.position.y = 0.3;
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.13, 8), grip);
+      handle.position.y = 0.02;
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.03, 8, 6), black);
+      tip.position.y = 0.58;
+      g.add(shaft, handle, tip);
+      fox.updateMatrixWorld(true);
+      attachToHand(fox, g, new THREE.Vector3(0, 0.02, 0));
+      this.baton = g;
+    }
+    if (this.baton) this.baton.visible = on;
+    const hip = fox.getObjectByName('ACC_Baton');
+    if (hip) hip.visible = !on;
+    if (!on) this.swingT = -1;
+  }
+
+  /** Vung gậy 1 nhát (gọi mỗi lần chạm ở Phase 3) */
+  swingBaton(): void {
+    this.swingT = 0;
+  }
+
+  /** Xoay cánh tay phải theo nhịp vung: giơ lên → bổ xuống sang phải → về */
+  private applySwing(dt: number): void {
+    if (this.swingT < 0 || !this.character) return;
+    this.swingT += dt;
+    const T = 0.22;
+    const p = this.swingT / T;
+    if (p >= 1) {
+      this.swingT = -1;
+      return;
+    }
+    const fox = this.character.foxGroup;
+    const arm = fox.getObjectByName('upper_armR') ?? fox.getObjectByName('upper_arm_R') ?? fox.getObjectByName('upper_armr');
+    if (!arm?.parent) return;
+    // giơ cao nhanh (0–0,25) → bổ xuống quá đà (0,25–0,55) → thu về
+    let angle: number;
+    if (p < 0.25) angle = THREE.MathUtils.lerp(0.6, 1.7, p / 0.25);
+    else if (p < 0.55) angle = THREE.MathUtils.lerp(1.7, -0.55, (p - 0.25) / 0.3);
+    else angle = THREE.MathUtils.lerp(-0.55, 0, (p - 0.55) / 0.45);
+    // Trục quay = trục Z thế giới (đổi sang hệ toạ độ của xương cha) → tay phải (+X) giơ lên / bổ xuống
+    arm.parent.getWorldQuaternion(this.swingQ).invert();
+    this.swingAxis.set(0, 0, 1).applyQuaternion(this.swingQ).normalize();
+    this.swingQ.setFromAxisAngle(this.swingAxis, angle);
+    arm.quaternion.premultiply(this.swingQ);
+  }
+
   /** Cạ nhẹ góc cạnh lúc đổi làn: bật ngược về làn xuất phát và choáng `duration` giây */
   graze(duration: number): void {
     this.stunTimer = duration;
@@ -313,6 +374,7 @@ export class Player {
     if (this.character) {
       this.character.controller?.update(dt, speed, this.leanDirection);
       CharacterFactory.spinWheels(this.character, speed, dt);
+      this.applySwing(dt);
     }
     this.trail.push({ x: this._x, y: this._y, s: this.slideVisual });
     if (this.trail.length > 40) this.trail.shift();

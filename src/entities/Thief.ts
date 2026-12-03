@@ -5,6 +5,9 @@ import type { Rng } from '../core/Rng';
 import type { Obstacle } from './Obstacle';
 import { LaneSystem, type LaneIndex } from '../world/LaneSystem';
 
+/** Phase 3: cướp chạy song song bên phải xe mình (x mét) */
+export const PHASE3_SIDE_X = 1.65;
+
 /**
  * Tên cướp (fox_cuop trên bike_xeso, ôm bao tiền rách) luôn chạy phía trước người chơi.
  * Khoảng cách thực là biến logic `gap` (PhaseSystem); vị trí 3D suy ra từ gap.
@@ -16,6 +19,8 @@ export class Thief {
   character: CharacterInstance | null = null;
   /** Cutscene đang điều khiển vị trí → bỏ qua update gameplay */
   scripted = false;
+  /** 1 → 0: độ loạng choạng sau khi trúng gậy */
+  private hitT = 0;
 
   private readonly placeholder = new THREE.Group();
   private readonly bag: THREE.Mesh;
@@ -125,7 +130,8 @@ export class Thief {
 
   /** Vị trí Z hiển thị theo phase (dùng chung cho Projectile để phóng đúng chỗ xe cướp) */
   visualDistanceFor(phase: 1 | 2 | 3, gap: number, mashRatio: number): number {
-    if (phase === 3) return THREE.MathUtils.lerp(5.2, 2.15, mashRatio);
+    // Phase 3: chạy song song ngay cạnh xe mình (nhỉnh lên trước 1 chút) để ăn gậy
+    if (phase === 3) return THREE.MathUtils.lerp(1.5, 0.7, mashRatio);
     if (phase === 2) {
       const r = (gap - PHASE_2.GAP_MIN) / (PHASE_2.GAP_MAX - PHASE_2.GAP_MIN);
       return THREE.MathUtils.lerp(PHASE_2.THIEF_VISUAL_MIN, PHASE_2.THIEF_VISUAL_MAX, THREE.MathUtils.clamp(r, 0, 1));
@@ -159,10 +165,13 @@ export class Thief {
 
     // Phase 3: cướp giữa đường đê, loạng choạng dần theo % thanh húc
     if (phase === 3) {
-      this.currentLane = 1;
-      const wobble = Math.sin(this.animTime * (8 + mashRatio * 14)) * (0.25 + mashRatio * 0.65);
-      this.x = wobble;
-      this.visualRoot.rotation.z = -wobble * 0.35;
+      this.currentLane = 2;
+      this.hitT = Math.max(0, this.hitT - dt * 4);
+      const wobble = Math.sin(this.animTime * (8 + mashRatio * 14)) * (0.08 + mashRatio * 0.22);
+      this.x = PHASE3_SIDE_X + wobble + this.hitT * 0.3;
+      // Trúng gậy: dạt & nghiêng ra xa xe mình
+      this.visualRoot.rotation.z = -wobble * 0.35 - this.hitT * 0.42;
+      this.visualRoot.rotation.y = this.hitT * 0.25;
       this.visualRoot.position.y = Math.abs(Math.sin(this.animTime * 16)) * 0.05 * mashRatio;
       this.tailLightGlow.intensity = 6.5;
       this.group.position.set(this.x, 0, this.z);
@@ -274,6 +283,12 @@ export class Thief {
         this.grounded = true;
       }
     }
+  }
+
+  /** Trúng gậy baton: loạng choạng, dạt ra */
+  takeHit(): void {
+    this.hitT = 1;
+    this.character?.controller?.playOnce('wobble_hit', 'ride_idle');
   }
 
   /** Đặt vị trí trực tiếp (cutscene) */

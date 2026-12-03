@@ -122,7 +122,7 @@ export class Hud {
 
     const mashLabel = document.createElement('div');
     mashLabel.className = 'phase3-mash-label';
-    mashLabel.textContent = 'BẤM LIÊN TỤC ĐỂ HÚC CƯỚP!';
+    mashLabel.innerHTML = '<span class="p3-hand">👆</span><span>CHẠM LIÊN TỤC — ĐÁNH CƯỚP!</span>';
 
     this.mashTimerEl = document.createElement('div');
     this.mashTimerEl.className = 'phase3-mash-timer';
@@ -138,7 +138,13 @@ export class Hud {
     this.mashCountEl.className = 'phase3-mash-count';
     this.mashCountEl.textContent = `0 / ${PHASE_3.TARGET_TAPS}`;
 
-    this.mashPanelEl.append(mashLabel, this.mashTimerEl, mashTrack, this.mashCountEl);
+    const mashHead = document.createElement('div');
+    mashHead.className = 'phase3-mash-head';
+    mashHead.append(mashLabel, this.mashTimerEl);
+    const mashFoot = document.createElement('div');
+    mashFoot.className = 'phase3-mash-foot';
+    mashFoot.append(mashTrack, this.mashCountEl);
+    this.mashPanelEl.append(mashHead, mashFoot);
 
     // Bong bóng thoại cướp nghỉ mệt (nhỏ, nằm sát top bar)
     this.thiefBubbleEl = document.createElement('div');
@@ -150,6 +156,18 @@ export class Hud {
 
   setVisible(visible: boolean): void {
     this.root.classList.toggle('hidden', !visible);
+  }
+
+  /** Chữ "BỐP!" bật lên tại toạ độ màn hình (px) */
+  hitPop(x: number, y: number, text: string): void {
+    const el = document.createElement('div');
+    el.className = 'hit-pop';
+    el.textContent = text;
+    el.style.left = `${x.toFixed(0)}px`;
+    el.style.top = `${y.toFixed(0)}px`;
+    el.style.setProperty('--rot', `${(Math.random() * 24 - 12).toFixed(0)}deg`);
+    this.root.appendChild(el);
+    window.setTimeout(() => el.remove(), 520);
   }
 
   pulseMashBar(): void {
@@ -229,7 +247,8 @@ export class Hud {
     const isPhase3 = snapshot.mode === 'casual' && snapshot.phase === 3;
     this.mashPanelEl.classList.toggle('hidden', !isPhase3);
     if (isPhase3) {
-      this.mashTimerEl.textContent = `${snapshot.remainingSec.toFixed(1)}s`;
+      this.mashTimerEl.textContent = `${snapshot.remainingSec.toFixed(1)}`;
+      this.mashTimerEl.classList.toggle('low', snapshot.remainingSec < 3);
       this.mashFillEl.style.width = `${(snapshot.mashRatio * 100).toFixed(1)}%`;
       this.mashCountEl.textContent = `${Math.floor(snapshot.mashCount)} / ${PHASE_3.TARGET_TAPS}`;
     }

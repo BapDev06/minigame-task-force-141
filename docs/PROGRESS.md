@@ -347,3 +347,13 @@ Hai bên cùng làm Phase 7. Nền giữ bản của nhánh này (đã có đủ
 - Cảnh "cậu Vàng" dùng `public/models/mrgold.glb`; sửa hộp hướng dẫn biến mất ngay trên mobile.
 
 **Cần test máy thật**: cảm giác choáng khi cạ, khiên mới, tàu metro, bố cục nút tạm dừng trên các cỡ màn hình.
+
+### Đợt 6: Phase 3 đánh gậy, cảnh kết trượt ngang (2026-12-03)
+- Hết Phase 2: đường dọn trống, 2 xe vẫn chạy; CS3 áp sát song song nhìn nhau, CSHS rút gậy baton (gậy đeo hông ẩn đi) và quất thử 1 nhát.
+- Phase 3: cướp chạy song song bên phải (`PHASE3_SIDE_X`), mỗi lần chạm CSHS vung gậy (xoay cánh tay phải bằng code), cướp loạng choạng dạt ra, tóe lửa, chữ BỐP!/CHÁT! bật lên trên đầu. Âm thanh `sfx/baton_hit`.
+- Khung đánh cướp làm lại: thẻ kính mờ gọn ở đáy màn hình (nhãn + đồng hồ đỏ nhấp nháy khi < 3s, thanh 10 nấc, số lần).
+- Cảnh kết: cú trượt ngang dài — máy quay sát mặt đường phía sau, xe bẻ lái nghiêng trượt, vệt đèn hậu đỏ kéo dài, khói lốp, tóe lửa, tiếng lốp rít (`sfx/screech`).
+- Debug 1/2/3: vào cuối phase trước rồi chạy cutscene chuyển phase như khi chơi thật.
+- CS2 chạy tiếp trên đường trống (commit của đồng đội) được giữ nguyên; CS3 dùng cùng cơ chế "thế giới vẫn chạy" (`CutsceneSystem.liveWorld`).
+
+**Cần test máy thật**: hướng vung gậy có đúng phía cướp không (xoay theo trục Z thế giới), vị trí gậy trong tay, nhịp chạm nhanh.
