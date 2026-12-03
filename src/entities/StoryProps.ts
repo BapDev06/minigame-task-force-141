@@ -280,49 +280,6 @@ export function makeLaptop(): THREE.Group {
   return g;
 }
 
-/** Đồn công an phường ven đường: tường vàng, biển đỏ, cờ đỏ sao vàng, đèn cổng */
-export function makePoliceStation(): THREE.Group {
-  const g = new THREE.Group();
-  const wall = lam(0xf1c40f);
-  g.add(mesh(new THREE.BoxGeometry(7, 4.2, 6), wall, 0, 2.1, 0));
-  g.add(mesh(new THREE.BoxGeometry(7.4, 0.3, 6.4), lam(0x9a3412), 0, 4.35, 0));
-  // Cửa ra vào sáng đèn hướng ra đường (-X)
-  g.add(mesh(new THREE.BoxGeometry(0.06, 2.2, 1.8), new THREE.MeshBasicMaterial({ color: 0xfff1c2, toneMapped: false }), -3.52, 1.1, 0));
-  for (const z of [-2, 2]) g.add(mesh(new THREE.BoxGeometry(0.06, 1.1, 1.2), new THREE.MeshBasicMaterial({ color: 0xffe9a8, toneMapped: false }), -3.52, 2.6, z));
-  const signTex = canvasTex(512, 128, (c) => {
-    c.fillStyle = '#b91c1c';
-    c.fillRect(0, 0, 512, 128);
-    c.fillStyle = '#fde047';
-    c.font = 'bold 54px "Anton SC", Impact, sans-serif';
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText('CÔNG AN PHƯỜNG', 256, 66);
-  });
-  const sign = mesh(new THREE.PlaneGeometry(5, 1.2), new THREE.MeshBasicMaterial({ map: signTex, toneMapped: false }), -3.55, 3.55, 0);
-  sign.rotation.y = -Math.PI / 2;
-  g.add(sign);
-  // Cột cờ + cờ đỏ sao vàng
-  g.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 6, 6), lam(0xd1d5db), -3.2, 3, 3.6));
-  const flagTex = canvasTex(150, 100, (c) => {
-    c.fillStyle = '#da251d';
-    c.fillRect(0, 0, 150, 100);
-    c.fillStyle = '#ffcd00';
-    c.beginPath();
-    for (let i = 0; i < 10; i++) {
-      const r = i % 2 === 0 ? 30 : 12;
-      const a = -Math.PI / 2 + (i * Math.PI) / 5;
-      c.lineTo(75 + Math.cos(a) * r, 50 + Math.sin(a) * r);
-    }
-    c.fill();
-  });
-  const flag = mesh(new THREE.PlaneGeometry(1.2, 0.8), new THREE.MeshBasicMaterial({ map: flagTex, side: THREE.DoubleSide }), -3.2, 5.5, 3.0);
-  flag.rotation.y = Math.PI / 2;
-  flag.name = 'flag';
-  g.add(flag);
-  g.add(glowSprite(0xfff1c2, 2.5, -3.6, 1.2, 0, 0.5));
-  return g;
-}
-
 /** Voucher giảm giá gian hàng MPC */
 export function makeVoucher(): THREE.Mesh {
   const tex = canvasTex(256, 128, (c) => {

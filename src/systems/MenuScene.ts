@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { MENU_SCENE, ROAD } from '../config';
 import { AnimationLibrary } from '../characters/AnimationLibrary';
 import { CharacterFactory, type CharacterInstance, type FoxRole } from '../characters/CharacterFactory';
-import { attachToHand, makeGoldenPipe, makeLaptop, makePoliceStation, makeTeaStall } from '../entities/StoryProps';
+import { attachToHand, makeGoldenPipe, makeLaptop, makeTeaStall } from '../entities/StoryProps';
+import { addStationBikes, makePoliceStation } from '../entities/PoliceStation';
 import { MenuTraffic } from '../world/MenuTraffic';
 import { CAMPUS_FACADE_X, makeCampus } from '../entities/CampusProps';
 import type { Road } from '../world/Road';
@@ -84,6 +85,7 @@ export class MenuScene {
   init(): void {
     if (this.inited) return;
     this.inited = true;
+    addStationBikes(this.station.children[0]);
     const L = -(ROAD.WIDTH / 2 + ROAD.CURB_WIDTH + 1.3); // vỉa hè trái
     const R = ROAD.WIDTH / 2 + ROAD.CURB_WIDTH + 1.3; // vỉa hè phải
     const faceRight = -Math.PI / 2;

@@ -21,7 +21,8 @@ export class MenuTraffic {
   private timer = 0;
 
   constructor(parent: THREE.Object3D) {
-    const roles: FoxRole[] = ['civilian', 'vendor', 'shopkeeper', 'civilian'];
+    // Chỉ dùng vai có model xe máy (bike khác null trong roles.json), tránh cáo ngồi lái "xe vô hình"
+    const roles: FoxRole[] = ['civilian', 'student', 'civilian', 'student'];
     for (const role of roles) {
       const rider = CharacterFactory.create(role, true);
       rider.controller?.play('ride_idle', { loop: true });
