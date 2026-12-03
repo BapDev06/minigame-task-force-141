@@ -418,7 +418,7 @@ Hai bên cùng làm Phase 7. Nền giữ bản của nhánh này (đã có đủ
 
 ### Đợt 15: Đoàn xe tải so le + trả lại đồ bị cướp (2026-12-03)
 - 14 file chuỗi xe tải sinh lại: thay đoàn xe 1 làn dài bằng **cụm 2–3 xe** (xe dốc đầu cụm), các cụm **so le giữa 2 làn** và gối lên nhau 10–16 m để bay ngang sang nóc làn bên. Cứ 2 cụm có 1 quãng đất trống 34–50 m. Số xe tải giảm khoảng một nửa. Làn còn lại chỉ có vật nhảy/chui, chuỗi không còn xe cộ.
-- Thùng trong cụm cách nhau 5–7,5 m (phải nhảy). Nhảy từ nóc xe tải cao hơn: `PLAYER.ROOF_JUMP_HEIGHT` 2,6 m, bay khoảng 0,9 s. Mép trước nóc thùng có vạch vàng–đen báo chỗ nhảy. Bot "Tự chơi" dò thùng kế xa hơn.
+- Thùng trong cụm cách nhau 8,5–11 m (phải nhảy; ban đầu 5–7,5 m nhưng 1 cú nhảy vượt quá 2 thùng). Nhảy từ nóc xe tải cao hơn: `PLAYER.ROOF_JUMP_HEIGHT` 2,6 m, bay khoảng 0,9 s. Mép trước nóc thùng có vạch vàng–đen báo chỗ nhảy. Bot "Tự chơi" dò thùng kế xa hơn.
 - Kiểm tra segment: hàng có xe tải được kiểm bằng **hành lang mặt đất liền mạch** (`groundCorridorBlockedAt`; đổi làn dưới đất cần ≥ 6 m song song). Quy tắc cũ "không chặn cứng cả 3 làn" chỉ còn áp cho hàng không có xe tải.
 - Cảnh kết:
   - Món đồ bị cướp ở cảnh mở đầu nằm trên xe cướp suốt ván (bỏ qua cảnh mở đầu vẫn có).

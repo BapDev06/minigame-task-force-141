@@ -7,47 +7,47 @@
     {
       "type": "rampTruck",
       "lane": 1,
-      "z": 16.3
+      "z": 26.8
     },
     {
       "type": "containerTruck",
       "lane": 1,
-      "z": 34.7
+      "z": 48.7
     },
     {
       "type": "rampTruck",
       "lane": 2,
-      "z": 35.2
+      "z": 49.2
     },
     {
       "type": "containerTruck",
       "lane": 2,
-      "z": 54.0
+      "z": 71.5
     },
     {
       "type": "containerTruck",
       "lane": 2,
-      "z": 71.0
+      "z": 92.0
     },
     {
       "type": "rampTruck",
       "lane": 1,
-      "z": 130.5
+      "z": 151.5
     },
     {
       "type": "containerTruck",
       "lane": 1,
-      "z": 149.8
+      "z": 174.3
     },
     {
       "type": "rampTruck",
       "lane": 2,
-      "z": 149.6
+      "z": 174.1
     },
     {
       "type": "containerTruck",
       "lane": 2,
-      "z": 169.4
+      "z": 197.4
     },
     {
       "type": "pothole",
@@ -62,7 +62,7 @@
     {
       "type": "lowBarrier",
       "lane": 0,
-      "z": 129.8,
+      "z": 182.3,
       "lanes": [
         0
       ]
@@ -71,54 +71,54 @@
   "money": [
     {
       "lane": 1,
-      "z": 13.8,
+      "z": 24.3,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 1,
-      "z": 32.2,
+      "z": 46.2,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 2,
-      "z": 32.7,
+      "z": 46.7,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 2,
-      "z": 51.5,
+      "z": 69.0,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 2,
-      "z": 72.5,
+      "z": 93.5,
       "kind": "stack"
     },
     {
       "lane": 1,
-      "z": 128.0,
+      "z": 149.0,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 1,
-      "z": 147.3,
+      "z": 171.8,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 2,
-      "z": 147.1,
+      "z": 171.6,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 2,
-      "z": 166.9,
+      "z": 194.9,
       "kind": "trail",
       "count": 3
     },

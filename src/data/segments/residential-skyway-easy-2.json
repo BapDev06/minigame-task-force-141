@@ -5,42 +5,34 @@
   "length": 120,
   "obstacles": [
     {
-      "type": "rampTruck",
-      "lane": 1,
-      "z": 48.0
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 0.1
     },
     {
       "type": "containerTruck",
-      "lane": 1,
-      "z": 66.1
+      "lane": 0,
+      "z": 20.8
     },
     {
       "type": "clothesline",
       "lane": 2,
-      "z": 65.1,
+      "z": 23.5,
       "lanes": [
         2
       ]
+    },
+    {
+      "type": "pothole",
+      "lane": 2,
+      "z": 66.4
     }
   ],
   "money": [
     {
-      "lane": 1,
-      "z": 45.5,
-      "kind": "trail",
-      "count": 3
-    },
-    {
-      "lane": 1,
-      "z": 63.6,
-      "kind": "trail",
-      "count": 3
-    },
-    {
-      "lane": 2,
-      "z": 41.8,
-      "kind": "trail",
-      "count": 4
+      "lane": 0,
+      "z": 22.3,
+      "kind": "stack"
     }
   ],
   "buffSlots": [],

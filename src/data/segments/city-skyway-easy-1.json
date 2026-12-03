@@ -12,22 +12,22 @@
     {
       "type": "containerTruck",
       "lane": 1,
-      "z": 49.9
+      "z": 53.4
     },
     {
       "type": "rampTruck",
       "lane": 2,
-      "z": 48.1
+      "z": 51.6
     },
     {
       "type": "containerTruck",
       "lane": 2,
-      "z": 67.2
+      "z": 74.2
     },
     {
       "type": "containerTruck",
       "lane": 2,
-      "z": 86.1
+      "z": 96.6
     },
     {
       "type": "pothole",
@@ -44,25 +44,25 @@
     },
     {
       "lane": 1,
-      "z": 47.4,
+      "z": 50.9,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 2,
-      "z": 45.6,
+      "z": 49.1,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 2,
-      "z": 64.7,
+      "z": 71.7,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 2,
-      "z": 87.6,
+      "z": 98.1,
       "kind": "stack"
     }
   ],

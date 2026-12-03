@@ -12,88 +12,89 @@
     {
       "type": "containerTruck",
       "lane": 0,
-      "z": 50.2
+      "z": 53.7
     },
     {
       "type": "containerTruck",
       "lane": 0,
-      "z": 68.1
+      "z": 75.1
     },
     {
       "type": "rampTruck",
       "lane": 1,
-      "z": 67.7
+      "z": 74.7
     },
     {
       "type": "containerTruck",
       "lane": 1,
-      "z": 87.0
+      "z": 97.5
     },
     {
       "type": "containerTruck",
       "lane": 1,
-      "z": 103.4
+      "z": 117.4
     },
     {
       "type": "rampTruck",
       "lane": 0,
-      "z": 154.2
+      "z": 168.2
     },
     {
       "type": "containerTruck",
       "lane": 0,
-      "z": 171.7
+      "z": 189.2
     },
     {
       "type": "containerTruck",
       "lane": 0,
-      "z": 190.6
+      "z": 211.6
     },
     {
       "type": "rampTruck",
       "lane": 1,
-      "z": 191.0
+      "z": 212.0
     },
     {
       "type": "containerTruck",
       "lane": 1,
-      "z": 209.2
+      "z": 233.7
     },
     {
-      "type": "pothole",
+      "type": "boomGate",
       "lane": 2,
-      "z": 26.4
+      "z": 53.3,
+      "lanes": [
+        2
+      ]
     },
     {
       "type": "fallenBillboard",
       "lane": 2,
-      "z": 59.0,
+      "z": 86.9,
       "lanes": [
         2
       ]
     },
     {
-      "type": "pothole",
+      "type": "fallenBillboard",
       "lane": 2,
-      "z": 85.2
+      "z": 118.2,
+      "lanes": [
+        2
+      ]
+    },
+    {
+      "type": "fallenBillboard",
+      "lane": 2,
+      "z": 173.6,
+      "lanes": [
+        2
+      ]
     },
     {
       "type": "streetVendor",
       "lane": 2,
-      "z": 149.6
-    },
-    {
-      "type": "barrels",
-      "lane": 2,
-      "z": 181.3,
-      "lanes": [
-        2
-      ]
-    },
-    {
-      "type": "pothole",
-      "lane": 2,
-      "z": 210.0
+      "z": 208.7
     }
   ],
   "money": [
@@ -105,82 +106,76 @@
     },
     {
       "lane": 0,
-      "z": 47.7,
+      "z": 51.2,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 0,
-      "z": 69.6,
+      "z": 76.6,
       "kind": "stack"
     },
     {
       "lane": 1,
-      "z": 65.2,
+      "z": 72.2,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 1,
-      "z": 84.5,
+      "z": 95.0,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 1,
-      "z": 104.9,
+      "z": 118.9,
       "kind": "stack"
     },
     {
       "lane": 0,
-      "z": 151.7,
+      "z": 165.7,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 0,
-      "z": 169.2,
+      "z": 186.7,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 0,
-      "z": 192.1,
+      "z": 213.1,
       "kind": "stack"
     },
     {
       "lane": 1,
-      "z": 188.5,
+      "z": 209.5,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 1,
-      "z": 206.7,
+      "z": 231.2,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 2,
-      "z": 39.7,
+      "z": 34.7,
       "kind": "trail",
       "count": 4
     },
     {
       "lane": 2,
-      "z": 69.1,
+      "z": 128.3,
       "kind": "trail",
       "count": 4
     },
     {
       "lane": 2,
-      "z": 129.0,
-      "kind": "trail",
-      "count": 4
-    },
-    {
-      "lane": 2,
-      "z": 221.7,
+      "z": 188.2,
       "kind": "trail",
       "count": 4
     }

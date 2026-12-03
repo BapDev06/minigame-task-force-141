@@ -5,216 +5,183 @@
   "length": 240,
   "obstacles": [
     {
+      "type": "rampTruck",
+      "lane": 1,
+      "z": 11.2
+    },
+    {
       "type": "containerTruck",
       "lane": 1,
-      "z": 13.6
+      "z": 34.6
     },
     {
       "type": "rampTruck",
       "lane": 0,
-      "z": 12.1
+      "z": 33.1
     },
     {
       "type": "containerTruck",
       "lane": 0,
-      "z": 29.9
+      "z": 54.4
     },
     {
       "type": "rampTruck",
       "lane": 1,
-      "z": 78.3
+      "z": 102.8
     },
     {
       "type": "containerTruck",
       "lane": 1,
-      "z": 97.3
+      "z": 125.3
     },
     {
       "type": "containerTruck",
       "lane": 1,
-      "z": 114.6
+      "z": 146.1
     },
     {
       "type": "rampTruck",
       "lane": 0,
-      "z": 111.4
+      "z": 142.9
     },
     {
       "type": "containerTruck",
       "lane": 0,
-      "z": 129.7
+      "z": 164.7
     },
     {
       "type": "containerTruck",
       "lane": 0,
-      "z": 146.5
+      "z": 185.0
     },
     {
       "type": "rampTruck",
       "lane": 1,
-      "z": 198.4
-    },
-    {
-      "type": "containerTruck",
-      "lane": 1,
-      "z": 216.4
-    },
-    {
-      "type": "rampTruck",
-      "lane": 0,
-      "z": 218.4
-    },
-    {
-      "type": "containerTruck",
-      "lane": 0,
-      "z": 237.5
+      "z": 236.9
     },
     {
       "type": "pothole",
       "lane": 2,
-      "z": 1.0
-    },
-    {
-      "type": "pothole",
-      "lane": 2,
-      "z": 27.9
-    },
-    {
-      "type": "pothole",
-      "lane": 2,
-      "z": 86.5
-    },
-    {
-      "type": "streetVendor",
-      "lane": 2,
-      "z": 111.0
-    },
-    {
-      "type": "scaffoldDebris",
-      "lane": 2,
-      "z": 136.4,
-      "lanes": [
-        2
-      ]
-    },
-    {
-      "type": "streetVendor",
-      "lane": 2,
-      "z": 193.9
+      "z": 9.9
     },
     {
       "type": "barrels",
       "lane": 2,
-      "z": 219.7,
+      "z": 35.7,
       "lanes": [
         2
       ]
+    },
+    {
+      "type": "pothole",
+      "lane": 2,
+      "z": 60.3
+    },
+    {
+      "type": "scaffoldDebris",
+      "lane": 2,
+      "z": 115.9,
+      "lanes": [
+        2
+      ]
+    },
+    {
+      "type": "pothole",
+      "lane": 2,
+      "z": 145.8
+    },
+    {
+      "type": "streetVendor",
+      "lane": 2,
+      "z": 170.3
     }
   ],
   "money": [
     {
       "lane": 1,
-      "z": 11.1,
+      "z": 8.7,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 32.1,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 0,
-      "z": 9.6,
+      "z": 30.6,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 0,
-      "z": 27.4,
+      "z": 51.9,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 1,
-      "z": 75.8,
+      "z": 100.3,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 1,
-      "z": 94.8,
+      "z": 122.8,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 1,
-      "z": 116.1,
+      "z": 147.6,
       "kind": "stack"
     },
     {
       "lane": 0,
-      "z": 108.9,
+      "z": 140.4,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 0,
-      "z": 127.2,
+      "z": 162.2,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 0,
-      "z": 148.0,
+      "z": 186.5,
       "kind": "stack"
     },
     {
       "lane": 1,
-      "z": 195.9,
-      "kind": "trail",
-      "count": 3
-    },
-    {
-      "lane": 1,
-      "z": 213.9,
-      "kind": "trail",
-      "count": 3
-    },
-    {
-      "lane": 0,
-      "z": 215.9,
-      "kind": "trail",
-      "count": 3
-    },
-    {
-      "lane": 0,
-      "z": 235.0,
+      "z": 234.4,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 2,
-      "z": 39.2,
+      "z": 19.8,
       "kind": "trail",
       "count": 4
     },
     {
       "lane": 2,
-      "z": 68.5,
+      "z": 98.5,
       "kind": "trail",
       "count": 4
     },
     {
       "lane": 2,
-      "z": 95.7,
+      "z": 127.8,
       "kind": "trail",
       "count": 4
     },
     {
       "lane": 2,
-      "z": 203.8,
-      "kind": "trail",
-      "count": 4
-    },
-    {
-      "lane": 2,
-      "z": 232.6,
+      "z": 155.0,
       "kind": "trail",
       "count": 4
     }

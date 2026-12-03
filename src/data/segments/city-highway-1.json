@@ -12,85 +12,52 @@
     {
       "type": "containerTruck",
       "lane": 0,
-      "z": 49.5
+      "z": 53.0
     },
     {
       "type": "rampTruck",
       "lane": 2,
-      "z": 46.1
+      "z": 49.6
     },
     {
       "type": "containerTruck",
       "lane": 2,
-      "z": 64.7
+      "z": 71.7
     },
     {
       "type": "rampTruck",
       "lane": 0,
-      "z": 112.7
+      "z": 119.7
     },
     {
       "type": "containerTruck",
       "lane": 0,
-      "z": 131.0
+      "z": 141.5
     },
     {
       "type": "containerTruck",
       "lane": 0,
-      "z": 147.5
-    },
-    {
-      "type": "rampTruck",
-      "lane": 2,
-      "z": 148.1
-    },
-    {
-      "type": "containerTruck",
-      "lane": 2,
-      "z": 168.1
-    },
-    {
-      "type": "rampTruck",
-      "lane": 0,
-      "z": 216.7
-    },
-    {
-      "type": "containerTruck",
-      "lane": 0,
-      "z": 234.4
+      "z": 161.5
     },
     {
       "type": "rampTruck",
       "lane": 2,
-      "z": 235.2
+      "z": 162.1
     },
     {
-      "type": "pothole",
-      "lane": 1,
-      "z": 27.8
+      "type": "containerTruck",
+      "lane": 2,
+      "z": 185.6
     },
     {
-      "type": "streetVendor",
-      "lane": 1,
-      "z": 58.0
+      "type": "rampTruck",
+      "lane": 0,
+      "z": 234.2
     },
     {
-      "type": "pothole",
+      "type": "lowBarrier",
       "lane": 1,
-      "z": 113.7
-    },
-    {
-      "type": "boomGate",
-      "lane": 1,
-      "z": 139.7,
-      "lanes": [
-        1
-      ]
-    },
-    {
-      "type": "scaffoldDebris",
-      "lane": 1,
-      "z": 168.3,
+      "z": 49.0,
       "lanes": [
         1
       ]
@@ -98,7 +65,15 @@
     {
       "type": "streetVendor",
       "lane": 1,
-      "z": 231.4
+      "z": 139.8
+    },
+    {
+      "type": "hangingSign",
+      "lane": 1,
+      "z": 169.7,
+      "lanes": [
+        1
+      ]
     }
   ],
   "money": [
@@ -110,102 +85,90 @@
     },
     {
       "lane": 0,
-      "z": 47.0,
+      "z": 50.5,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 2,
-      "z": 43.6,
+      "z": 47.1,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 2,
-      "z": 62.2,
+      "z": 69.2,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 0,
-      "z": 110.2,
+      "z": 117.2,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 0,
-      "z": 128.5,
+      "z": 139.0,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 0,
-      "z": 149.0,
+      "z": 163.0,
       "kind": "stack"
     },
     {
       "lane": 2,
-      "z": 145.6,
+      "z": 159.6,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 2,
-      "z": 165.6,
+      "z": 183.1,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 0,
-      "z": 214.2,
-      "kind": "trail",
-      "count": 3
-    },
-    {
-      "lane": 0,
-      "z": 231.9,
-      "kind": "trail",
-      "count": 3
-    },
-    {
-      "lane": 2,
-      "z": 232.7,
+      "z": 231.7,
       "kind": "trail",
       "count": 3
     },
     {
       "lane": 1,
-      "z": 39.9,
+      "z": 61.5,
       "kind": "trail",
       "count": 4
     },
     {
       "lane": 1,
-      "z": 69.9,
+      "z": 121.7,
       "kind": "trail",
       "count": 4
     },
     {
       "lane": 1,
-      "z": 97.8,
+      "z": 151.7,
       "kind": "trail",
       "count": 4
     },
     {
       "lane": 1,
-      "z": 123.7,
+      "z": 179.6,
       "kind": "trail",
       "count": 4
     },
     {
       "lane": 1,
-      "z": 151.0,
+      "z": 205.5,
       "kind": "trail",
       "count": 4
     },
     {
       "lane": 1,
-      "z": 181.0,
+      "z": 232.8,
       "kind": "trail",
       "count": 4
     }
