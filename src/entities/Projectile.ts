@@ -251,6 +251,10 @@ export class ProjectileManager {
         // Mỗi đợt: 2–3 món tung ra cùng lúc, luôn có đường thoát — kể cả khi trên đường có vật cản map
         // (vùng từ trước mũi xe tới quá xe cướp một đoạn: nơi đồ ném sẽ rơi / bay qua)
         const busy = ctx.busyLanes?.(player.z + 2, ctx.thiefZ - 35) ?? [false, false, false];
+        // Nhịp ném dày nên đợt trước có thể chưa qua: làn còn đồ đang bay / chờ rời tay cũng tính là kẹt
+        // (chỉ tính món còn xa > 18 m — món sắp tới thì đã qua trước khi đợt mới rơi xuống)
+        for (const it of this.items) if (it.state !== 'done' && player.z - it.worldZ > 18) for (const l of it.lanes) busy[l] = true;
+        for (const p of this.pending) for (const l of p.lanes) busy[l] = true;
         const volley = this.planVolley(player, ctx.rng, ctx.doubleWindow, busy);
         if (volley.length === 0) {
           this.throwCooldown = 0.4; // đường đang kẹt: chờ chút rồi thử lại

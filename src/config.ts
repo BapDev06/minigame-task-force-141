@@ -79,17 +79,17 @@ export const PHASE_2 = {
   VEHICLE_KEEP_RATIO: 0.5,
   /** Nhịp ném đồ: 0–30s mỗi 4s, 30–60s mỗi 2.5s */
   /** Cường hóa: ném dồn dập hơn (GDD gốc 4s → 2,5s) */
-  THROW_INTERVAL_EARLY: 1.8,
-  THROW_INTERVAL_LATE: 1.15,
+  THROW_INTERVAL_EARLY: 1.35,
+  THROW_INTERVAL_LATE: 0.85,
   /** 10s cuối có những đợt ném 2 món liên tiếp */
   DOUBLE_THROW_LAST_SEC: 25,
   /**
    * Phase 2 chỉ còn đồ do cướp ném (không sinh vật cản segment): mỗi đợt 2–3 món, mỗi món 1 làn.
    * Đợt 2 món chừa 1 làn trống; đợt 3 món phủ cả 3 làn nhưng luôn có ≥ 1 món nhảy qua được (túi đinh / két bia).
    */
-  VOLLEY_TRIPLE_CHANCE: 0.5,
+  VOLLEY_TRIPLE_CHANCE: 0.55,
   /** 25s cuối: tỉ lệ đợt 3 món */
-  VOLLEY_TRIPLE_CHANCE_LATE: 0.75,
+  VOLLEY_TRIPLE_CHANCE_LATE: 0.8,
   /** Các món trong 1 đợt rời tay lệch nhau (giây) */
   VOLLEY_STAGGER_SEC: 0.08,
   /** Cột điện đổ ở Phase 2: tạm ngưng ném trong khoảng này để không chồng lên đợt ném (giây) */
@@ -878,9 +878,9 @@ export const ENDLESS = {
   SPEED_BASE: 18,
   SPEED_STEP: 2,
   SPEED_CAP: 44,
-  THROW_BASE_SEC: 2.3,
+  THROW_BASE_SEC: 1.9,
   THROW_DECAY: 0.9,
-  THROW_MIN_SEC: 1.2,
+  THROW_MIN_SEC: 0.95,
   BIOME_SWITCH_SEGMENTS: 4,
   /** Gap đầu mỗi pha Truy đuổi & tốc độ thu hẹp tự nhiên */
   CHASE_GAP_START: 110,
