@@ -1162,6 +1162,8 @@ export const DAY = {
   EXPOSURE: 1.0,
   /** Đèn pha xe ban ngày gần như tắt */
   HEADLIGHT_INTENSITY: 4,
+  /** Ban ngày tắt hẳn đèn động (đèn pha, đèn hậu xe cướp) + Toả sáng (bloom) cho đỡ lag */
+  LIGHTS_OFF: true,
   /** Phát sáng (emissive) còn bấy nhiêu phần ban ngày */
   EMISSIVE_SCALE: 0.2,
   /** Quét lại vật liệu mới sinh mỗi bấy nhiêu giây */

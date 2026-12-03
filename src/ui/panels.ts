@@ -1,4 +1,4 @@
-import { GRAPHICS_OPTIONS, type BuffType } from '../config';
+import { DAY, GRAPHICS_OPTIONS, type BuffType } from '../config';
 import { CREDITS } from '../data/credits';
 import { Storage, type SaveSettings } from '../save/Storage';
 import { LeaderboardApi, LeaderboardError } from '../services/LeaderboardApi';
@@ -127,7 +127,8 @@ export function settingsPanel(onChange: (s: Readonly<SaveSettings>) => void): HT
     row('Rung phản hồi', s.vibrate ? 'BẬT' : 'TẮT', () => Storage.updateSettings({ vibrate: !s.vibrate }));
     row('Đồ họa', qLabel[s.quality], () => Storage.updateSettings({ quality: order[(order.indexOf(s.quality) + 1) % 3] }));
     row('Bóng đổ', low ? '—' : s.shadows ? 'BẬT' : 'TẮT', () => Storage.updateSettings({ shadows: !s.shadows }), low);
-    row('Toả sáng', low ? '—' : s.bloom ? 'BẬT' : 'TẮT', () => Storage.updateSettings({ bloom: !s.bloom }), low);
+    const dayOff = s.dayMode && DAY.LIGHTS_OFF;
+    row(dayOff ? 'Toả sáng (tắt khi chơi ban ngày)' : 'Toả sáng', low || dayOff ? '—' : s.bloom ? 'BẬT' : 'TẮT', () => Storage.updateSettings({ bloom: !s.bloom }), low || dayOff);
     const scales = GRAPHICS_OPTIONS.RENDER_SCALES;
     const si = Math.max(0, scales.indexOf(s.renderScale));
     row('Tỉ lệ render', `${Math.round(s.renderScale * 100)}%`, () => Storage.updateSettings({ renderScale: scales[(si + 1) % scales.length] }));

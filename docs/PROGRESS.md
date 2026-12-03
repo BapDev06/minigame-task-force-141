@@ -501,3 +501,4 @@ Còn lại / cần test máy thật:
 - Cài đặt: tỉ lệ render 50–100%, khử răng cưa (tải lại trang), độ sáng 60–160%. Phiên bản 1.3.0 (`npm run version:patch|minor`) hiện ở góc menu + cuối Cài đặt.
 - Đã tự kiểm: tsc, eslint, validate segments, build; chạy headless menu → bật ngày → Endless (hộp x2 EXP, buff) không lỗi console.
 - Cần test máy thật: dáng tay vuốt tóc / ôm đầu (xoay xương chưa xem được trong headless), khung hình shot ABSOLUTE CINEMA, FPS sau khi gộp mesh, độ khó Phase 3 mới.
+- Ban ngày (`DAY.LIGHTS_OFF`): tắt hẳn đèn pha xe + đèn hậu (PointLight) xe cướp và bỏ lượt hậu kỳ Toả sáng; dòng Toả sáng trong Cài đặt hiện "—" khi chơi ban ngày.

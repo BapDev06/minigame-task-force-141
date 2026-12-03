@@ -13,6 +13,7 @@ import {
   TUTORIAL,
   EMERGENCY,
   type BuffType,
+  DAY,
 } from '../config';
 import { TutorialSystem } from '../systems/TutorialSystem';
 import { TutorialOverlay } from '../ui/TutorialOverlay';
@@ -645,7 +646,10 @@ export class Game {
     const low = settings.quality === 'low' || this.perf.level >= 3;
     this.fx.densityScale = low ? 0.4 : this.perf.level >= 1 ? 0.7 : 1;
     this.crowd.setActiveCount(low ? 4 : 10);
-    this.thief.setDynamicLight(!low);
+    // Ban ngày: tắt đèn động + toả sáng (không cần ánh sáng đêm) cho nhẹ máy
+    const dayLite = settings.dayMode && DAY.LIGHTS_OFF;
+    this.thief.setDynamicLight(!low && !dayLite);
+    this.headlight.visible = !dayLite;
   }
 
   private cutsceneCtx(): CutsceneContext {
