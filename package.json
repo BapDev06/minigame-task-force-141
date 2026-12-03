@@ -2,6 +2,29 @@
   "name": "chien-dich-141",
   "private": true,
   "version": "0.1.0",
+  "description": "Chiến Dịch 141 — a 3-lane night-street chase runner for the web, built with Vite, TypeScript and Three.js.",
+  "author": {
+    "name": "CLB Lập trình trên thiết bị di động (MPC)",
+    "url": "https://www.facebook.com/CLBLapTrinhTrenThietBiDiDong"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/mpc-ou/minigame-task-force-141#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mpc-ou/minigame-task-force-141.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mpc-ou/minigame-task-force-141/issues"
+  },
+  "keywords": [
+    "game",
+    "threejs",
+    "typescript",
+    "vite",
+    "runner",
+    "webgl",
+    "mobile"
+  ],
   "type": "module",
   "scripts": {
     "predev": "node scripts/audio-manifest.mjs",

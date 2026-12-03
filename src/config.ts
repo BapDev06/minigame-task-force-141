@@ -685,13 +685,22 @@ export const CROWD = {
   WALK_SPEED: 1.2,
 } as const;
 
+/** Thông tin dự án: đơn vị thực hiện + link mã nguồn và trang CLB (hiện ở hộp Credit) */
+export const PROJECT = {
+  AUTHOR: 'CLB Lập trình trên thiết bị di động',
+  AUTHOR_SHORT: 'MPC',
+  GITHUB_URL: 'https://github.com/mpc-ou/minigame-task-force-141',
+  FACEBOOK_URL: 'https://www.facebook.com/CLBLapTrinhTrenThietBiDiDong',
+  LICENSE: 'MIT',
+} as const;
+
 /**
  * Link CLB: lần đầu ngã xe sẽ mời mở trang CLB; bấm mở → hồi sinh ngay và từ đó mỗi ván được 1 lần hồi sinh.
  * Để trống URL = tắt tính năng. Có thể đặt lúc build bằng biến môi trường VITE_CLUB_URL (ưu tiên hơn).
  */
 export const CLUB = {
-  URL: 'https://www.facebook.com/CLBLapTrinhTrenThietBiDiDong?action=like',
-  NAME: 'CLB Chiến Dịch 141',
+  URL: `${PROJECT.FACEBOOK_URL}?action=like`,
+  NAME: PROJECT.AUTHOR,
   /** Bất tử sau khi hồi sinh (giây) */
   REVIVE_INVINCIBLE_SEC: 2.5,
   /** Dọn vật cản phía trước khi hồi sinh (mét) */

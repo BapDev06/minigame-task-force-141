@@ -744,6 +744,22 @@
 .credit-sec p {
   font-size: 14px;
 }
+.credit-links {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+.credit-links a {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--red);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
 .tut {
   display: flex;
   flex-direction: column;
