@@ -301,6 +301,12 @@ export const BUFF = {
   STORAGE_KEY_CSGT_INTRO: 'cd141.csgtIntroSeen',
 } as const;
 
+/** Model 3D */
+export const MODELS = {
+  /** Dùng bản cáo đã giảm lưới trong public/models/lite (nhẹ ~4 lần, đỡ lag điện thoại) */
+  LITE: true,
+} as const;
+
 /** Nhân vật (cáo + xe máy GLB) */
 export const CHARACTER = {
   /** Tỉ lệ gốc model đã rig */
@@ -796,6 +802,8 @@ export const CUTSCENE = {
   /** Màn hẹp hơn tỉ lệ này (dọc điện thoại) thì nới FOV cutscene để giữ góc nhìn ngang; trần FOV dọc */
   FOV_REF_ASPECT: 0.85,
   FOV_MAX: 82,
+  /** Shot nối tiếp góc máy cũ: camera cũ xa hơn bấy nhiêu mét (chơi lại từ chỗ ngã) thì nhảy thẳng, không tua lại */
+  FROM_CAMERA_MAX_DIST: 30,
   /** Kết ngập nước: quầy MPC lùi sâu vào sân trường Nhà Bè thêm bấy nhiêu mét */
   FLOOD_BOOTH_DX: 4.5,
   /** Kéo dài mọi shot (cho kịp đọc) */
@@ -1144,6 +1152,8 @@ export const RENDER = {
   HEADLIGHT_DISTANCE: 46,
   HEADLIGHT_ANGLE: Math.PI / 5.5,
   HEADLIGHT_PENUMBRA: 0.55,
+  /** Quầng sáng đèn đường hắt xuống mặt đường */
+  ROAD_LIGHT_POOLS: false,
 } as const;
 
 /** Chơi ban ngày (nút tròn trong hộp Chọn chế độ) */

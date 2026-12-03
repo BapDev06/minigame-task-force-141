@@ -37,6 +37,8 @@ export interface CutsceneContext {
   voice?: (id: string) => void;
   /** Dừng thoại đang phát (khi bỏ qua / kết thúc cutscene) */
   stopVoice?: () => void;
+  /** Vừa tông vào vật cao (thùng xe tải, xe buýt...): người văng ngang thay vì bay xuyên về trước */
+  crashTall?: boolean;
 }
 
 interface Shot {
@@ -644,6 +646,11 @@ export class CutsceneSystem {
     if (shot.fromCamera) {
       const toPos = new THREE.Vector3(base.x + shot.toPos[0], base.y * 0.5 + shot.toPos[1], base.z + shot.toPos[2]);
       const toLook = new THREE.Vector3(lookBase.x + shot.toLook[0], lookBase.y * 0.5 + shot.toLook[1], lookBase.z + shot.toLook[2]);
+      // Góc cũ ở quá xa (bấm chơi lại sau khi ngã) → nhảy thẳng tới góc đích, không tua máy qua vùng chưa dựng
+      if (this.camCapPos.distanceTo(toPos) > CUTSCENE.FROM_CAMERA_MAX_DIST) {
+        this.camCapPos.copy(toPos);
+        this.camCapLook.copy(toLook);
+      }
       this.tmpPos.lerpVectors(this.camCapPos, toPos, e);
       this.tmpLook.lerpVectors(this.camCapLook, toLook, e);
     }
@@ -966,7 +973,8 @@ export class CutsceneSystem {
             onEnter: () => {
               c.sfx?.('crash');
               c.shake?.(0.45);
-              c.fx?.debris(startX, 0.6, startZ - 0.6, 18, 0x374151, 1.2);
+              // Chỉ tia lửa + bụi (không văng mảnh khối vuông)
+              c.fx?.sparks(startX, 0.6, startZ - 0.6, 24, -1);
               c.fx?.money(startX, 1.0, startZ, 22);
               c.fx?.dust(startX, 0.2, startZ, 8);
               // Ẩn cáo ngồi trên xe để chỉ thấy đúng 1 chiến sĩ văng khỏi xe
@@ -983,8 +991,17 @@ export class CutsceneSystem {
               player.group.rotation.z = THREE.MathUtils.lerp(0, 1.35, t);
               if (t > 0.15 && Math.random() < 0.7) c.fx?.sparks(startX + 0.4, 0.15, startZ - t * 1.2, 4, -1);
               player.group.rotation.y = THREE.MathUtils.lerp(0, 0.45, t);
-              // Chiến sĩ văng parabol về phía trước rồi trượt đất
-              if (rider) {
+              // Chiến sĩ văng parabol về phía trước rồi trượt đất;
+              // tông vật cao (thùng xe tải) thì bật ngang sang làn bên + dội lùi, không xuyên qua thùng
+              if (rider && c.crashTall) {
+                const side = startX > 0.5 ? -1 : 1;
+                rider.root.position.set(
+                  startX + side * t * 2.6,
+                  Math.max(0.15, 0.9 + Math.sin(t * Math.PI) * 1.1 - t * 0.75),
+                  startZ + t * 0.8,
+                );
+                rider.root.rotation.set(0, side * 1.2 * t, side * -1.1 * t);
+              } else if (rider) {
                 rider.root.position.set(
                   startX + t * 0.7,
                   Math.max(0.15, 0.9 + Math.sin(t * Math.PI) * 1.4 - t * 0.75),

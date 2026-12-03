@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COLORS, ROAD, type Biome } from '../config';
+import { COLORS, RENDER, ROAD, type Biome } from '../config';
 import { SignLibrary } from './SignLibrary';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -219,7 +219,11 @@ export class Road {
       this.m(new THREE.MeshBasicMaterial({ color, map: poolTex, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.poolCool = this.im(poolGeo, additive(0xa7f3ff, 0.5), T * 2);
     this.poolWarm = this.im(poolGeo, additive(0xffc46b, 0.55), T * 2);
-    for (const p of [this.poolCool, this.poolWarm]) p.renderOrder = 1;
+    // Quầng sáng hắt xuống mặt đường: tắt (nhìn như vệt đèn trên đường + tốn lượt vẽ trong suốt)
+    for (const p of [this.poolCool, this.poolWarm]) {
+      p.renderOrder = 1;
+      p.visible = RENDER.ROAD_LIGHT_POOLS;
+    }
 
     // Dây điện giăng ngang (khu dân cư)
     const wireGeo = this.g(new THREE.CylinderGeometry(0.025, 0.025, ROAD.WIDTH + 6, 4));

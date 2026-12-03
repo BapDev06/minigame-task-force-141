@@ -502,3 +502,11 @@ Còn lại / cần test máy thật:
 - Đã tự kiểm: tsc, eslint, validate segments, build; chạy headless menu → bật ngày → Endless (hộp x2 EXP, buff) không lỗi console.
 - Cần test máy thật: dáng tay vuốt tóc / ôm đầu (xoay xương chưa xem được trong headless), khung hình shot ABSOLUTE CINEMA, FPS sau khi gộp mesh, độ khó Phase 3 mới.
 - Ban ngày (`DAY.LIGHTS_OFF`): tắt hẳn đèn pha xe + đèn hậu (PointLight) xe cướp và bỏ lượt hậu kỳ Toả sáng; dòng Toả sáng trong Cài đặt hiện "—" khi chơi ban ngày.
+
+### Đợt 18b — Model nhẹ, va chạm thùng cao, camera chơi lại
+- Model cáo nhẹ: `npm run models:lite` (`scripts/decimate-models.mjs`, meshoptimizer) giảm ~4 lần số tam giác các `fox_*.glb` ≥20k tam giác → `public/models/lite/` (file gốc giữ nguyên). `MODELS.LITE` = true dùng bản nhẹ; đặt false để quay về bản gốc. Headless Endless: ~371k → ~201k tam giác.
+- Tắt vệt đèn loang trên mặt đường (`RENDER.ROAD_LIGHT_POOLS`).
+- Ngã xe: bỏ mảnh vỡ khối vuông (chỉ còn tia lửa), mảnh vỡ chỗ khác nhỏ lại. Tông vật cản cao (≥1,3 m, vd. thùng xe tải) thì cáo văng ngang ra cạnh thùng, không bay xuyên qua (`crashTall`).
+- Chơi lại: camera đặt ngay về đầu đường; shot nối góc máy cũ mà góc cũ xa hơn `CUTSCENE.FROM_CAMERA_MAX_DIST` thì nhảy thẳng (trước tua từ chỗ ngã về, lộ vùng chưa dựng). Dựng map xong thì biên dịch sẵn shader (`renderer.compileAsync`) để đỡ giật lần đầu gặp vật cản.
+- Túi của cô Lan cầm trên tay được lật lại (quai trong lòng bàn tay, thân túi treo dưới) — cờ `userData.handFlip` trong `attachToHand`.
+- Cần test máy thật: FPS điện thoại với model nhẹ, dáng túi trong cutscene.

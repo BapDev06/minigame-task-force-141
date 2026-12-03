@@ -14,6 +14,7 @@ import {
   EMERGENCY,
   type BuffType,
   DAY,
+  OBSTACLES,
 } from '../config';
 import { TutorialSystem } from '../systems/TutorialSystem';
 import { TutorialOverlay } from '../ui/TutorialOverlay';
@@ -123,6 +124,8 @@ export class Game {
   private reviveUsed = false;
   /** Chỉ số của ván (nhiệm vụ / thành tựu) */
   private tutorialBuffIdx = 0;
+  /** Lần ngã gần nhất là tông vật cao */
+  private crashTall = false;
   private tutorialGuideShown = false;
   private runCounters = { truckSurfs: 0, buffs: 0, csgt: 0, revives: 0, cscd: 0, vacuum: 0, exp: 0 };
   /** Hệ số thời gian sau khi chơi tiếp (0,1 → 1) */
@@ -528,7 +531,12 @@ export class Game {
 
     // 9. Sự kiện gameplay (KHÔNG hiện toast giữa màn khi nhặt buff / né đòn / vỡ khiên)
     this.unsubscribers.push(
-      this.events.on('player:crash', () => this.handleCrash()),
+      this.events.on('player:crash', ({ source }) => {
+        // Vật cao (xe tải, xe buýt, ô tô...) → cảnh ngã cho người văng ngang
+        const spec = (OBSTACLES as Record<string, { height?: number; yBottom?: number }>)[source];
+        this.crashTall = !!spec && (spec.height ?? 0) + (spec.yBottom ?? 0) >= 1.3;
+        this.handleCrash();
+      }),
       this.events.on('score:nearMiss', () => this.score.addNearMiss()),
       this.events.on('score:dodgeProjectile', () => this.score.addDodgeProjectile()),
       this.events.on('score:truckSurf', () => {
@@ -673,6 +681,7 @@ export class Game {
       shake: (dur) => {
         this.shakeTimer = Math.max(this.shakeTimer, dur);
       },
+      crashTall: this.crashTall,
       fx: this.fx,
       voice: (id) => this.audio.playVoice(id),
       stopVoice: () => this.audio.stopVoice(),
@@ -902,6 +911,10 @@ export class Game {
     this.segments.reset();
     this.hud.reset();
     this.input.clearBuffer();
+    // Chơi lại: đặt camera ngay về đầu đường (không tua từ chỗ ngã) và biên dịch sẵn shader của map vừa dựng
+    this.player.syncVisual(1);
+    this.syncCameraAndHeadlight(this.player.renderX, this.player.renderY, this.player.renderZ);
+    void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
   }
 
   private debugJumpToPhase(targetPhase: CasualPhase): void {

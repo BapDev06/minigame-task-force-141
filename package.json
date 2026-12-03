@@ -36,6 +36,7 @@
     "format": "prettier --write \"src/**/*.{ts,css}\"",
     "preview": "vite preview",
     "audio:manifest": "node scripts/audio-manifest.mjs",
+    "models:lite": "node scripts/decimate-models.mjs 0.25",
     "version:patch": "npm version patch --no-git-tag-version",
     "version:minor": "npm version minor --no-git-tag-version"
   },
