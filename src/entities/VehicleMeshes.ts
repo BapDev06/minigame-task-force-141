@@ -303,3 +303,78 @@ export function buildBus(g: THREE.Group, anim: VehicleAnim, w: number, h: number
   g.add(box(w * 0.9, 0.3, L * 0.95, trim, 0, floor - 0.05, 0));
   shadow(g, w, L);
 }
+
+/** Chữ dán hông xe (canvas) */
+function sideLabel(text: string, bg: string, fg: string): THREE.MeshBasicMaterial {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 96;
+  const g = c.getContext('2d');
+  if (g) {
+    g.fillStyle = bg;
+    g.fillRect(0, 0, 512, 96);
+    g.fillStyle = fg;
+    g.font = 'bold 64px "Anton SC", Impact, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(text, 256, 52);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({ map: t, toneMapped: false });
+}
+
+/**
+ * Xe ưu tiên (cấp cứu trắng sọc đỏ / cứu hoả đỏ) dạng hộp: cabin thấp ở đầu (-Z), thùng sau,
+ * cụm đèn còi trên nóc. `blink` nhận đèn đỏ nhấp nháy, đèn xanh sáng liên tục.
+ */
+export function buildEmergency(g: THREE.Group, anim: VehicleAnim, blink: THREE.Mesh[], w: number, h: number, L: number, fire: boolean): void {
+  const hl = L / 2;
+  const r = fire ? 0.42 : 0.34;
+  const body = paintMat(fire ? 0xc8161d : 0xf8fafc);
+  const cabL = fire ? 2.1 : 1.6;
+  const cabH = h * (fire ? 0.82 : 0.78);
+  // Thùng sau + cabin trước
+  g.add(box(w, h - 0.3, L - cabL, body, 0, 0.3 + (h - 0.3) / 2, (L - cabL) / 2 - hl + cabL));
+  g.add(box(w, cabH - 0.3, cabL, body, 0, 0.3 + (cabH - 0.3) / 2, -hl + cabL / 2));
+  // Kính lái + kính cửa cabin
+  g.add(box(w * 0.9, cabH * 0.32, 0.04, glass, 0, cabH * 0.72, -hl - 0.01));
+  for (const side of [-1, 1]) g.add(box(0.02, cabH * 0.3, cabL * 0.55, glass, side * (w / 2 + 0.005), cabH * 0.72, -hl + cabL * 0.45));
+  // Sọc + chữ hông
+  const label = sideLabel(fire ? 'CỨU HOẢ 114' : 'CẤP CỨU 115', fire ? '#f5f5f5' : '#d61f1f', fire ? '#c8161d' : '#ffffff');
+  for (const side of [-1, 1]) {
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(L - cabL - 0.3, 0.42), label);
+    p.rotation.y = side * (Math.PI / 2);
+    p.position.set(side * (w / 2 + 0.01), h * 0.55, (L - cabL) / 2 - hl + cabL);
+    g.add(p);
+  }
+  if (fire) {
+    // Thang + cuộn vòi trên nóc
+    const steel = new THREE.MeshLambertMaterial({ color: 0xcbd5e1 });
+    for (const x of [-0.32, 0.32]) g.add(box(0.06, 0.06, L - cabL, steel, x, h + 0.12, (L - cabL) / 2 - hl + cabL));
+    for (let z = -hl + cabL + 0.3; z < hl - 0.2; z += 0.45) g.add(box(0.64, 0.04, 0.05, steel, 0, h + 0.12, z));
+  } else {
+    // Chữ thập đỏ trên đuôi
+    const red = new THREE.MeshBasicMaterial({ color: 0xd61f1f, toneMapped: false });
+    g.add(box(0.5, 0.14, 0.02, red, 0, h * 0.6, hl + 0.01));
+    g.add(box(0.14, 0.5, 0.02, red, 0, h * 0.6, hl + 0.01));
+  }
+  // Đèn pha + đèn hậu
+  for (const side of [-1, 1]) {
+    g.add(box(0.26, 0.14, 0.03, head, side * (w / 2 - 0.22), 0.6, -hl - 0.02));
+    g.add(box(0.18, 0.22, 0.03, tail, side * (w / 2 - 0.16), 0.7, hl + 0.02));
+  }
+  // Cụm đèn còi trên nóc cabin: đỏ nháy + xanh sáng, có quầng sáng
+  const red = new THREE.MeshBasicMaterial({ color: 0xff2a1f, toneMapped: false });
+  const blue = new THREE.MeshBasicMaterial({ color: 0x3b82f6, toneMapped: false });
+  const redLamp = box(w * 0.4, 0.14, 0.26, red, -w * 0.22, cabH + 0.08, -hl + cabL * 0.5);
+  const blueLamp = box(w * 0.4, 0.14, 0.26, blue, w * 0.22, cabH + 0.08, -hl + cabL * 0.5);
+  g.add(redLamp, blueLamp);
+  blink.push(redLamp);
+  const halo = glowSprite(0xff3b30, 2.6, -w * 0.22, cabH + 0.1, -hl + cabL * 0.5, 0.85);
+  g.add(halo);
+  blink.push(halo as unknown as THREE.Mesh);
+  g.add(glowSprite(0x3b82f6, 1.8, w * 0.22, cabH + 0.1, -hl + cabL * 0.5, 0.6));
+  addWheels(g, anim, w / 2 - 0.1, [-hl + cabL * 0.55, hl - 0.75], r, 0.26);
+  shadow(g, w, L);
+}

@@ -11,6 +11,7 @@ import {
   PLAYER,
   RENDER,
   TUTORIAL,
+  EMERGENCY,
   type BuffType,
 } from '../config';
 import { TutorialSystem } from '../systems/TutorialSystem';
@@ -32,6 +33,7 @@ import { CutsceneSystem, type CutsceneContext } from '../systems/CutsceneSystem'
 import { FxSystem } from '../systems/FxSystem';
 import { WeatherSystem } from '../systems/WeatherSystem';
 import { BadgeSystem } from '../systems/BadgeSystem';
+import { EmergencySystem } from '../systems/EmergencySystem';
 import { MenuScene } from '../systems/MenuScene';
 import { GraphicsSystem, castShadows } from '../systems/GraphicsSystem';
 import { updateOutlines } from '../systems/HighlightOutline';
@@ -92,6 +94,8 @@ export class Game {
   private weather!: WeatherSystem;
   /** Easter egg huy hiệu OU (chế độ Thường) */
   private badges!: BadgeSystem;
+  /** Xe cấp cứu / cứu hoả lao ngược chiều */
+  private readonly emergency = new EmergencySystem();
   private readonly graphics: GraphicsSystem;
   private readonly hemiLight: THREE.HemisphereLight;
   private readonly crowd: RoadsideCrowd;
@@ -791,6 +795,7 @@ export class Game {
     this.reviveOffer.hide();
     this.sabotage.reset();
     this.street.reset();
+    this.emergency.reset();
     this.hazards.clear();
     this.fx.clear();
 
@@ -1053,6 +1058,8 @@ export class Game {
       this.fx.smokePuff(this.player.x + (Math.random() - 0.5) * 0.5, 0.15, this.player.z + 0.7, 1, 0xd6ecff, 0.45, 1.1);
     }
     const r = this.badges.update(dt, {
+      // Phase 3 (đứng yên bấm liên tục) không di chuyển được → không sinh / ẩn huy hiệu
+      allowed: !(this.mode === 'casual' && this.phase.currentPhase === 3),
       elapsed: this.phase.totalGameplayElapsed,
       player: this.player,
       speed: this.speed,
@@ -1237,6 +1244,17 @@ export class Game {
   }
 
   /** Pha ném đồ: xe ngược chiều bị bom mất lái chặn 2 làn / người dân sang đường */
+  /** Xe ưu tiên hú còi lao ngược chiều: còi + biển cảnh báo trên làn, đồ cướp ném tạm dừng 1 nhịp */
+  private updateEmergency(dt: number): void {
+    const canAct =
+      this.state.is('Playing') && !this.tutorial.active && !this.buffs.isCsgtActive && !(this.mode === 'casual' && this.phase.currentPhase === 3);
+    const ev = this.emergency.update(dt, canAct, this.player.lane, this.player.z, this.speed, this.rng, this.segments);
+    if (!ev) return;
+    this.projectiles.holdOff(EMERGENCY.WARN_SEC + 0.5);
+    this.audio.playSiren();
+    this.hazards.show([ev.lane], 'lane');
+  }
+
   private updateStreetEvents(dt: number): void {
     const canAct =
       this.state.is('Playing') &&
@@ -1409,6 +1427,7 @@ export class Game {
     });
     this.updateSabotage(dt);
     this.updateStreetEvents(dt);
+    this.updateEmergency(dt);
     this.hazards.update(dt, this.player.z, this.player.y);
     this.thief.update(
       dt,

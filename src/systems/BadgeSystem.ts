@@ -6,6 +6,8 @@ import { drawOuLogo } from '../entities/OuLogo';
 import { LaneSystem, type LaneIndex } from '../world/LaneSystem';
 
 export interface BadgeFrame {
+  /** false: pha không di chuyển được (Casual Phase 3) → ẩn huy hiệu đang có, không sinh mới */
+  allowed: boolean;
   /** Giây chơi đã trôi (không tính cutscene) */
   elapsed: number;
   player: Player;
@@ -93,6 +95,11 @@ export class BadgeSystem {
   /** Trả 'collected' khi vừa nhặt 1 huy hiệu, 'complete' khi vừa đủ bộ */
   update(dt: number, f: BadgeFrame): 'collected' | 'complete' | null {
     if (!this.enabled) return null;
+    if (!f.allowed) {
+      this.active = false;
+      this.mesh.visible = false;
+      return null;
+    }
     this.time += dt;
     const times = EASTER_EGG.BADGE_TIMES;
     if (!this.active && this.nextIndex < times.length && f.elapsed >= times[this.nextIndex]) this.trySpawn(f);

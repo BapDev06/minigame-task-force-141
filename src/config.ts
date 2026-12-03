@@ -597,6 +597,27 @@ export const OBSTACLES = {
     accentColor: 0xff2a1f,
     multiLane: true,
   },
+  // Xe ưu tiên ngược chiều tốc độ cao (EmergencySystem sinh động, không đặt trong segment)
+  ambulance: {
+    avoid: 'lane',
+    width: 1.8,
+    height: 2.3,
+    length: 5.2,
+    yBottom: 0,
+    color: 0xf8fafc,
+    accentColor: 0xff2a1f,
+    multiLane: false,
+  },
+  fireTruck: {
+    avoid: 'lane',
+    width: 1.9,
+    height: 2.6,
+    length: 7.0,
+    yBottom: 0,
+    color: 0xc8161d,
+    accentColor: 0xf5f5f5,
+    multiLane: false,
+  },
   sedan: {
     avoid: 'lane',
     width: 1.62,
@@ -802,6 +823,24 @@ export const MENU_SCENE = {
   /** Mỗi góc máy menu giữ bao lâu & thời gian chuyển góc */
   SHOT_SEC: 7,
   BLEND_SEC: 1.8,
+} as const;
+
+/**
+ * Xe cấp cứu / cứu hoả lao NGƯỢC CHIỀU tốc độ cao (Phase 1–2 Casual, mọi pha Endless).
+ * Sinh cách người chơi (tốc độ mình + SPEED) × WARN_SEC để luôn đủ thời gian né sau khi nghe còi + thấy biển cảnh báo.
+ */
+export const EMERGENCY = {
+  FIRST_SEC: 22,
+  INTERVAL_MIN: 16,
+  INTERVAL_MAX: 28,
+  /** Tốc độ xe ưu tiên lao về phía người chơi (m/s) */
+  SPEED: 20,
+  /** Thời gian từ lúc cảnh báo tới lúc xe tới chỗ người chơi (giây) */
+  WARN_SEC: 2.0,
+  /** Tỉ lệ xe cứu hoả (còn lại là cấp cứu) */
+  FIRE_CHANCE: 0.4,
+  /** Không có làn sạch để sinh thì thử lại sau (giây) */
+  RETRY_SEC: 2,
 } as const;
 
 /** Easter egg huy hiệu OU (chỉ chế độ Thường) */

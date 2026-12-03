@@ -13,6 +13,8 @@ export interface ObstacleActivateOptions {
   roll?: number;
   /** Xe ngược chiều bị bom: chạy tới, trúng bom rồi xoay ngang chặn làn (chỉ có va chạm khi đã dừng) */
   wreck?: boolean;
+  /** Xe ưu tiên (cấp cứu / cứu hoả): lao ngược chiều về phía người chơi với tốc độ này (m/s) */
+  rush?: number;
   /** Xe ở ngã tư: chờ trên đường ngang rồi lao ra chặn làn */
   enter?: CrossEnter;
   /** Cột điện do cướp thả: đổ xuống trong DROP.POLE_FALL_SEC rồi mới có va chạm */
@@ -163,7 +165,9 @@ export class Obstacle {
     this.body.position.set(0, 0, 0);
     for (const h of this.anim.hazard) h.visible = false;
     this.tossT = opts.toss ? 0 : -1;
-    this.rollV = opts.roll ?? 0;
+    this.rollV = opts.roll ?? opts.rush ?? 0;
+    // Xe ưu tiên: đầu xe quay về phía người chơi, bánh xe quay theo tốc độ
+    if (opts.rush) this.group.rotation.set(0, Math.PI, 0);
     for (const s of this.anim.spin) s.rotation.x = 0;
     this.wreckClock = -1;
     if (opts.wreck) {

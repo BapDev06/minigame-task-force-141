@@ -217,7 +217,7 @@ export function makeDizzyStars(): THREE.Group {
   const shape = new THREE.Shape();
   for (let i = 0; i < 10; i++) {
     const a = Math.PI / 2 + (i * Math.PI) / 5;
-    const r = i % 2 === 0 ? 0.11 : 0.045;
+    const r = i % 2 === 0 ? 0.14 : 0.06;
     if (i === 0) shape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
     else shape.lineTo(Math.cos(a) * r, Math.sin(a) * r);
   }
@@ -235,7 +235,7 @@ export function makeDizzyStars(): THREE.Group {
 export function spinDizzyStars(stars: THREE.Group, t: number): void {
   for (const s of stars.children) {
     const a = (s.userData.phase as number) + t * 4;
-    s.position.set(Math.cos(a) * 0.32, Math.sin(a * 2) * 0.05, Math.sin(a) * 0.32);
+    s.position.set(Math.cos(a) * 0.42, Math.sin(a * 2) * 0.06, Math.sin(a) * 0.42);
     s.rotation.y = t * 6;
   }
 }

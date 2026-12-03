@@ -663,6 +663,13 @@ export class SegmentManager {
     this.looseObstacles.push(obs);
   }
 
+  /** Xe ưu tiên lao ngược chiều trên làn `lane` từ `worldZ` (tốc độ `speed` m/s về phía người chơi) */
+  spawnRushVehicle(type: 'ambulance' | 'fireTruck', lane: LaneIndex, worldZ: number, speed: number): void {
+    const obs = this.acquireObstacle(type, 1);
+    obs.activate([lane], worldZ, { rush: speed });
+    this.looseObstacles.push(obs);
+  }
+
   /** Người đi bộ sang đường (từ lề `enter` bước vào làn `lane` khi người chơi tới gần) */
   spawnCrosser(lane: LaneIndex, worldZ: number, enter: 'left' | 'right'): void {
     const obs = this.acquireObstacle('pedestrian', 1);

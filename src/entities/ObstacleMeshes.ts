@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { OBSTACLES, OVERPASS, ROAD, TRUCK, type ObstacleSpec, type ObstacleType } from '../config';
 import { CharacterFactory, type CharacterInstance, type FoxRole } from '../characters/CharacterFactory';
-import { buildBus, buildCar } from './VehicleMeshes';
+import { buildBus, buildCar, buildEmergency } from './VehicleMeshes';
 import { glowSprite } from './GlowSprite';
 
 /** Kích thước dùng để dựng hình: lấy từ OBSTACLES (hitbox đã cân bằng), yOffset = yBottom */
@@ -367,6 +367,11 @@ export function buildObstacleMesh(type: ObstacleType, laneSpan: number): { group
     case 'wreck': {
       // Xe con dựng dọc như xe thường; Obstacle tự xoay ngang khi mất lái
       buildCar(g, anim, 1.62, def.height, 4.2, false);
+      break;
+    }
+    case 'ambulance':
+    case 'fireTruck': {
+      buildEmergency(g, anim, anim.blink, totalW, def.height, L, type === 'fireTruck');
       break;
     }
     case 'taxi':

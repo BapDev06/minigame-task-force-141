@@ -464,3 +464,13 @@ Giả định:
 Còn lại / cần test máy thật:
 - NGUYÊN NHÂN LAG CHÍNH: mỗi model cáo ~50k tam giác (skinned), 8 nhân vật ≈ 400k tam giác. Cần giảm lưới các `fox_*.glb` xuống ~8–12k (Blender Decimate ~0,2 giữ weight, hoặc `gltf-transform simplify`).
 - Hướng balo rời `item_balo_ou` (giả định mặt trước +Z), khung hình cảnh kết 2 bối cảnh, mực nước, vị trí huy hiệu.
+
+### Đợt 17b: phản hồi thêm (2026-12-03)
+- Cảnh mở đầu: ẩn xe cộ phố khi cướp phóng tới (hết cảnh xe cướp đi xuyên xe).
+- CS2/CS3: nhạc pha mới vào ngay đầu cutscene; dọn sạch xe, vật cản, tiền, buff, sự kiện đường phố trong lúc chiếu.
+- Máy hút bụi gắn ở đầu xe (`BUFF.VACUUM_RIG_*`).
+- Bảng xếp hạng: endpoint `taskforce141`; đủ `LEADERBOARD.MAX_RECORDS` (100) thì ghi đè bản ghi điểm thấp nhất (quét 1 lượt, không sort).
+- Xe cấp cứu / cứu hoả ngược chiều tốc độ cao (`EmergencySystem`), luôn có khoảng né WARN_SEC 2 s.
+- Huy hiệu OU chỉ ở Phase 1–2. Sao chóng mặt bám xương đầu, máy quay lùi xa hơn.
+- Cảnh kết: xe cướp không còn đè lên bó vỉa, quầy / công viên / sinh viên đứng đúng mặt vỉa hè, voucher nằm phẳng trên đất (Euler `YXZ`).
+- Cần test máy thật: cảm giác né xe ưu tiên ở tốc độ cao (Endless vòng cao), hướng xe ưu tiên, khung hình cảnh kết.

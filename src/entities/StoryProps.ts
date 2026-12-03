@@ -298,6 +298,8 @@ export function makeVoucher(): THREE.Mesh {
     c.fillText(VOUCHER_BADGE, 128, 98, 232);
   });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.21), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false }));
+  // Xoay quanh trục đứng TRƯỚC rồi mới lật X: rotation.x = -PI/2 luôn nằm phẳng trên đất dù quay Y bao nhiêu
+  m.rotation.order = 'YXZ';
   return m;
 }
 
