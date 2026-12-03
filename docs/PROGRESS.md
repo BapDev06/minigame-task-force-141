@@ -357,3 +357,11 @@ Hai bên cùng làm Phase 7. Nền giữ bản của nhánh này (đã có đủ
 - CS2 chạy tiếp trên đường trống (commit của đồng đội) được giữ nguyên; CS3 dùng cùng cơ chế "thế giới vẫn chạy" (`CutsceneSystem.liveWorld`).
 
 **Cần test máy thật**: hướng vung gậy có đúng phía cướp không (xoay theo trục Z thế giới), vị trí gậy trong tay, nhịp chạm nhanh.
+
+### Đợt 7: Phase 2 chỉ còn đồ cướp ném (2026-12-03)
+- Phase 2 (Casual & nhịp Áp sát của Endless) KHÔNG sinh vật cản segment nữa (vẫn có tiền, cầu vượt / ngã tư làm cảnh). Mọi chướng ngại đến từ tên cướp.
+- Mỗi đợt ném 2–3 món, mỗi món 1 làn (`PHASE_2.VOLLEY_*`): 2 món chừa 1 làn trống (ưu tiên khác làn đang đứng); 3 món phủ cả 3 làn nhưng luôn có 1 túi đinh / két bia để nhảy qua. 25s cuối tỉ lệ đợt 3 món tăng. Các món chờ cùng thời gian ngắm dài nhất trong đợt rồi rời tay lệch nhau 0,08s.
+- Cột điện / công trình đổ vẫn có ở Phase 2 (như bom ném trúng làm đổ): chỉ xảy ra khi không có đồ đang bay, và hoãn đợt ném kế tiếp 2,8s để không chặn kín đường.
+- Hết Phase 2 sang 3 dùng CS3 "thế giới vẫn chạy" (đợt 6).
+
+**Giả định**: Endless nhịp Áp sát cũng theo cơ chế mới cho thống nhất.

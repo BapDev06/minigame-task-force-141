@@ -7,6 +7,7 @@ import {
   FX,
   SFX_TIMING,
   PHASE_1,
+  PHASE_2,
   PLAYER,
   RENDER,
   type BuffType,
@@ -791,6 +792,7 @@ export class Game {
     if (this.mode === 'endless') {
       this.projectiles.clearAll();
       this.phase.advanceEndless();
+      this.segments.setSuppressObstacles(this.phase.currentPhase === 2);
       this.audio.startMusic(this.phase.currentPhase === 2 ? 'phase2' : 'phase1');
       this.buffs.resetPityForPhase();
       this.segments.clearAndRefillAhead(this.player.z);
@@ -817,7 +819,8 @@ export class Game {
         this.camLookAheadZ = CAMERA.PHASE2_LOOK_AHEAD_Z;
         this.cameraX = this.player.x * CAMERA.FOLLOW_X_FACTOR;
         this.cameraRoll = 0;
-        this.segments.setSuppressObstacles(false);
+        // Phase 2: chỉ còn đồ cướp ném ra (không sinh vật cản segment)
+        this.segments.setSuppressObstacles(true);
         this.phase.startPhase(2);
         this.audio.startMusic('phase2');
         this.buffs.resetPityForPhase();
@@ -879,7 +882,7 @@ export class Game {
         this.cutscenes.play('CSGT_INTRO', this.cutsceneCtx(), () => {
           this.camera.fov = CAMERA.FOV;
           this.camera.updateProjectionMatrix();
-          this.segments.setSuppressObstacles(false);
+          this.segments.setSuppressObstacles(this.phase.currentPhase === 2);
           this.hud.setVisible(true);
           this.phase.resumeClock();
           this.input.setEnabled(!(this.mode === 'casual' && this.phase.currentPhase === 3));
@@ -1046,10 +1049,18 @@ export class Game {
 
   /** Tên cướp phá công trình khi truy đuổi (Phase 1 / Endless Truy đuổi) */
   private updateSabotage(dt: number): void {
-    const canAct = this.phase.currentPhase === 1 && !this.phase.isThiefResting && !this.buffs.isCsgtActive;
+    // Phase 1 & 2 (Casual 3 = hạ gục thì thôi). Phase 2: chỉ phá khi không có đồ ném đang bay để không chồng lên nhau
+    const p2 = this.phase.currentPhase === 2;
+    const canAct =
+      this.phase.currentPhase !== 3 &&
+      !this.phase.isThiefResting &&
+      !this.buffs.isCsgtActive &&
+      (!p2 || this.projectiles.activeCount === 0);
     const ev = this.sabotage.update(dt, canAct, this.player.z, this.speed, this.rng, this.segments);
     if (!ev) return;
     if (ev.phase === 'warn') {
+      // Phase 2: bom nổ trúng cột điện → cột đổ; tạm hoãn đợt ném kế tiếp để không chặn kín đường
+      if (p2) this.projectiles.holdOff(PHASE_2.SABOTAGE_HOLD_SEC);
       // Cướp vung tay phá: chấm than nháy 3 lần đúng chỗ sắp đổ + biển cách né trên làn
       this.thief.playThrow();
       this.audio.playThrow();

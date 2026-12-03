@@ -179,7 +179,12 @@ export class ProjectileManager {
   }
 
   get activeCount(): number {
-    return this.items.length;
+    return this.items.length + this.pending.length;
+  }
+
+  /** Tạm hoãn đợt ném kế tiếp ít nhất `sec` giây (nhường chỗ cho cột điện đổ) */
+  holdOff(sec: number): void {
+    this.throwCooldown = Math.max(this.throwCooldown, sec);
   }
 
   /** CSGT Dọn đường quét sạch mọi đồ cướp ném */
@@ -198,7 +203,6 @@ export class ProjectileManager {
   /** Cập nhật lịch ném, chuyển động và va chạm. Trả về true nếu người chơi vừa trúng đòn và thua. */
   update(dt: number, ctx: ProjectileContext): boolean {
     this.animTime += dt;
-    this.truckNear = ctx.truckNear;
     const { player } = ctx;
 
     // 1. Lịch ném: hết cooldown → cướp vung tay (cảnh báo) → WINDUP_SEC sau đồ rời tay
@@ -206,19 +210,13 @@ export class ProjectileManager {
       this.throwCooldown -= dt;
       if (this.throwCooldown <= 0) {
         this.throwCooldown = ctx.interval;
-        const first = this.planAttack(player, ctx.rng, []);
-        if (first) {
-          this.pending.push({ ...first, delay: this.windupFor(first.type) });
-          ctx.onThrow?.(first.type, first.lanes);
-          // Cửa sổ cuối: ném thêm món thứ 2, vẫn chừa ít nhất 1 làn
-          if (ctx.doubleWindow && first.lanes.length < 2) {
-            const second = this.planAttack(player, ctx.rng, first.lanes);
-            if (second) {
-              this.pending.push({ ...second, delay: this.windupFor(second.type) + PHASE_2.DOUBLE_THROW_DELAY });
-              ctx.onThrow?.(second.type, second.lanes);
-            }
-          }
-        }
+        // Mỗi đợt: 2–3 món tung ra cùng lúc, luôn có đường thoát
+        const volley = this.planVolley(player, ctx.rng, ctx.doubleWindow);
+        const windup = Math.max(...volley.map((v) => this.windupFor(v.type)));
+        volley.forEach((v, i) => {
+          this.pending.push({ type: v.type, lanes: [v.lane], delay: windup + i * PHASE_2.VOLLEY_STAGGER_SEC });
+          ctx.onThrow?.(v.type, [v.lane]);
+        });
       }
     }
     for (let i = this.pending.length - 1; i >= 0; i--) {
@@ -251,32 +249,32 @@ export class ProjectileManager {
     return false;
   }
 
-  /** Chọn loại đồ + làn, đảm bảo tổng làn bị đe dọa ≤ 2 */
-  private planAttack(player: Player, rng: Rng, occupied: readonly LaneIndex[]): { type: ProjectileType; lanes: LaneIndex[] } | null {
-    const busy = new Set<LaneIndex>(occupied);
-    for (const it of this.items) {
-      if (it.state !== 'done' && it.worldZ < player.z - 4) for (const l of it.lanes) busy.add(l);
+  /**
+   * Lên 1 đợt ném 2–3 món (mỗi món 1 làn):
+   * - 2 món: chừa 1 làn trống (ưu tiên không phải làn người chơi đang đứng để buộc phải né)
+   * - 3 món: phủ cả 3 làn nhưng ít nhất 1 món là túi đinh / két bia (nhảy qua được)
+   * Đang trên cao (nhảy) thì không dùng đồ cần nhảy làm lối thoát duy nhất — vẫn còn đổi làn/nhảy kịp vì cảnh báo 0,5–0,9s.
+   */
+  private planVolley(player: Player, rng: Rng, late: boolean): Array<{ type: ProjectileType; lane: LaneIndex }> {
+    const lanes: LaneIndex[] = [0, 1, 2];
+    for (let i = lanes.length - 1; i > 0; i--) {
+      const j = Math.floor(rng.next() * (i + 1));
+      [lanes[i], lanes[j]] = [lanes[j], lanes[i]];
     }
-    for (const p of this.pending) for (const l of p.lanes) busy.add(l);
-    const free = ([0, 1, 2] as const).filter((l) => !busy.has(l));
-    if (free.length <= 1 && busy.size >= 2) return null;
-    const candidates = free.length > 0 ? free : ([0, 1, 2] as LaneIndex[]);
-
-    let type = rng.pick<ProjectileType>(['bomb', 'rocket', 'nails', 'crate']);
-    const preferred = candidates.includes(player.lane) ? player.lane : rng.pick(candidates);
-    // Đang lướt trên nóc xe tải, hoặc điểm rơi bị thùng xe che khuất: chỉ phóng lợn (bay ngang tầm nhìn)
-    const landZ = player.z - 30;
-    if (type !== 'rocket' && (player.y > 1.5 || this.truckNear?.(preferred, landZ))) type = 'rocket';
-
-    if (type === 'nails' && busy.size === 0 && rng.next() < 0.55) {
-      const pair: LaneIndex[] = preferred === 0 ? [0, 1] : preferred === 2 ? [1, 2] : rng.next() < 0.5 ? [0, 1] : [1, 2];
-      return { type, lanes: pair };
+    const triple = rng.next() < (late ? PHASE_2.VOLLEY_TRIPLE_CHANCE_LATE : PHASE_2.VOLLEY_TRIPLE_CHANCE);
+    const any: ProjectileType[] = ['bomb', 'rocket', 'nails', 'crate', 'bomb'];
+    const jumpable: ProjectileType[] = ['nails', 'crate'];
+    if (!triple) {
+      // làn trống: khác làn người chơi nếu được
+      const freeIdx = lanes.findIndex((l) => l !== player.lane);
+      const free = lanes[freeIdx >= 0 ? freeIdx : 0];
+      return lanes.filter((l) => l !== free).map((lane) => ({ type: rng.pick(any), lane }));
     }
-    return { type, lanes: [preferred] };
+    const escape = lanes[Math.floor(rng.next() * 3)];
+    return lanes.map((lane) => ({ type: lane === escape ? rng.pick(jumpable) : rng.pick(any), lane }));
   }
 
   /** Thời gian cướp vung tay / ngắm trước khi đồ rời tay (phóng lợn ngắm lâu hơn vì bay rất nhanh) */
-  private truckNear: ((lane: LaneIndex, z: number) => boolean) | undefined;
 
   private windupFor(type: ProjectileType): number {
     return type === 'rocket' ? PHASE_2.ROCKET_WINDUP_SEC : WINDUP_SEC;

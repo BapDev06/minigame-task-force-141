@@ -83,6 +83,17 @@ export const PHASE_2 = {
   THROW_INTERVAL_LATE: 1.7,
   /** 10s cuối có những đợt ném 2 món liên tiếp */
   DOUBLE_THROW_LAST_SEC: 25,
+  /**
+   * Phase 2 chỉ còn đồ do cướp ném (không sinh vật cản segment): mỗi đợt 2–3 món, mỗi món 1 làn.
+   * Đợt 2 món chừa 1 làn trống; đợt 3 món phủ cả 3 làn nhưng luôn có ≥ 1 món nhảy qua được (túi đinh / két bia).
+   */
+  VOLLEY_TRIPLE_CHANCE: 0.35,
+  /** 25s cuối: tỉ lệ đợt 3 món */
+  VOLLEY_TRIPLE_CHANCE_LATE: 0.6,
+  /** Các món trong 1 đợt rời tay lệch nhau (giây) */
+  VOLLEY_STAGGER_SEC: 0.08,
+  /** Cột điện đổ ở Phase 2: tạm ngưng ném trong khoảng này để không chồng lên đợt ném (giây) */
+  SABOTAGE_HOLD_SEC: 2.8,
   DOUBLE_THROW_DELAY: 0.45,
   /** Thời gian cảnh báo trước khi bom nổ / súng bắn (giây) */
   BOMB_WARN_SEC: 1.2,
