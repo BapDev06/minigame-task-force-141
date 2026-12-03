@@ -1705,15 +1705,36 @@ export class CutsceneSystem {
   private readonly boneQ2 = new THREE.Quaternion();
   private readonly boneAxis = new THREE.Vector3();
 
+  /**
+   * Tư thế gốc của xương đang bị xoay thêm. Clip Idle có thể không có track cho xương này
+   * → mixer không ghi đè, nếu cứ nhân thêm mỗi khung hình thì đầu sẽ xoay vòng liên tục.
+   */
+  private readonly bonePose = new Map<THREE.Object3D, { rest: THREE.Quaternion; applied: THREE.Quaternion }>();
+
+  /** Trả các xương đã xoay về tư thế gốc */
+  private resetBonePose(): void {
+    for (const [bone, p] of this.bonePose) bone.quaternion.copy(p.rest);
+    this.bonePose.clear();
+  }
+
   private rotBone(fox: THREE.Object3D, name: string, axisFox: THREE.Vector3, angle: number): void {
     const bone = fox.getObjectByName(name);
-    if (!bone?.parent || angle === 0) return;
+    if (!bone?.parent) return;
+    let pose = this.bonePose.get(bone);
+    if (!pose) {
+      pose = { rest: bone.quaternion.clone(), applied: new THREE.Quaternion(NaN, NaN, NaN, NaN) };
+      this.bonePose.set(bone, pose);
+    }
+    // Mixer không ghi đè (vẫn là giá trị mình đặt khung trước) → quay về tư thế gốc rồi mới xoay
+    if (bone.quaternion.equals(pose.applied)) bone.quaternion.copy(pose.rest);
+    else pose.rest.copy(bone.quaternion);
     fox.getWorldQuaternion(this.boneQ);
     this.boneAxis.copy(axisFox).applyQuaternion(this.boneQ);
     bone.parent.getWorldQuaternion(this.boneQ2).invert();
     this.boneAxis.applyQuaternion(this.boneQ2).normalize();
     this.boneQ.setFromAxisAngle(this.boneAxis, angle);
     bone.quaternion.premultiply(this.boneQ);
+    pose.applied.copy(bone.quaternion);
   }
 
   /** Hoạt ảnh sinh viên trong khuôn viên + sinh viên ăn bánh tráng */
@@ -1739,6 +1760,7 @@ export class CutsceneSystem {
   stopTableau(): void {
     if (!this.tableau) return;
     this.tableau = null;
+    this.resetBonePose();
     this.hideProps();
     if (this.crashRider) this.crashRider.root.rotation.set(0, 0, 0);
     if (this.ctx) {

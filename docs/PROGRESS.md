@@ -405,3 +405,5 @@ Hai bên cùng làm Phase 7. Nền giữ bản của nhánh này (đã có đủ
 - Bỏ ép tính lại layout mỗi lần nhặt tiền / chạm Phase 3 (trước dùng `offsetWidth` để chạy lại animation → giật khi thao tác nhanh): dùng `getAnimations()` chạy lại; chữ BỐP! dùng lại 6 phần tử DOM thay vì tạo mới.
 - Đổi cài đặt chỉ biên dịch lại shader khi bật/tắt bóng đổ thật sự đổi. Xương tay vung gậy tìm 1 lần rồi nhớ.
 - Phase 3: tên cướp kêu la bong bóng thoại cạnh đầu ("Ui da! Đau quá anh ơi!", "Tha em đi mà!!", "Đừng đánh mặt, mai em đi phỏng vấn!"...), mỗi ~1,1s một câu, không lặp câu vừa nói.
+
+- Sửa: cảnh nền thua đầu chiến sĩ xoay vòng liên tục (clip Idle không có track cho xương đầu/cổ nên phép xoay thêm bị cộng dồn mỗi khung) — giờ nhớ tư thế gốc, mỗi khung trả về gốc rồi mới xoay; trả lại tư thế khi rời cảnh.
