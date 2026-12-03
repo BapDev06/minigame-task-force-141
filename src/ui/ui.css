@@ -385,14 +385,13 @@
 
 /* Chọn chế độ */
 .mode-panel {
-  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
-/* Nút tròn ngày / đêm góc trên phải hộp Chọn chế độ */
+/* Nút tròn ngày / đêm: hàng riêng phía trên, canh phải */
 .daynight-btn {
-  position: absolute;
-  top: -6px;
-  right: -6px;
-  z-index: 2;
+  align-self: flex-end;
   width: 58px;
   height: 58px;
   border-radius: 50%;
@@ -417,9 +416,6 @@
 }
 .daynight-btn .dn-lbl {
   font: 700 10px 'Playpen Sans', sans-serif;
-}
-.mode-panel .mode-grid {
-  margin-top: 40px;
 }
 .mode-grid {
   display: grid;

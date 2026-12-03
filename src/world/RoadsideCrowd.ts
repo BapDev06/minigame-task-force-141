@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { CROWD, ROAD } from '../config';
+import { isEmoting, startEmote, stopEmote, updateEmote } from '../characters/Emotes';
+import { CROWD, ROAD, EMOTE } from '../config';
 import { CharacterFactory, type CharacterInstance, type FoxRole } from '../characters/CharacterFactory';
 import type { Rng } from '../core/Rng';
 import type { Road } from './Road';
@@ -93,7 +94,14 @@ export class RoadsideCrowd {
         w.ch.root.rotation.y = w.side < 0 ? -Math.PI / 2 : Math.PI / 2;
         w.ch.controller?.play(rng.next() < 0.5 ? 'cheer' : 'wave', { loop: true });
       }
-      if (Math.abs(dist) < CROWD.ANIMATE_DIST) w.ch.controller?.update(dt, 0, 0);
+      if (Math.abs(dist) < CROWD.ANIMATE_DIST) {
+        w.ch.controller?.update(dt, 0, 0);
+        // Người đứng xem (chưa cổ vũ) thỉnh thoảng vuốt tóc 💁
+        if (!w.strolling && !w.cheered) {
+          if (!isEmoting(w.ch) && rng.next() < EMOTE.HAIR_FLIP_RATE * dt) startEmote(w.ch, 'hairFlip');
+          updateEmote(w.ch, dt);
+        } else if (isEmoting(w.ch)) stopEmote(w.ch);
+      }
     }
   }
 

@@ -725,6 +725,12 @@ export const GRAPHICS = {
 } as const;
 
 /** Người dân trên vỉa hè */
+/** Emote NPC (vuốt tóc 💁) */
+export const EMOTE = {
+  /** Xác suất mỗi giây 1 NPC rảnh bắt đầu vuốt tóc */
+  HAIR_FLIP_RATE: 0.07,
+} as const;
+
 export const CROWD = {
   COUNT: 10,
   SPAWN_MIN_AHEAD: 25,
