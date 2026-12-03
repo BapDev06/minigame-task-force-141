@@ -54,6 +54,7 @@ import { UiSound } from '../ui/kit';
 import { MissionSystem } from '../systems/MissionSystem';
 import { ReviveOffer, clubUrl } from '../ui/ReviveOffer';
 import { PhotoCamera } from '../systems/PhotoCamera';
+import { DayNightSystem } from '../systems/DayNightSystem';
 import { Road } from '../world/Road';
 import { SegmentManager } from '../world/SegmentManager';
 import { RoadsideCrowd } from '../world/RoadsideCrowd';
@@ -99,6 +100,8 @@ export class Game {
   private readonly emergency = new EmergencySystem();
   private readonly graphics: GraphicsSystem;
   private readonly hemiLight: THREE.HemisphereLight;
+  private readonly ambientLight: THREE.AmbientLight;
+  private readonly dayNight: DayNightSystem;
   private readonly crowd: RoadsideCrowd;
   private readonly menuScene: MenuScene;
   private readonly hazards: HazardWarning;
@@ -155,10 +158,12 @@ export class Game {
   private getTargetPixelRatio(): number {
     const dpr = window.devicePixelRatio || 1;
     const settings = Storage.getSettings();
-    if (settings.quality === 'low' || this.perf.level >= 2) return 1;
+    // Tỉ lệ render (Cài đặt) nhân vào mật độ điểm ảnh
+    const scale = settings.renderScale;
+    if (settings.quality === 'low' || this.perf.level >= 2) return Math.max(0.5, scale);
     const isCoarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
     const cap = isCoarsePointer ? 1.5 : RENDER.MAX_PIXEL_RATIO;
-    return Math.min(dpr, cap);
+    return Math.max(0.5, Math.min(dpr, cap) * scale);
   }
 
   private readonly onResize = (): void => {
@@ -313,7 +318,8 @@ export class Game {
 
     // 1. Renderer
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      // Khử răng cưa chỉ đặt được lúc tạo renderer → đổi trong Cài đặt có hiệu lực khi tải lại trang
+      antialias: Storage.getSettings().antialias,
       powerPreference: 'high-performance',
     });
     this.renderer.setPixelRatio(this.getTargetPixelRatio());
@@ -349,6 +355,7 @@ export class Game {
 
     const ambientLight = new THREE.AmbientLight(0xdce6ff, RENDER.AMBIENT_INTENSITY);
     this.scene.add(ambientLight);
+    this.ambientLight = ambientLight;
 
     const moonLight = new THREE.DirectionalLight(RENDER.MOON_COLOR, RENDER.MOON_INTENSITY);
     moonLight.position.set(12, 24, 10);
@@ -386,6 +393,14 @@ export class Game {
       thunder: () => this.audio.playThunder(),
       setWet: (wet) => this.road.setWet(wet),
     });
+    // Ngày / đêm + độ sáng theo Cài đặt
+    this.dayNight = new DayNightSystem(
+      this.scene,
+      this.renderer,
+      { hemi: this.hemiLight, ambient: this.ambientLight, sun: moonLight, headlight: this.headlight },
+      this.weather,
+    );
+    this.dayNight.apply(Storage.getSettings().dayMode, Storage.getSettings().brightness);
 
     this.player = new Player(this.isDebug);
     this.player.onLand = (impact) => {
@@ -613,6 +628,7 @@ export class Game {
     this.audio.setVolumes(settings.sfxVolume, settings.musicVolume);
     this.renderer.setPixelRatio(this.getTargetPixelRatio());
     this.graphics.apply(this.perf.adjust(settings));
+    this.dayNight.apply(settings.dayMode, settings.brightness);
     this.applyQualityProfile(settings);
     this.onResize();
   }
@@ -1626,6 +1642,7 @@ export class Game {
       this.applySettings(Storage.getSettings());
       if (this.isDebug) console.info('[perf] hạ đồ hoạ xuống nấc', this.perf.level);
     }
+    this.dayNight.update(this.loop.lastFrameDelta);
     this.weather.update(this.loop.lastFrameDelta, this.camera);
     const isRollingCutscene =
       this.state.is('Cutscene') &&

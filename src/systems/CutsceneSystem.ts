@@ -3,6 +3,7 @@ import { CAMERA, CUTSCENE, PHASE_2, ROAD } from '../config';
 import { AnimationLibrary } from '../characters/AnimationLibrary';
 import { CharacterFactory, type CharacterInstance, type FoxRole } from '../characters/CharacterFactory';
 import { PHASE3_SIDE_X } from '../entities/Thief';
+import { adaptLineForTime } from './DayNightSystem';
 import { ENDING_LINES } from '../data/ending';
 import { animateDog, attachToHand, makeBackpack, poseDogPee, WORN_BACKPACK_NODE, makeBanhTrang, makeDog, makePhone, makePurse, makeVoucher, setDogClip } from '../entities/StoryProps';
 import { makeBanhTrangCuon, makeCampus, makeStudent, type Campus } from '../entities/CampusProps';
@@ -479,7 +480,7 @@ export class CutsceneSystem {
     this.origin.set(ctx.player.x, 0, ctx.player.z);
     this.stopTableau();
     // Chậm lại cho kịp đọc: mỗi shot tối thiểu đủ thời gian đọc phụ đề (shot slow-motion giữ nguyên)
-    this.shots = this.buildShots(id, ctx).map((sh) =>
+    this.shots = this.buildShots(id, ctx).map((raw) => ({ ...raw, subtitle: adaptLineForTime(raw.subtitle) })).map((sh) =>
       sh.slowmo
         ? sh
         : { ...sh, duration: Math.max(sh.duration * CUTSCENE.PACE, sh.subtitle.length / CUTSCENE.READ_CHARS_PER_SEC + CUTSCENE.READ_PAD_SEC) },

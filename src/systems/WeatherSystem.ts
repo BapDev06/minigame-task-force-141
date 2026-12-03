@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { EASTER_EGG, RENDER, ROAD, WEATHER } from '../config';
+import { DAY, EASTER_EGG, RENDER, ROAD, WEATHER } from '../config';
 import type { Rng } from '../core/Rng';
 
 /** flood = mưa ngập (easter egg huy hiệu OU): mưa to, nước dâng ngập mặt đường khi startFlood() */
@@ -35,6 +35,7 @@ export class WeatherSystem {
   private floodTarget = 0;
 
   private kind: WeatherKind = 'clear';
+  private day = false;
   private lightningTimer = 0;
   private flashT = 0;
   private baseHemi: number = RENDER.HEMI_INTENSITY;
@@ -101,6 +102,12 @@ export class WeatherSystem {
     return kind;
   }
 
+  /** Bảng màu ban ngày (DayNightSystem gọi); dựng lại trời/sương theo thời tiết hiện tại */
+  setDay(day: boolean): void {
+    this.day = day;
+    this.applySky(this.kind);
+  }
+
   set(kind: WeatherKind, lowQuality = false): void {
     this.kind = kind;
     this.floodLevel = 0;
@@ -114,6 +121,13 @@ export class WeatherSystem {
     this.hooks.setWet?.(wet);
     this.hooks.setRain?.(density);
 
+    this.applySky(kind);
+    this.lightningTimer = WEATHER.LIGHTNING_MIN;
+  }
+
+  private applySky(kind: WeatherKind): void {
+    const wet = kind === 'rain' || kind === 'storm' || kind === 'flood';
+    const day = this.day;
     // Sương mù / trời mưa: tầm nhìn ngắn hơn, trời xám hơn
     if (kind === 'fog') {
       this.fog.near = WEATHER.FOG_NEAR;
@@ -123,17 +137,17 @@ export class WeatherSystem {
     } else if (wet) {
       this.fog.near = RENDER.FOG_NEAR * 0.75;
       this.fog.far = RENDER.FOG_FAR * 0.8;
-      this.fog.color.set(WEATHER.RAIN_SKY);
-      this.sky.set(WEATHER.RAIN_SKY);
+      this.fog.color.set(day ? DAY.RAIN_SKY : WEATHER.RAIN_SKY);
+      this.sky.set(day ? DAY.RAIN_SKY : WEATHER.RAIN_SKY);
     } else {
-      this.fog.near = RENDER.FOG_NEAR;
-      this.fog.far = RENDER.FOG_FAR;
-      this.fog.color.set(RENDER.FOG_COLOR);
-      this.sky.set(RENDER.SKY_COLOR);
+      this.fog.near = day ? DAY.FOG_NEAR : RENDER.FOG_NEAR;
+      this.fog.far = day ? DAY.FOG_FAR : RENDER.FOG_FAR;
+      this.fog.color.set(day ? DAY.FOG_COLOR : RENDER.FOG_COLOR);
+      this.sky.set(day ? DAY.SKY_COLOR : RENDER.SKY_COLOR);
     }
-    this.baseHemi = wet ? RENDER.HEMI_INTENSITY * 0.85 : RENDER.HEMI_INTENSITY;
+    const hemi = day ? DAY.HEMI_INTENSITY : RENDER.HEMI_INTENSITY;
+    this.baseHemi = wet ? hemi * 0.85 : hemi;
     this.hemi.intensity = this.baseHemi;
-    this.lightningTimer = WEATHER.LIGHTNING_MIN;
   }
 
   private respawnDrop(i: number, anyHeight: boolean): void {
@@ -181,7 +195,7 @@ export class WeatherSystem {
       const t = this.flashT;
       const on = t > 0.25 || (t > 0.05 && t < 0.15);
       this.hemi.intensity = on ? this.baseHemi * 4 : this.baseHemi;
-      this.sky.set(on ? 0x8892b8 : this.kind === 'storm' || this.kind === 'flood' ? WEATHER.RAIN_SKY : RENDER.SKY_COLOR);
+      this.sky.set(on ? 0x8892b8 : this.kind === 'storm' || this.kind === 'flood' ? (this.day ? DAY.RAIN_SKY : WEATHER.RAIN_SKY) : this.day ? DAY.SKY_COLOR : RENDER.SKY_COLOR);
     }
   }
 

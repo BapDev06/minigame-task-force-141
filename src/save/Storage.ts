@@ -17,6 +17,14 @@ export interface SaveSettings {
   dof: boolean;
   /** Mẹo: game tự chơi (không tính điểm) */
   autoPlay: boolean;
+  /** Chơi ban ngày (false = đêm) */
+  dayMode: boolean;
+  /** Tỉ lệ render so với độ phân giải màn hình (0.5..1) */
+  renderScale: number;
+  /** Khử răng cưa (áp dụng khi tải lại trang) */
+  antialias: boolean;
+  /** Độ sáng (nhân độ phơi sáng) */
+  brightness: number;
 }
 
 /** Hồ sơ cán bộ cho bảng xếp hạng: tên có thể trùng, id sinh theo timestamp */
@@ -73,7 +81,7 @@ function defaultSave(): SaveData {
     playCount: 0,
     // Điện thoại (cảm ứng): mặc định tắt bóng đổ để giữ 60fps; máy tính bật sẵn
     // Mặc định đồ họa THẤP cho mọi máy (mượt trước, ai máy khoẻ tự nâng trong Cài đặt)
-    settings: { muted: false, sfxVolume: 0.8, musicVolume: 0.7, vibrate: true, quality: 'low', shadows: false, bloom: false, dof: false, autoPlay: false },
+    settings: { muted: false, sfxVolume: 0.8, musicVolume: 0.7, vibrate: true, quality: 'low', shadows: false, bloom: false, dof: false, autoPlay: false, dayMode: false, renderScale: 1, antialias: true, brightness: 1 },
     profile: { playerId: '', name: '' },
     bestOverall: { score: 0, mode: '' },
     stats: {},
@@ -148,6 +156,10 @@ function sanitize(raw: Partial<SaveData>): SaveData {
       bloom: !legacy && typeof st.bloom === 'boolean' ? st.bloom : d.settings.bloom,
       dof: typeof st.dof === 'boolean' ? st.dof : d.settings.dof,
       autoPlay: st.autoPlay === true,
+      dayMode: st.dayMode === true,
+      renderScale: typeof st.renderScale === 'number' && st.renderScale >= 0.5 && st.renderScale <= 1 ? st.renderScale : 1,
+      antialias: st.antialias !== false,
+      brightness: typeof st.brightness === 'number' && st.brightness >= 0.5 && st.brightness <= 2 ? st.brightness : 1,
     },
     profile: {
       playerId: typeof raw.profile?.playerId === 'string' ? raw.profile.playerId : '',

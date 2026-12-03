@@ -1135,6 +1135,35 @@ export const RENDER = {
   HEADLIGHT_PENUMBRA: 0.55,
 } as const;
 
+/** Chơi ban ngày (nút tròn trong hộp Chọn chế độ) */
+export const DAY = {
+  SKY_COLOR: 0x9cc8f0,
+  FOG_COLOR: 0xbcd3ea,
+  FOG_NEAR: 60,
+  FOG_FAR: 200,
+  RAIN_SKY: 0x8e99a8,
+  HEMI_SKY: 0xffffff,
+  HEMI_GROUND: 0x8d8a7c,
+  HEMI_INTENSITY: 1.35,
+  AMBIENT_INTENSITY: 0.5,
+  SUN_COLOR: 0xfff0d2,
+  SUN_INTENSITY: 1.7,
+  EXPOSURE: 1.0,
+  /** Đèn pha xe ban ngày gần như tắt */
+  HEADLIGHT_INTENSITY: 4,
+  /** Phát sáng (emissive) còn bấy nhiêu phần ban ngày */
+  EMISSIVE_SCALE: 0.2,
+  /** Quét lại vật liệu mới sinh mỗi bấy nhiêu giây */
+  SWEEP_SEC: 1.2,
+} as const;
+
+/** Cài đặt đồ họa nâng cao */
+export const GRAPHICS_OPTIONS = {
+  RENDER_SCALES: [0.5, 0.67, 0.75, 0.85, 1] as readonly number[],
+  BRIGHTNESS_MIN: 0.6,
+  BRIGHTNESS_MAX: 1.6,
+} as const;
+
 export const COLORS = {
   ASPHALT: 0x454c61,
   ASPHALT_ALT: 0x4a5166,

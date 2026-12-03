@@ -384,6 +384,43 @@
 }
 
 /* Chọn chế độ */
+.mode-panel {
+  position: relative;
+}
+/* Nút tròn ngày / đêm góc trên phải hộp Chọn chế độ */
+.daynight-btn {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  z-index: 2;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: 3px solid #121212;
+  background: radial-gradient(circle at 35% 30%, #4a5a8f, #1c2a4f);
+  color: #f5f0c8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+}
+.daynight-btn.is-day {
+  background: radial-gradient(circle at 35% 30%, #fff3a8, #ffb020);
+  color: #7a2e00;
+}
+.daynight-btn .dn-ico {
+  font-size: 22px;
+  line-height: 1;
+}
+.daynight-btn .dn-lbl {
+  font: 700 10px 'Playpen Sans', sans-serif;
+}
+.mode-panel .mode-grid {
+  margin-top: 40px;
+}
 .mode-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1229,4 +1266,20 @@
 
 .revive-card .gameover-btn.hidden {
   display: none;
+}
+
+/* Số phiên bản chìm */
+.mm-version {
+  position: absolute;
+  right: 10px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 6px);
+  font: 600 11px 'Playpen Sans', sans-serif;
+  color: rgba(255, 255, 255, 0.35);
+  pointer-events: none;
+}
+.set-version {
+  margin-top: 6px;
+  text-align: center;
+  font-size: 12px;
+  opacity: 0.55;
 }
