@@ -20,6 +20,8 @@ export function baseBuffDuration(buff: BuffType): number {
       return BUFF.VACUUM_BASE_DURATION;
     case 'double':
       return BUFF.DOUBLE_BASE_DURATION;
+    case 'exp':
+      return BUFF.EXP_BASE_DURATION;
   }
 }
 
@@ -43,7 +45,7 @@ export interface UpgradeCardInfo {
   canAfford: boolean;
 }
 
-const BUFF_ORDER: readonly BuffType[] = ['csgt', 'cscd', 'vacuum', 'double'];
+const BUFF_ORDER: readonly BuffType[] = ['csgt', 'cscd', 'vacuum', 'double', 'exp'];
 
 /**
  * Cửa hàng nâng cấp 3 buff (0–10 cấp), trừ tiền ví và lưu cấp vào save.

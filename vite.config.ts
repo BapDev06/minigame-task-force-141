@@ -1,4 +1,8 @@
+import { readFileSync } from 'node:fs';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
+
+/** Phiên bản trong package.json → hằng __APP_VERSION__ (hiện chìm ở menu + Cài đặt) */
+const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8')) as { version: string };
 
 /**
  * SEO / ảnh chia sẻ: thẻ og:image, twitter:image, canonical cần URL tuyệt đối.
@@ -20,6 +24,7 @@ export default defineConfig(({ mode }) => {
   return {
     // Đường dẫn tương đối: bản build chạy được ở mọi server/subpath (GitHub Pages, server tĩnh local...)
     base: './',
+    define: { __APP_VERSION__: JSON.stringify(pkg.version) },
     plugins: [siteMeta((env.VITE_SITE_URL ?? '').trim())],
   };
 });

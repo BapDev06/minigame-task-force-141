@@ -121,7 +121,7 @@ export class Screens {
           playModePanel((mode) => {
             this.modal.close();
             this.cb.onStart(mode);
-          }),
+          }, this.cb.onSettingsChanged),
           () => {
             this.modal.close();
             this.cb.onTutorial();

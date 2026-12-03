@@ -60,6 +60,7 @@ export class Hud {
   private readonly buffCscdEl: BuffBadge;
   private readonly buffVacuumEl: BuffBadge;
   private readonly buffDoubleEl: BuffBadge;
+  private readonly buffExpEl: BuffBadge;
 
   // Thanh húc Phase 3 giữa màn hình
   private readonly mashPanelEl: HTMLDivElement;
@@ -133,8 +134,9 @@ export class Hud {
     this.buffCscdEl = new BuffBadge('cscd');
     this.buffVacuumEl = new BuffBadge('vacuum');
     this.buffDoubleEl = new BuffBadge('double');
+    this.buffExpEl = new BuffBadge('exp');
 
-    buffsWrap.append(this.buffCsgtEl.el, this.buffCscdEl.el, this.buffVacuumEl.el, this.buffDoubleEl.el);
+    buffsWrap.append(this.buffCsgtEl.el, this.buffCscdEl.el, this.buffVacuumEl.el, this.buffDoubleEl.el, this.buffExpEl.el);
 
     // Thanh húc Phase 3
     this.mashPanelEl = document.createElement('div');
@@ -312,11 +314,14 @@ export class Hud {
     else this.buffCscdEl.hide();
 
     if (buffs.vacuumRemaining > 0) {
-      this.buffVacuumEl.set('vacuum', buffs.vacuumRemaining / Math.max(0.01, buffs.vacuumTotal), buffs.csgtRemaining > 0);
+      this.buffVacuumEl.set('vacuum', buffs.vacuumRemaining / Math.max(0.01, buffs.vacuumTotal));
     } else this.buffVacuumEl.hide();
 
     if (buffs.doubleRemaining > 0) this.buffDoubleEl.set('double', buffs.doubleRemaining / Math.max(0.01, buffs.doubleTotal));
     else this.buffDoubleEl.hide();
+
+    if (buffs.expRemaining > 0) this.buffExpEl.set('exp', buffs.expRemaining / Math.max(0.01, buffs.expTotal));
+    else this.buffExpEl.hide();
 
     if (this.bubbleTimer > 0) {
       this.bubbleTimer = Math.max(0, this.bubbleTimer - dt);

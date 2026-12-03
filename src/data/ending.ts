@@ -41,6 +41,8 @@ export const ENDING_LINES = {
   /** Kết ngập nước: cướp trượt trên nước đâm cột điện */
   poleHit: { speaker: 'Tên cướp', text: 'Trượt nước... ôm luôn cột điện... sao ở đâu mà nhiều thế...' },
   slideBlock: { text: 'Bẻ lái trượt ngang — chặn đầu!' },
+  /** 1 bạn xem đứng gần đó 2 tay ôm đầu sau cú drift */
+  absoluteCinema: { title: 'ABSOLUTE CINEMA', speaker: 'Người xem', text: 'Wow... ABSOLUTE CINEMA!!' },
   arrest: { title: 'BẮT GỌN!', speaker: 'CSHS Tổ 141', text: 'Nằm im! Cảnh sát đây — anh đã bị bắt!' },
   /** Cậu Vàng (chó bị cướp) thoát ra và "trả đũa" tên cướp */
   dogRevenge: { text: 'Cậu Vàng thoát được... và "trả đũa" tên cướp một bãi!' },

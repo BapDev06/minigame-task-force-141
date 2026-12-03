@@ -71,7 +71,9 @@ export class MainMenu {
     row.append(square('trophy', 'Xếp hạng', a.onLeaderboard), missions, square('upgrade', 'Nâng cấp', a.onUpgrades), square('info', 'Credit', a.onCredits));
     bottom.append(play, row);
 
-    this.root.append(top, logo, bottom);
+    // Số phiên bản chìm ở góc dưới phải
+    const ver = el('div', 'mm-version', `v${__APP_VERSION__}`);
+    this.root.append(top, logo, bottom, ver);
     container.appendChild(this.root);
   }
 

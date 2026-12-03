@@ -13,6 +13,8 @@ import {
   TUTORIAL,
   EMERGENCY,
   type BuffType,
+  DAY,
+  OBSTACLES,
 } from '../config';
 import { TutorialSystem } from '../systems/TutorialSystem';
 import { TutorialOverlay } from '../ui/TutorialOverlay';
@@ -54,6 +56,11 @@ import { UiSound } from '../ui/kit';
 import { MissionSystem } from '../systems/MissionSystem';
 import { ReviveOffer, clubUrl } from '../ui/ReviveOffer';
 import { PhotoCamera } from '../systems/PhotoCamera';
+import { BUFF_GUIDE_PAGES, EXP_GUIDE_PAGES, buffGuidePanel } from '../ui/BuffGuide';
+
+/** Thứ tự buff cho chơi thử trong màn hướng dẫn */
+const TUTORIAL_BUFFS: readonly BuffType[] = ['cscd', 'vacuum', 'double', 'csgt'];
+import { DayNightSystem } from '../systems/DayNightSystem';
 import { Road } from '../world/Road';
 import { SegmentManager } from '../world/SegmentManager';
 import { RoadsideCrowd } from '../world/RoadsideCrowd';
@@ -99,6 +106,8 @@ export class Game {
   private readonly emergency = new EmergencySystem();
   private readonly graphics: GraphicsSystem;
   private readonly hemiLight: THREE.HemisphereLight;
+  private readonly ambientLight: THREE.AmbientLight;
+  private readonly dayNight: DayNightSystem;
   private readonly crowd: RoadsideCrowd;
   private readonly menuScene: MenuScene;
   private readonly hazards: HazardWarning;
@@ -114,7 +123,11 @@ export class Game {
   /** Đã dùng lượt hồi sinh của ván này chưa */
   private reviveUsed = false;
   /** Chỉ số của ván (nhiệm vụ / thành tựu) */
-  private runCounters = { truckSurfs: 0, buffs: 0, csgt: 0, revives: 0 };
+  private tutorialBuffIdx = 0;
+  /** Lần ngã gần nhất là tông vật cao */
+  private crashTall = false;
+  private tutorialGuideShown = false;
+  private runCounters = { truckSurfs: 0, buffs: 0, csgt: 0, revives: 0, cscd: 0, vacuum: 0, exp: 0 };
   /** Hệ số thời gian sau khi chơi tiếp (0,1 → 1) */
   private resumeScale = 1;
   /** Ván hiện tại do bot tự chơi (không tính điểm) */
@@ -155,10 +168,12 @@ export class Game {
   private getTargetPixelRatio(): number {
     const dpr = window.devicePixelRatio || 1;
     const settings = Storage.getSettings();
-    if (settings.quality === 'low' || this.perf.level >= 2) return 1;
+    // Tỉ lệ render (Cài đặt) nhân vào mật độ điểm ảnh
+    const scale = settings.renderScale;
+    if (settings.quality === 'low' || this.perf.level >= 2) return Math.max(0.5, scale);
     const isCoarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
     const cap = isCoarsePointer ? 1.5 : RENDER.MAX_PIXEL_RATIO;
-    return Math.min(dpr, cap);
+    return Math.max(0.5, Math.min(dpr, cap) * scale);
   }
 
   private readonly onResize = (): void => {
@@ -289,6 +304,10 @@ export class Game {
           this.handleBuffCollect('double');
           return;
         }
+        if (e.code === 'KeyE') {
+          this.handleBuffCollect('exp');
+          return;
+        }
       }
     }
 
@@ -309,7 +328,8 @@ export class Game {
 
     // 1. Renderer
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      // Khử răng cưa chỉ đặt được lúc tạo renderer → đổi trong Cài đặt có hiệu lực khi tải lại trang
+      antialias: Storage.getSettings().antialias,
       powerPreference: 'high-performance',
     });
     this.renderer.setPixelRatio(this.getTargetPixelRatio());
@@ -345,6 +365,7 @@ export class Game {
 
     const ambientLight = new THREE.AmbientLight(0xdce6ff, RENDER.AMBIENT_INTENSITY);
     this.scene.add(ambientLight);
+    this.ambientLight = ambientLight;
 
     const moonLight = new THREE.DirectionalLight(RENDER.MOON_COLOR, RENDER.MOON_INTENSITY);
     moonLight.position.set(12, 24, 10);
@@ -382,6 +403,14 @@ export class Game {
       thunder: () => this.audio.playThunder(),
       setWet: (wet) => this.road.setWet(wet),
     });
+    // Ngày / đêm + độ sáng theo Cài đặt
+    this.dayNight = new DayNightSystem(
+      this.scene,
+      this.renderer,
+      { hemi: this.hemiLight, ambient: this.ambientLight, sun: moonLight, headlight: this.headlight },
+      this.weather,
+    );
+    this.dayNight.apply(Storage.getSettings().dayMode, Storage.getSettings().brightness);
 
     this.player = new Player(this.isDebug);
     this.player.onLand = (impact) => {
@@ -412,7 +441,8 @@ export class Game {
       (ctx) => (this.tutorial.active ? this.tutorial.picker(ctx) : this.modeStrategy.segmentPicker(ctx)),
       {
         pickBuffForSlot: (slotEtaSec) => {
-          if (this.tutorial.active) return 'cscd';
+          // Hướng dẫn: lần lượt cho chơi thử từng buff (không có x2 EXP vì chỉ ở Endless)
+          if (this.tutorial.active) return TUTORIAL_BUFFS[this.tutorialBuffIdx++ % TUTORIAL_BUFFS.length];
           if (this.mode === 'casual' && this.phase.currentPhase === 3) return null;
           return this.buffs.pickBuffForSlot(slotEtaSec);
         },
@@ -472,7 +502,7 @@ export class Game {
     UiSound.stamp = () => this.audio.playStamp();
     UiSound.coin = () => this.audio.playMoney();
     this.screens = new Screens(this.container, {
-      onStart: (mode) => this.startRun(mode),
+      onStart: (mode) => this.startWithGuide(mode),
       onTutorial: () => this.startTutorial(),
       onRetry: () => this.startRun(this.mode),
       onBackToMenu: () => this.showMenu(),
@@ -501,7 +531,12 @@ export class Game {
 
     // 9. Sự kiện gameplay (KHÔNG hiện toast giữa màn khi nhặt buff / né đòn / vỡ khiên)
     this.unsubscribers.push(
-      this.events.on('player:crash', () => this.handleCrash()),
+      this.events.on('player:crash', ({ source }) => {
+        // Vật cao (xe tải, xe buýt, ô tô...) → cảnh ngã cho người văng ngang
+        const spec = (OBSTACLES as Record<string, { height?: number; yBottom?: number }>)[source];
+        this.crashTall = !!spec && (spec.height ?? 0) + (spec.yBottom ?? 0) >= 1.3;
+        this.handleCrash();
+      }),
       this.events.on('score:nearMiss', () => this.score.addNearMiss()),
       this.events.on('score:dodgeProjectile', () => this.score.addDodgeProjectile()),
       this.events.on('score:truckSurf', () => {
@@ -609,6 +644,7 @@ export class Game {
     this.audio.setVolumes(settings.sfxVolume, settings.musicVolume);
     this.renderer.setPixelRatio(this.getTargetPixelRatio());
     this.graphics.apply(this.perf.adjust(settings));
+    this.dayNight.apply(settings.dayMode, settings.brightness);
     this.applyQualityProfile(settings);
     this.onResize();
   }
@@ -618,7 +654,10 @@ export class Game {
     const low = settings.quality === 'low' || this.perf.level >= 3;
     this.fx.densityScale = low ? 0.4 : this.perf.level >= 1 ? 0.7 : 1;
     this.crowd.setActiveCount(low ? 4 : 10);
-    this.thief.setDynamicLight(!low);
+    // Ban ngày: tắt đèn động + toả sáng (không cần ánh sáng đêm) cho nhẹ máy
+    const dayLite = settings.dayMode && DAY.LIGHTS_OFF;
+    this.thief.setDynamicLight(!low && !dayLite);
+    this.headlight.visible = !dayLite;
   }
 
   private cutsceneCtx(): CutsceneContext {
@@ -642,6 +681,8 @@ export class Game {
       shake: (dur) => {
         this.shakeTimer = Math.max(this.shakeTimer, dur);
       },
+      crashTall: this.crashTall,
+      setRoadBiome: (biome, fromZ) => this.road.addBiomeMarker(biome, fromZ, true),
       fx: this.fx,
       voice: (id) => this.audio.playVoice(id),
       stopVoice: () => this.audio.stopVoice(),
@@ -707,7 +748,40 @@ export class Game {
   }
 
   /** Màn hướng dẫn: đường bài học riêng, tốc độ cố định, bất tử, không lưu điểm/tiền */
+  /** Lần đầu vào Endless: giới thiệu buff x2 EXP (chỉ có ở Endless) rồi mới chạy */
+  private startWithGuide(mode: GameMode): void {
+    if (mode !== 'endless' || Storage.hasSeenExpGuide()) {
+      this.startRun(mode);
+      return;
+    }
+    this.screens.modal.open(
+      'BUFF MỚI Ở ENDLESS',
+      buffGuidePanel(EXP_GUIDE_PAGES, () => {
+        Storage.markExpGuideSeen();
+        this.screens.modal.close();
+        this.startRun(mode);
+      }, 'XUẤT PHÁT!'),
+      { dismissible: false },
+    );
+  }
+
+  /** Vào bài 4 của màn hướng dẫn: dừng hình, giới thiệu các buff (2 trang) rồi cho chơi thử */
+  private showTutorialBuffGuide(): void {
+    this.tutorialGuideShown = true;
+    this.loop.pause();
+    this.screens.modal.open(
+      'CÁC BUFF HỖ TRỢ',
+      buffGuidePanel(BUFF_GUIDE_PAGES, () => {
+        this.screens.modal.close();
+        this.loop.resume();
+      }, 'CHƠI THỬ!'),
+      { dismissible: false },
+    );
+  }
+
   private startTutorial(): void {
+    this.tutorialBuffIdx = 0;
+    this.tutorialGuideShown = false;
     this.audio.unlock();
     if (history.state?.cd141 !== 'play') history.pushState({ cd141: 'play' }, '');
     this.mode = 'endless';
@@ -802,7 +876,7 @@ export class Game {
     this.camera.updateProjectionMatrix();
     this.blinkClock = 0;
     this.reviveUsed = false;
-    this.runCounters = { truckSurfs: 0, buffs: 0, csgt: 0, revives: 0 };
+    this.runCounters = { truckSurfs: 0, buffs: 0, csgt: 0, revives: 0, cscd: 0, vacuum: 0, exp: 0 };
     this.resumeScale = 1;
     this.autoRun = Storage.getSettings().autoPlay;
     this.autopilot.reset();
@@ -838,6 +912,10 @@ export class Game {
     this.segments.reset();
     this.hud.reset();
     this.input.clearBuffer();
+    // Chơi lại: đặt camera ngay về đầu đường (không tua từ chỗ ngã) và biên dịch sẵn shader của map vừa dựng
+    this.player.syncVisual(1);
+    this.syncCameraAndHeadlight(this.player.renderX, this.player.renderY, this.player.renderZ);
+    void this.renderer.compileAsync(this.scene, this.camera).catch(() => undefined);
   }
 
   private debugJumpToPhase(targetPhase: CasualPhase): void {
@@ -1010,12 +1088,15 @@ export class Game {
   private handleBuffCollect(type: BuffType): void {
     this.runCounters.buffs += 1;
     if (type === 'csgt') this.runCounters.csgt += 1;
+    else if (type === 'cscd') this.runCounters.cscd += 1;
+    else if (type === 'vacuum') this.runCounters.vacuum += 1;
+    else if (type === 'exp') this.runCounters.exp += 1;
     if (type === 'csgt') {
       this.audio.playBuffCsgt();
       this.projectiles.clearAll();
 
       // Lần đầu nhặt CSGT: cutscene di chuyển camera (ngừng gen vật cản, KHÔNG hiện đếm giờ)
-      if (!Storage.hasSeenCsgtIntro()) {
+      if (!this.tutorial.active && !Storage.hasSeenCsgtIntro()) {
         Storage.markCsgtIntroSeen();
         this.state.transition('Cutscene');
         this.phase.pauseClock();
@@ -1145,7 +1226,7 @@ export class Game {
    */
   private offerReviveOrFinish(): void {
     const url = clubUrl() || (this.isDebug ? 'https://example.com' : '');
-    const kind = !url || this.reviveUsed || this.autoRun ? null : Storage.hasClubPerk() ? 'perk' : !Storage.hasShownClubPrompt() ? 'club-invite' : null;
+    const kind = !url || this.reviveUsed || this.autoRun ? null : Storage.hasClubPerk() ? 'perk' : 'club-invite'; // chưa ghé CLB: lần ngã nào cũng mời, tới khi bấm mở trang
     if (!kind) {
       this.audio.playLose();
       this.finishRun('crash', 0);
@@ -1214,6 +1295,14 @@ export class Game {
       threeStars: summary.stars === 3 ? 1 : 0,
       loop: this.mode === 'endless' ? this.phase.loop : 0,
       revives: this.runCounters.revives,
+      nearMisses: summary.nearMissCount,
+      score: summary.finalScore,
+      cscd: this.runCounters.cscd,
+      vacuum: this.runCounters.vacuum,
+      expBuffs: this.runCounters.exp,
+      badges: this.badges.count,
+      dayRuns: this.dayNight.isDay ? 1 : 0,
+      endlessDist: this.mode === 'endless' ? summary.distance : 0,
     });
 
     this.state.transition(reason === 'win' ? 'Win' : 'GameOver');
@@ -1316,6 +1405,10 @@ export class Game {
       });
       if (this.tutorial.done) {
         this.finishTutorial();
+        return;
+      }
+      if (!this.tutorialGuideShown && this.tutorial.currentLesson === 3) {
+        this.showTutorialBuffGuide();
         return;
       }
       dt *= this.tutorial.timeScale;
@@ -1455,6 +1548,7 @@ export class Game {
     this.player.setBlinking(this.buffs.isPlayerBlinking, this.blinkClock);
 
     // 4. Quãng đường, đường vô tận, segment, cột điện đổ & tên cướp
+    this.score.setScoreMultiplier(this.buffs.scoreMultiplier);
     this.score.addDistance(this.speed * dt);
     this.road.update(this.player.z);
     this.crowd.update(dt, this.player.z, this.road, this.rng);
@@ -1621,6 +1715,7 @@ export class Game {
       this.applySettings(Storage.getSettings());
       if (this.isDebug) console.info('[perf] hạ đồ hoạ xuống nấc', this.perf.level);
     }
+    this.dayNight.update(this.loop.lastFrameDelta);
     this.weather.update(this.loop.lastFrameDelta, this.camera);
     const isRollingCutscene =
       this.state.is('Cutscene') &&

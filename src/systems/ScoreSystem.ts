@@ -28,6 +28,16 @@ export class ScoreSystem {
   private _money = 0;
   private _bonusPoints = 0;
   private _usedShield = false;
+  /** Hệ số điểm hiện tại (buff x2 EXP); phần dư cộng vào điểm thưởng */
+  private scoreMult = 1;
+
+  setScoreMultiplier(m: number): void {
+    this.scoreMult = m;
+  }
+
+  private extra(points: number): void {
+    if (this.scoreMult > 1) this._bonusPoints += points * (this.scoreMult - 1);
+  }
 
   get distance(): number {
     return this._distance;
@@ -54,24 +64,28 @@ export class ScoreSystem {
       Math.floor(this._distance * SCORE.PER_METER) +
       this._nearMissCount * SCORE.NEAR_MISS +
       this._dodgeCount * SCORE.DODGE_PROJECTILE +
-      this._bonusPoints
+      Math.floor(this._bonusPoints)
     );
   }
 
   addDistance(meters: number): void {
     this._distance += meters;
+    this.extra(meters * SCORE.PER_METER);
   }
 
   addNearMiss(): void {
     this._nearMissCount += 1;
+    this.extra(SCORE.NEAR_MISS);
   }
 
   addDodgeProjectile(): void {
     this._dodgeCount += 1;
+    this.extra(SCORE.DODGE_PROJECTILE);
   }
 
   addTruckSurf(): void {
     this._bonusPoints += TRUCK.SURF_SCORE;
+    this.extra(TRUCK.SURF_SCORE);
   }
 
   addMoney(amount: number): void {

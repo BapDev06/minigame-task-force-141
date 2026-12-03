@@ -171,7 +171,7 @@ export class Thief {
       this.aiTimer -= dt;
       if (this.aiTimer <= 0) {
         // Càng bị đánh nhiều càng hoảng, lạng làn dày hơn
-        this.aiTimer = rng.range(PHASE_3.THIEF_HOLD_MIN, PHASE_3.THIEF_HOLD_MAX) * (1 - mashRatio * 0.35);
+        this.aiTimer = rng.range(PHASE_3.THIEF_HOLD_MIN, PHASE_3.THIEF_HOLD_MAX) * (1 - mashRatio * 0.2);
         const cur = this.currentLane;
         const options = ([0, 1, 2] as LaneIndex[]).filter((l) => Math.abs(l - cur) === 1);
         this.currentLane = rng.pick(options);

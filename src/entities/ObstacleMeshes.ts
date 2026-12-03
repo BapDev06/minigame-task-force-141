@@ -79,17 +79,18 @@ function getPotholeTexture(): THREE.CanvasTexture {
   cache.potholeTex = canvasTexture(512, 512, (g) => {
     const C = 256;
     // 1. Vùng nhựa đường bong tróc quanh ổ gà (sáng hơn mặt đường, sần sùi)
-    g.fillStyle = '#3a3d45';
+    // Xám sáng hẳn so với mặt đường tối để dễ thấy từ xa
+    g.fillStyle = '#8a8e97';
     fillPoly(g, noisyPolygon(C, C, 215, 0.16, 48, 7));
     for (let i = 0; i < 900; i++) {
       const a = Math.random() * Math.PI * 2;
       const r = Math.random() * 205;
-      const v = 40 + Math.floor(Math.random() * 40);
+      const v = 110 + Math.floor(Math.random() * 60);
       g.fillStyle = `rgba(${v},${v + 2},${v + 8},0.55)`;
       g.fillRect(C + Math.cos(a) * r * 1.15, C + Math.sin(a) * r * 0.9, 3, 3);
     }
     // 2. Vết nứt toả ra
-    g.strokeStyle = 'rgba(8,8,10,0.85)';
+    g.strokeStyle = 'rgba(40,40,46,0.85)';
     g.lineCap = 'round';
     for (let k = 0; k < 14; k++) {
       let x = C + (Math.random() - 0.5) * 120;
@@ -109,9 +110,9 @@ function getPotholeTexture(): THREE.CanvasTexture {
     // 3. Lòng ổ gà: tối sâu dần vào giữa
     const hole = noisyPolygon(C, C + 6, 150, 0.22, 40, 31);
     const grad = g.createRadialGradient(C, C + 20, 10, C, C, 170);
-    grad.addColorStop(0, '#050507');
-    grad.addColorStop(0.6, '#0d0e12');
-    grad.addColorStop(1, '#1b1c22');
+    grad.addColorStop(0, '#3a3d44');
+    grad.addColorStop(0.6, '#4e525a');
+    grad.addColorStop(1, '#666a73');
     g.fillStyle = grad;
     fillPoly(g, hole);
     // 4. Thành ổ gà phía xa được đèn đường chiếu (đỉnh canvas = phía trước mặt người chơi)
@@ -138,8 +139,8 @@ function getPotholeTexture(): THREE.CanvasTexture {
     }
     g.restore();
     // 5. Mép vỡ sắc cạnh (viền sáng mỏng)
-    g.strokeStyle = 'rgba(150,145,135,0.55)';
-    g.lineWidth = 3;
+    g.strokeStyle = 'rgba(240,232,210,0.95)';
+    g.lineWidth = 7;
     g.beginPath();
     g.moveTo(hole[0][0], hole[0][1]);
     for (let i = 1; i < hole.length; i++) g.lineTo(hole[i][0], hole[i][1]);
@@ -525,7 +526,7 @@ export function buildObstacleMesh(type: ObstacleType, laneSpan: number): { group
     }
     case 'fallenPole':
     case 'brokenPole': {
-      buildPole(g, totalW, def.yOffset, def.height, anim);
+      buildPole(g, totalW, def.yOffset, def.height, anim, laneSpan);
       break;
     }
     case 'crossroad': {
@@ -988,33 +989,38 @@ function buildBarrels(g: THREE.Group, totalW: number, h: number, L: number): voi
  * Cột điện bê tông đổ chắn ngang đường: nằm sát đất (fallenPole, nhảy) hoặc gãy gác ngang (brokenPole, chui).
  * Gốc cột ở lề trái; dây điện đứt tóe lửa ở đầu cột bên phải.
  */
-function buildPole(g: THREE.Group, totalW: number, yBottom: number, h: number, anim: ObstacleAnimRefs): void {
+function buildPole(g: THREE.Group, totalW: number, yBottom: number, h: number, anim: ObstacleAnimRefs, laneSpan: number): void {
+  // Chặn đủ 3 làn: 2 đầu cột ("|") nằm ngoài lề. Chặn 1–2 làn: kéo 2 đầu sát mép làn bị chặn,
+  // không để chân cột / khối đỡ đứng giữa làn trống (nhìn như vật cản mà lại không có va chạm)
+  const full = laneSpan >= 3;
+  const endX = full ? 1.1 : 0.15;
+  const out = full ? 0.9 : 0.12;
   const poleMat = new THREE.MeshLambertMaterial({ color: 0xb4b8c2 });
   const y = yBottom + h / 2;
-  const len = totalW + 2.4;
+  const len = full ? totalW + 2.4 : totalW + 0.3;
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(h * 0.42, h * 0.5, len, 10), poleMat);
   pole.rotation.z = Math.PI / 2;
-  pole.position.set(0.4, y, 0);
+  pole.position.set(full ? 0.4 : 0, y, 0);
   g.add(pole);
   const armMat = new THREE.MeshLambertMaterial({ color: 0x4b5563 });
-  g.add(box(0.12, 0.12, 1.4, armMat, totalW / 2 + 1.1, y, 0));
+  g.add(box(0.12, 0.12, 1.4, armMat, totalW / 2 + endX, y, 0));
   const porcelain = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
-  for (const dz of [-0.55, 0, 0.55]) g.add(box(0.12, 0.2, 0.12, porcelain, totalW / 2 + 1.1, y + 0.16, dz));
+  for (const dz of [-0.55, 0, 0.55]) g.add(box(0.12, 0.2, 0.12, porcelain, totalW / 2 + endX, y + 0.16, dz));
   const stumpH = yBottom + 1.2;
   const stump = new THREE.Mesh(new THREE.CylinderGeometry(h * 0.5, h * 0.55, stumpH, 10), poleMat);
-  stump.position.set(-totalW / 2 - 0.9, stumpH / 2, 0);
+  stump.position.set(-totalW / 2 - out, stumpH / 2, 0);
   g.add(stump);
   const wireMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
   for (const dz of [-0.4, 0.4]) {
     const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 3.2, 4), wireMat);
     wire.rotation.x = Math.PI / 2 + dz;
-    wire.position.set(totalW / 2 + 1.1, y + 0.4, dz * 3);
+    wire.position.set(totalW / 2 + endX, y + 0.4, dz * 3);
     g.add(wire);
   }
   const sparkMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, toneMapped: false });
   for (let i = 0; i < 2; i++) {
     const spark = new THREE.Mesh(new THREE.OctahedronGeometry(0.14 + i * 0.05, 0), sparkMat);
-    spark.position.set(totalW / 2 + 1.0 + i * 0.2, y + 0.25, -0.3 + i * 0.6);
+    spark.position.set(totalW / 2 + endX - 0.1 + i * 0.2, y + 0.25, -0.3 + i * 0.6);
     g.add(spark);
     anim.blink.push(spark);
   }
@@ -1024,7 +1030,7 @@ function buildPole(g: THREE.Group, totalW: number, yBottom: number, h: number, a
   } else {
     // Cột gãy gác lên khối bê tông vỡ ở lề bên kia → thấy rõ khe hở bên dưới để chui
     const rubble = new THREE.MeshLambertMaterial({ color: 0x8b8f99 });
-    g.add(box(0.9, yBottom + 0.1, 1.0, rubble, totalW / 2 + 0.9, (yBottom + 0.1) / 2, 0));
+    g.add(box(full ? 0.9 : 0.4, yBottom + 0.1, 1.0, rubble, totalW / 2 + (full ? 0.9 : 0.2), (yBottom + 0.1) / 2, 0));
     // Dải sọc đỏ trắng treo dưới cột + viền sáng xanh ở mép dưới = "chui qua đây"
     g.add(box(totalW * 0.9, 0.05, 0.03, new THREE.MeshBasicMaterial({ color: 0x29e3f0, toneMapped: false }), 0, yBottom + 0.02, h * 0.5));
   }

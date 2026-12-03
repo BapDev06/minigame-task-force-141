@@ -384,6 +384,39 @@
 }
 
 /* Chọn chế độ */
+.mode-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* Nút tròn ngày / đêm: hàng riêng phía trên, canh phải */
+.daynight-btn {
+  align-self: flex-end;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: 3px solid #121212;
+  background: radial-gradient(circle at 35% 30%, #4a5a8f, #1c2a4f);
+  color: #f5f0c8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  box-shadow: 0 4px 0 rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+}
+.daynight-btn.is-day {
+  background: radial-gradient(circle at 35% 30%, #fff3a8, #ffb020);
+  color: #7a2e00;
+}
+.daynight-btn .dn-ico {
+  font-size: 22px;
+  line-height: 1;
+}
+.daynight-btn .dn-lbl {
+  font: 700 10px 'Playpen Sans', sans-serif;
+}
 .mode-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1229,4 +1262,123 @@
 
 .revive-card .gameover-btn.hidden {
   display: none;
+}
+
+/* Số phiên bản chìm */
+.mm-version {
+  position: absolute;
+  right: 10px;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 6px);
+  font: 600 11px 'Playpen Sans', sans-serif;
+  color: rgba(255, 255, 255, 0.35);
+  pointer-events: none;
+}
+.set-version {
+  margin-top: 6px;
+  text-align: center;
+  font-size: 12px;
+  opacity: 0.55;
+}
+
+/* ===== Giới thiệu buff (nhiều trang) ===== */
+.buff-guide {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.bg-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.bg-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(28, 42, 79, 0.08);
+  border: 2px solid rgba(28, 42, 79, 0.18);
+}
+.bg-ico {
+  flex: 0 0 52px;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  border: 3px solid #121212;
+  display: grid;
+  place-items: center;
+}
+.bg-ico svg {
+  width: 30px;
+  height: 30px;
+}
+.bg-name {
+  font-family: 'Anton SC', sans-serif;
+  font-size: 18px;
+  letter-spacing: 0.5px;
+}
+.bg-desc {
+  font-size: 14px;
+  line-height: 1.35;
+}
+.bg-dots {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+}
+.bg-dots span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(28, 42, 79, 0.25);
+}
+.bg-dots span.on {
+  background: var(--red-d);
+}
+.bg-nav {
+  display: flex;
+  gap: 10px;
+}
+.bg-nav .ui-btn {
+  flex: 1;
+}
+.bg-nav .ui-btn-ghost {
+  background: transparent;
+  color: var(--red-d);
+  border: 2px solid var(--red-d);
+}
+
+/* ===== Điện thoại cầm ngang: che game, nhắc xoay dọc ===== */
+.rotate-hint {
+  display: none;
+}
+@media (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
+  .rotate-hint {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    background: #0f172a;
+    color: #fde68a;
+    font-family: 'Playpen Sans', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    text-align: center;
+  }
+  .rotate-phone {
+    width: 46px;
+    height: 80px;
+    border: 4px solid #fde68a;
+    border-radius: 10px;
+    animation: rotate-phone 1.6s ease-in-out infinite;
+  }
+}
+@keyframes rotate-phone {
+  0%, 30% { transform: rotate(-90deg); }
+  60%, 100% { transform: rotate(0deg); }
 }

@@ -27,6 +27,8 @@ export const ROAD = {
   TILE_LENGTH: 20,
   /** Số lượng tile tái sử dụng: 10 tile = 200m phủ kín tầm nhìn + vùng sau camera */
   TILE_COUNT: 12,
+  /** Đường đê / công viên: số bụi cỏ + đá mỗi bên mỗi tile */
+  DYKE_PROPS_PER_SIDE: 4,
   /** Khoảng cách sau lưng người chơi trước khi tái chế tile lên phía trước */
   RECYCLE_BEHIND_PLAYER: 24,
   /** Kích thước vạch kẻ làn nét đứt */
@@ -149,7 +151,7 @@ export const PHASE_2 = {
 
 export const PHASE_3 = {
   /** Thời lượng Phase 3 — Hạ gục (giây) */
-  DURATION: 10,
+  DURATION: 30,
   /** Tốc độ chạy song song trên đường đê (m/s) */
   SPEED: 22,
   /** 30 lần bấm đầy thanh = thắng */
@@ -158,10 +160,10 @@ export const PHASE_3 = {
   DECAY_PER_SEC: 2,
   IDLE_GRACE_SEC: 0.38,
   /** Cướp giữ 1 làn ngẫu nhiên MIN..MAX giây rồi lạng sang làn kề (càng đầy thanh càng lạng nhanh) */
-  THIEF_HOLD_MIN: 0.7,
-  THIEF_HOLD_MAX: 1.5,
+  THIEF_HOLD_MIN: 1.6,
+  THIEF_HOLD_MAX: 2.8,
   /** Tốc độ lạng làn của cướp (hệ số lerp, nhỏ hơn THIEF.LANE_CHANGE_SPEED cho người chơi kịp theo) */
-  THIEF_LANE_SPEED: 6,
+  THIEF_LANE_SPEED: 4,
   /** Cướp chạy trước mũi xe mình (m), lerp theo % thanh: đầu → cuối */
   THIEF_DIST_START: 2.8,
   THIEF_DIST_END: 2.0,
@@ -217,7 +219,7 @@ export const SCORE = {
   WIN_PER_SEC_BONUS: 100,
   WIN_MONEY_BONUS: 1_000_000,
   NO_SHIELD_MULTIPLIER: 1.2,
-  STAR_2_MIN_REMAINING_SEC: 3,
+  STAR_2_MIN_REMAINING_SEC: 10,
 } as const;
 
 export const STORAGE_KEYS = {
@@ -229,7 +231,7 @@ export const STORAGE_KEYS = {
   CSGT_INTRO_SEEN: 'cd141.csgtIntroSeen',
 } as const;
 
-export type BuffType = 'csgt' | 'cscd' | 'vacuum' | 'double';
+export type BuffType = 'csgt' | 'cscd' | 'vacuum' | 'double' | 'exp';
 
 export const BUFF = {
   /** CSGT — Dọn đường */
@@ -252,7 +254,10 @@ export const BUFF = {
    * Khi có khiên: xe CSCĐ chiếm đúng vị trí xe chính (cầm khiên đỡ đòn),
    * xe chính lùi lại phía sau bấy nhiêu mét (chỉ là hình ảnh, hitbox giữ nguyên).
    */
-  CSCD_PLAYER_BACK_Z: 3.2,
+  CSCD_PLAYER_BACK_Z: 5.2,
+  /** Khiên CSCĐ: thu nhỏ & kéo sát vào xe CSCĐ (m, + = về phía sau) cho đỡ che tầm nhìn */
+  CSCD_SHIELD_SCALE: 0.7,
+  CSCD_SHIELD_PULL_Z: 0.45,
   /** Xe mình làm theo động tác của xe CSCĐ phía trước trễ bấy nhiêu giây (kiểu làn sóng) */
   CSCD_FOLLOW_LAG: 0.24,
   /** 2 xe CSGT hộ tống: lệch ngang, nhỉnh lên trước, thời gian phóng tới */
@@ -263,15 +268,16 @@ export const BUFF = {
 
   /** Máy hút bụi */
   VACUUM_BASE_DURATION: 30,
-  /** Máy hút bụi gắn ở đầu xe: cao bấy nhiêu mét, nhô trước mũi xe bấy nhiêu mét */
-  VACUUM_RIG_Y: 0.8,
-  VACUUM_RIG_FRONT: 0.05,
   VACUUM_RADIUS: 15,
   VACUUM_PULL_SPEED: 34,
 
   /** Nhân đôi tiền: mọi tờ tiền nhặt được x2 (cọc tiền trên đường tách đôi có hoạt ảnh) */
   DOUBLE_BASE_DURATION: 15,
   DOUBLE_MULTIPLIER: 2,
+
+  /** x2 EXP (chỉ Endless): mọi điểm kiếm được (quãng đường, né, lướt nóc) x2 */
+  EXP_BASE_DURATION: 15,
+  EXP_MULTIPLIER: 2,
 
   /** Chu kỳ pity (giây) để tần suất xuất hiện ổn định & luôn gặp đủ 3 buff trong 120s */
   PITY: {
@@ -283,6 +289,8 @@ export const BUFF = {
     VACUUM_INTERVAL_SEC: 56,
     DOUBLE_FIRST_SEC: 30,
     DOUBLE_INTERVAL_SEC: 50,
+    EXP_FIRST_SEC: 40,
+    EXP_INTERVAL_SEC: 55,
   },
 
   /** Hitbox nhặt buff trên đường */
@@ -293,6 +301,20 @@ export const BUFF = {
 
   /** Key localStorage đánh dấu đã xem sự kiện thoại EV-CSGT */
   STORAGE_KEY_CSGT_INTRO: 'cd141.csgtIntroSeen',
+} as const;
+
+/** Model 3D */
+export const MODELS = {
+  /** Dùng bản cáo đã giảm lưới trong public/models/lite (nhẹ ~4 lần, đỡ lag điện thoại) */
+  LITE: true,
+} as const;
+
+/** Nhân vật (cáo + xe máy GLB) */
+export const CHARACTER = {
+  /** Tỉ lệ gốc model đã rig */
+  BASE_SCALE: 1.3,
+  /** Hệ số to/nhỏ chung mọi nhân vật (1 = gốc, 0.9 = nhỏ hơn 10%) */
+  SIZE: 0.9,
 } as const;
 
 export const INPUT = {
@@ -711,6 +733,12 @@ export const GRAPHICS = {
 } as const;
 
 /** Người dân trên vỉa hè */
+/** Emote NPC (vuốt tóc 💁) */
+export const EMOTE = {
+  /** Xác suất mỗi giây 1 NPC rảnh bắt đầu vuốt tóc */
+  HAIR_FLIP_RATE: 0.07,
+} as const;
+
 export const CROWD = {
   COUNT: 10,
   SPAWN_MIN_AHEAD: 25,
@@ -752,6 +780,11 @@ export const CLUB = {
 } as const;
 
 /** Viền phát sáng quanh vật thể (inverted hull) */
+/** Đèn tĩnh cho vật cản (tự phát sáng nhẹ theo màu của nó) để ban đêm nhìn rõ, kể cả ổ gà */
+export const OBSTACLE_LIGHT = {
+  SELF_LIGHT: 0.32,
+} as const;
+
 export const OUTLINE = {
   /** Đỏ: đồ nguy hiểm (thùng phuy, bom, phóng lợn, két bia) */
   DANGER_COLOR: 0xff2a2a,
@@ -769,8 +802,10 @@ export const OUTLINE = {
 /** Nhịp cutscene & phụ đề */
 export const CUTSCENE = {
   /** Màn hẹp hơn tỉ lệ này (dọc điện thoại) thì nới FOV cutscene để giữ góc nhìn ngang; trần FOV dọc */
-  FOV_REF_ASPECT: 0.85,
-  FOV_MAX: 82,
+  FOV_REF_ASPECT: 1.0,
+  FOV_MAX: 88,
+  /** Shot nối tiếp góc máy cũ: camera cũ xa hơn bấy nhiêu mét (chơi lại từ chỗ ngã) thì nhảy thẳng, không tua lại */
+  FROM_CAMERA_MAX_DIST: 30,
   /** Kết ngập nước: quầy MPC lùi sâu vào sân trường Nhà Bè thêm bấy nhiêu mét */
   FLOOD_BOOTH_DX: 4.5,
   /** Kéo dài mọi shot (cho kịp đọc) */
@@ -1119,6 +1154,39 @@ export const RENDER = {
   HEADLIGHT_DISTANCE: 46,
   HEADLIGHT_ANGLE: Math.PI / 5.5,
   HEADLIGHT_PENUMBRA: 0.55,
+  /** Quầng sáng đèn đường hắt xuống mặt đường */
+  ROAD_LIGHT_POOLS: false,
+} as const;
+
+/** Chơi ban ngày (nút tròn trong hộp Chọn chế độ) */
+export const DAY = {
+  SKY_COLOR: 0x9cc8f0,
+  FOG_COLOR: 0xbcd3ea,
+  FOG_NEAR: 60,
+  FOG_FAR: 200,
+  RAIN_SKY: 0x8e99a8,
+  HEMI_SKY: 0xffffff,
+  HEMI_GROUND: 0x8d8a7c,
+  HEMI_INTENSITY: 1.35,
+  AMBIENT_INTENSITY: 0.5,
+  SUN_COLOR: 0xfff0d2,
+  SUN_INTENSITY: 1.7,
+  EXPOSURE: 1.0,
+  /** Đèn pha xe ban ngày gần như tắt */
+  HEADLIGHT_INTENSITY: 4,
+  /** Ban ngày tắt hẳn đèn động (đèn pha, đèn hậu xe cướp) + Toả sáng (bloom) cho đỡ lag */
+  LIGHTS_OFF: true,
+  /** Phát sáng (emissive) còn bấy nhiêu phần ban ngày */
+  EMISSIVE_SCALE: 0.2,
+  /** Quét lại vật liệu mới sinh mỗi bấy nhiêu giây */
+  SWEEP_SEC: 1.2,
+} as const;
+
+/** Cài đặt đồ họa nâng cao */
+export const GRAPHICS_OPTIONS = {
+  RENDER_SCALES: [0.5, 0.67, 0.75, 0.85, 1] as readonly number[],
+  BRIGHTNESS_MIN: 0.6,
+  BRIGHTNESS_MAX: 1.6,
 } as const;
 
 export const COLORS = {
@@ -1138,7 +1206,7 @@ export const COLORS = {
   GATE_BANNER: 0x29e3f0,
   BUFF_CSGT: 0xf5d90a,
   BUFF_CSCD: 0x4f6b3a,
-  BUFF_VACUUM: 0x29e3f0,
+  BUFF_VACUUM: 0xff4fd8,
   DEBUG_HITBOX: 0x29e3f0,
   DEBUG_OBSTACLE_HITBOX: 0xe23b2e,
 } as const;

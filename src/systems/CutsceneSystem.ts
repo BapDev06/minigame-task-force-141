@@ -1,8 +1,10 @@
 import * as THREE from 'three';
-import { CAMERA, CUTSCENE, PHASE_2, ROAD } from '../config';
+import { startEmote, stopEmote, tickIdleEmotes, updateEmote } from '../characters/Emotes';
+import { CAMERA, CUTSCENE, PHASE_2, ROAD, EMOTE } from '../config';
 import { AnimationLibrary } from '../characters/AnimationLibrary';
 import { CharacterFactory, type CharacterInstance, type FoxRole } from '../characters/CharacterFactory';
 import { PHASE3_SIDE_X } from '../entities/Thief';
+import { adaptLineForTime } from './DayNightSystem';
 import { ENDING_LINES } from '../data/ending';
 import { animateDog, attachToHand, makeBackpack, poseDogPee, WORN_BACKPACK_NODE, makeBanhTrang, makeDog, makePhone, makePurse, makeVoucher, setDogClip } from '../entities/StoryProps';
 import { makeBanhTrangCuon, makeCampus, makeStudent, type Campus } from '../entities/CampusProps';
@@ -35,6 +37,10 @@ export interface CutsceneContext {
   voice?: (id: string) => void;
   /** Dừng thoại đang phát (khi bỏ qua / kết thúc cutscene) */
   stopVoice?: () => void;
+  /** Vừa tông vào vật cao (thùng xe tải, xe buýt...): người văng ngang thay vì bay xuyên về trước */
+  crashTall?: boolean;
+  /** Đổi cảnh hai bên đường từ `fromZ` trở về phía trước (cảnh kết thường: công viên, không nhà) */
+  setRoadBiome?: (biome: 'park', fromZ: number) => void;
 }
 
 interface Shot {
@@ -166,6 +172,8 @@ export class CutsceneSystem {
   private stars: THREE.Group | null = null;
   /** Bối cảnh cảnh kết của ván này */
   private endingVariant: 'park' | 'flood' = 'park';
+  /** Người xem đang ôm đầu "ABSOLUTE CINEMA" ở cảnh kết */
+  private cinemaFan: CharacterInstance | null = null;
   /** Sinh viên đang ăn bánh tráng cuốn bị tên cướp văng trúng */
   private snackStudent: CharacterInstance | null = null;
   private snackRoll: THREE.Group | null = null;
@@ -358,6 +366,32 @@ export class CutsceneSystem {
   }
 
   /** Chọn bối cảnh cảnh kết: 'park' (Công viên Phù Đổng) hoặc 'flood' (đường ngập, ĐH Mở cơ sở Nhà Bè) */
+  /** Chọn 1 người xem đứng gần lòng đường nhất, gần chỗ bắt cướp (B) */
+  private pickCinemaFan(flood: boolean, B: number): CharacterInstance | null {
+    const list = flood ? this.campus?.students : this.park?.students;
+    if (!list) return null;
+    let best: CharacterInstance | null = null;
+    let bestD = Infinity;
+    const p = new THREE.Vector3();
+    for (const s of list) {
+      if (s === this.snackStudent || !s.root.visible) continue;
+      s.root.getWorldPosition(p);
+      const d = Math.abs(p.z - (B - 13)) + Math.max(0, p.x - this.origin.x - 3) * 1.5;
+      if (d < bestD) {
+        bestD = d;
+        best = s;
+      }
+    }
+    return best;
+  }
+
+  private releaseCinemaFan(): void {
+    if (!this.cinemaFan) return;
+    stopEmote(this.cinemaFan);
+    this.cinemaFan.controller?.play('cheer', { loop: true });
+    this.cinemaFan = null;
+  }
+
   setEndingVariant(v: 'park' | 'flood'): void {
     this.endingVariant = v;
   }
@@ -446,6 +480,7 @@ export class CutsceneSystem {
   }
 
   private hideProps(): void {
+    this.releaseCinemaFan();
     if (this.pedestrian) this.pedestrian.root.visible = false;
     if (this.bystander) this.bystander.root.visible = false;
     if (this.purseMesh) this.purseMesh.visible = false;
@@ -479,7 +514,7 @@ export class CutsceneSystem {
     this.origin.set(ctx.player.x, 0, ctx.player.z);
     this.stopTableau();
     // Chậm lại cho kịp đọc: mỗi shot tối thiểu đủ thời gian đọc phụ đề (shot slow-motion giữ nguyên)
-    this.shots = this.buildShots(id, ctx).map((sh) =>
+    this.shots = this.buildShots(id, ctx).map((raw) => ({ ...raw, subtitle: adaptLineForTime(raw.subtitle) })).map((sh) =>
       sh.slowmo
         ? sh
         : { ...sh, duration: Math.max(sh.duration * CUTSCENE.PACE, sh.subtitle.length / CUTSCENE.READ_CHARS_PER_SEC + CUTSCENE.READ_PAD_SEC) },
@@ -613,6 +648,11 @@ export class CutsceneSystem {
     if (shot.fromCamera) {
       const toPos = new THREE.Vector3(base.x + shot.toPos[0], base.y * 0.5 + shot.toPos[1], base.z + shot.toPos[2]);
       const toLook = new THREE.Vector3(lookBase.x + shot.toLook[0], lookBase.y * 0.5 + shot.toLook[1], lookBase.z + shot.toLook[2]);
+      // Góc cũ ở quá xa (bấm chơi lại sau khi ngã) → nhảy thẳng tới góc đích, không tua máy qua vùng chưa dựng
+      if (this.camCapPos.distanceTo(toPos) > CUTSCENE.FROM_CAMERA_MAX_DIST) {
+        this.camCapPos.copy(toPos);
+        this.camCapLook.copy(toLook);
+      }
       this.tmpPos.lerpVectors(this.camCapPos, toPos, e);
       this.tmpLook.lerpVectors(this.camCapLook, toLook, e);
     }
@@ -935,7 +975,8 @@ export class CutsceneSystem {
             onEnter: () => {
               c.sfx?.('crash');
               c.shake?.(0.45);
-              c.fx?.debris(startX, 0.6, startZ - 0.6, 18, 0x374151, 1.2);
+              // Chỉ tia lửa + bụi (không văng mảnh khối vuông)
+              c.fx?.sparks(startX, 0.6, startZ - 0.6, 24, -1);
               c.fx?.money(startX, 1.0, startZ, 22);
               c.fx?.dust(startX, 0.2, startZ, 8);
               // Ẩn cáo ngồi trên xe để chỉ thấy đúng 1 chiến sĩ văng khỏi xe
@@ -952,8 +993,17 @@ export class CutsceneSystem {
               player.group.rotation.z = THREE.MathUtils.lerp(0, 1.35, t);
               if (t > 0.15 && Math.random() < 0.7) c.fx?.sparks(startX + 0.4, 0.15, startZ - t * 1.2, 4, -1);
               player.group.rotation.y = THREE.MathUtils.lerp(0, 0.45, t);
-              // Chiến sĩ văng parabol về phía trước rồi trượt đất
-              if (rider) {
+              // Chiến sĩ văng parabol về phía trước rồi trượt đất;
+              // tông vật cao (thùng xe tải) thì bật ngang sang làn bên + dội lùi, không xuyên qua thùng
+              if (rider && c.crashTall) {
+                const side = startX > 0.5 ? -1 : 1;
+                rider.root.position.set(
+                  startX + side * t * 2.6,
+                  Math.max(0.15, 0.9 + Math.sin(t * Math.PI) * 1.1 - t * 0.75),
+                  startZ + t * 0.8,
+                );
+                rider.root.rotation.set(0, side * 1.2 * t, side * -1.1 * t);
+              } else if (rider) {
                 rider.root.position.set(
                   startX + t * 0.7,
                   Math.max(0.15, 0.9 + Math.sin(t * Math.PI) * 1.4 - t * 0.75),
@@ -1453,7 +1503,7 @@ export class CutsceneSystem {
     const roll = flood ? null : this.snackRoll;
     // Bánh xe rẽ nước tung bọt trắng
     const splash = (x: number, z: number): void => {
-      if (flood && Math.random() < 0.7) c.fx?.smokePuff(x, 0.12, z + 0.6, 1, 0xd6ecff, 0.4, 0.9);
+      if (flood && Math.random() < 0.3) c.fx?.smokePuff(x, 0.1, z + 0.6, 1, 0xd6ecff, 0.3, 0.5);
     };
     const rollFrom = new THREE.Vector3();
     const SLIDE_END = { x: 0.4, z: B - 11.4 };
@@ -1465,6 +1515,12 @@ export class CutsceneSystem {
     const LOOT_REST = { x: 2.7, z: B - 10.8 };
     const lootFrom = new THREE.Vector3();
     let lootFlying = false;
+    // Góc máy shot "ABSOLUTE CINEMA": tính lúc vào shot theo vị trí người xem được chọn
+    const fanFrom: [number, number, number] = [0, 1.5, -20];
+    const fanTo: [number, number, number] = [0, 1.5, -20];
+    const fanLook: [number, number, number] = [3, 1.3, -24];
+    // Shot drift: điểm nhìn bám theo xe đang trượt (cập nhật mỗi khung) để xe luôn ở giữa khung hình
+    const slideLook: [number, number, number] = [0, 0.6, -19.5];
 
     this.finalize = () => {
       player.visualOverride = false;
@@ -1601,7 +1657,7 @@ export class CutsceneSystem {
             crook.root.position.set(cx, 0.06, cz);
             if (u < 1) {
               crook.root.rotation.y = headingFor(-0.5, -1) + (1 - eu) * 5;
-              if (Math.random() < 0.9) c.fx?.smokePuff(cx, 0.1, cz + 0.4, 2, 0xd6ecff, 0.5, 1.2);
+              if (Math.random() < 0.35) c.fx?.smokePuff(cx, 0.1, cz + 0.4, 1, 0xd6ecff, 0.4, 0.7);
             } else if (poleHitAt < 0) {
               poleHitAt = t;
               crook.root.rotation.y = headingFor(POLE.x - cx, POLE.z - cz);
@@ -1699,11 +1755,12 @@ export class CutsceneSystem {
         subtitle: ENDING_LINES.slideBlock.text,
         anchor: 'world',
         fromPos: [0.1, 0.45, -16.8],
-        toPos: [-0.6, 0.6, -21.4],
-        fromLook: [0.3, 0.7, -21],
-        toLook: [1.4, 0.5, -25.6],
+        // Nhìn vào giữa cú drift (xe mình + cướp) và lùi máy ra một chút để màn dọc không cắt mất bên phải
+        toPos: [-0.2, 0.75, -20.0],
+        fromLook: slideLook,
+        toLook: slideLook,
         fromFov: 52,
-        toFov: 40,
+        toFov: 46,
         ease: 'out',
         onEnter: () => {
           c.sfx?.('screech');
@@ -1720,15 +1777,57 @@ export class CutsceneSystem {
           const px = lerp(0, SLIDE_END.x, e);
           const pz = lerp(oz - 19.5, SLIDE_END.z, e);
           player.group.position.set(px, 0, pz);
+          slideLook[0] = px - this.origin.x;
+          slideLook[2] = pz - oz - 0.6;
           // nghiêng sâu khi trượt rồi dựng lại khi dừng
           player.group.rotation.set(0, yaw, -0.5 * Math.min(1, t * 2.2) * (t > 0.75 ? 1 - (t - 0.75) / 0.25 : 1));
           this.pushTailTrail(px + Math.sin(yaw) * 0.95, 0.72, pz + Math.cos(yaw) * 0.95);
           splash(px, pz);
-          splash(px, pz);
           if (t < 0.85 && Math.random() < 0.85) c.fx?.sparks(px - Math.sin(yaw) * 0.2, 0.08, pz + 0.3, 3, 1);
-          if (Math.random() < 0.5) c.fx?.smokePuff(px + Math.sin(yaw) * 0.7, 0.15, pz + Math.cos(yaw) * 0.7, 1, 0xd1d5db, 0.45, 0.6);
+          // Khói lốp thưa, nhỏ, sát mặt đường: máy quay thấp ngay sau xe, khói dày sẽ che hết người
+          if (Math.random() < 0.12) c.fx?.smokePuff(px + Math.sin(yaw) * 0.7, 0.08, pz + Math.cos(yaw) * 0.7, 1, 0xd1d5db, 0.28, 0.25);
           player.animateOnly(dt, 8 * (1 - t));
         },
+      },
+      {
+        // 3b. Một bạn xem gần đó 2 tay ôm đầu: "ABSOLUTE CINEMA" — máy quay dí sát mặt
+        duration: 2.3,
+        voice: 'cs4_cinema',
+        title: ENDING_LINES.absoluteCinema.title,
+        speaker: ENDING_LINES.absoluteCinema.speaker,
+        subtitle: ENDING_LINES.absoluteCinema.text,
+        anchor: 'world',
+        fromPos: fanFrom,
+        toPos: fanTo,
+        fromLook: fanLook,
+        toLook: fanLook,
+        fromFov: 38,
+        toFov: 30,
+        ease: 'out',
+        onEnter: () => {
+          this.stopTailTrail();
+          const fan = this.pickCinemaFan(flood, B);
+          if (!fan) return;
+          const p = fan.root.getWorldPosition(new THREE.Vector3());
+          const ox = this.origin.x;
+          // Máy quay đứng mép đường phía trước, chếch về phía người xem
+          const cx = Math.min(p.x - 1.8, ROAD.WIDTH / 2 + 1.0);
+          fanFrom[0] = cx - 0.4 - ox;
+          fanFrom[1] = p.y + 1.45;
+          fanFrom[2] = p.z - 2.6 - oz;
+          fanTo[0] = cx - ox;
+          fanTo[1] = p.y + 1.55;
+          fanTo[2] = p.z - 1.9 - oz;
+          fanLook[0] = p.x - ox;
+          fanLook[1] = p.y + 1.35;
+          fanLook[2] = p.z - oz;
+          // Quay mặt về máy quay, đứng thẳng rồi ôm đầu
+          fan.root.rotation.y = headingFor(cx - p.x, -1.9);
+          fan.controller?.play('stand_idle', { loop: true });
+          startEmote(fan, 'handsOnHead');
+          this.cinemaFan = fan;
+        },
+        onUpdate: (_t, dt) => player.animateOnly(dt, 0),
       },
       {
         // 4. Xuống xe khống chế; bộ đàm gọi chi viện, xe chi viện hú còi ập tới
@@ -1745,6 +1844,7 @@ export class CutsceneSystem {
         toFov: 50,
         onEnter: () => {
           this.stopTailTrail();
+          this.releaseCinemaFan();
           // Xe mình dựng chân chống nằm ngang chắn đường, người bước xuống
           player.group.position.set(SLIDE_END.x, 0, SLIDE_END.z);
           player.group.rotation.set(0, 1.45, 0);
@@ -1786,17 +1886,20 @@ export class CutsceneSystem {
         speaker: ENDING_LINES.voucher.speaker,
         subtitle: ENDING_LINES.voucher.text,
         anchor: 'world',
-        fromPos: [0.6, 1.4, -23.4],
-        toPos: [1.95, 0.42, -25.0],
+        // Máy quay hạ dần xuống nhìn từ trên đầu tờ voucher (trước đặt sát CSHS nên bị thân người che kín)
+        fromPos: [2.25, 2.6, -24.6],
+        toPos: [2.3, 1.35, -25.35],
         fromLook: [2.1, 0.8, -26.0],
         toLook: [2.25, 0.04, -25.65],
         fromFov: 46,
-        toFov: 30,
+        toFov: 34,
         ease: 'inOut',
         onEnter: () => {
           if (voucher) {
             voucher.visible = true;
             voucher.position.set(2.0, 1.3, B - 13.3);
+            // Xoay quanh trục đứng SAU khi lật nằm ngang (YXZ) → đáp xuống nằm phẳng, không cắm nghiêng xuống đất
+            voucher.rotation.order = 'YXZ';
           }
           me?.controller?.play('Offer', { loop: false });
         },
@@ -1804,7 +1907,7 @@ export class CutsceneSystem {
           if (!voucher) return;
           // Tờ voucher lả tả rơi xuống mặt đường
           const k = Math.min(1, t * 1.4);
-          voucher.position.set(2.0 + Math.sin(k * 9) * 0.18 * (1 - k) + 0.25 * k, THREE.MathUtils.lerp(1.3, 0.03, k), B - 13.3 + 0.45 * k);
+          voucher.position.set(2.0 + Math.sin(k * 9) * 0.18 * (1 - k) + 0.25 * k, THREE.MathUtils.lerp(1.3, 0.04, k), B - 13.3 + 0.45 * k);
           voucher.rotation.set(k >= 1 ? -Math.PI / 2 : -Math.PI / 2 + Math.sin(k * 12) * 0.9 * (1 - k), k * 1.2, Math.sin(k * 7) * 0.5 * (1 - k));
         },
       },
@@ -2024,8 +2127,15 @@ export class CutsceneSystem {
 
   /** Hoạt ảnh sinh viên trong khuôn viên + sinh viên ăn bánh tráng */
   private updateCampus(dt: number): void {
-    if (this.campus?.group.visible) for (const s of this.campus.students) s.controller?.update(dt, 0, 0);
-    if (this.park?.group.visible) for (const s of this.park.students) s.controller?.update(dt, 0, 0);
+    if (this.campus?.group.visible) {
+      for (const s of this.campus.students) s.controller?.update(dt, 0, 0);
+      tickIdleEmotes(this.campus.students.filter((s) => s !== this.cinemaFan), dt, EMOTE.HAIR_FLIP_RATE);
+    }
+    if (this.park?.group.visible) {
+      for (const s of this.park.students) s.controller?.update(dt, 0, 0);
+      tickIdleEmotes(this.park.students.filter((s) => s !== this.cinemaFan), dt, EMOTE.HAIR_FLIP_RATE);
+    }
+    if (this.cinemaFan) updateEmote(this.cinemaFan, dt);
     if (this.stars?.visible) {
       // Sao xoay quanh đầu tên cướp đang nằm
       // Đặt theo xương đầu thật (tư thế nằm sấp), nâng hẳn lên trên để sao không lẫn vào model
@@ -2057,6 +2167,8 @@ export class CutsceneSystem {
       this.park.group.visible = !flood;
       this.park.group.position.set(bx, ROAD.SIDEWALK_HEIGHT, B - 17);
     }
+    // Kết thường: dọn nhà phố hai bên, thay bằng vỉa hè + cỏ để thấy rõ công viên (từ sau lưng 60 m)
+    if (!flood) this.ctx?.setRoadBiome?.('park', B + 60);
   }
 
   stopTableau(): void {

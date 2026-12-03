@@ -13,7 +13,7 @@
 - Độ dài nên khớp thời gian đọc câu (khoảng 1s cho mỗi 15 ký tự)
 - Định dạng nhận: `.mp3`, `.ogg`, `.wav`, `.m4a`
 
-## Danh sách file cần (0/32 đã có)
+## Danh sách file cần (0/33 đã có)
 
 | Tên file (khoá) | Đã có | Nội dung | Yêu cầu |
 | --- | --- | --- | --- |
@@ -33,6 +33,7 @@
 | `cs0_chase.mp3` | — | Rồ ga lao ra đường lớn, bám theo tên cướp! | Dẫn truyện gấp gáp |
 | `cs4_1.mp3` | — | Bám sát đuôi — CSHS húc mạnh vào hông xe tên cướp! | Dẫn truyện cao trào |
 | `cs4_2.mp3` | — | Cả hai xe trượt ngang, tóe lửa trên mặt đường! | Dẫn truyện |
+| `cs4_cinema.mp3` | — | Người xem (cảnh kết): Wow... ABSOLUTE CINEMA!! | Thán phục, há hốc, kéo dài chữ wow |
 | `cs4_pole.mp3` | — | Tên cướp (kết ngập nước): Trượt nước... ôm luôn cột điện... sao ở đâu mà nhiều thế... | Giọng choáng váng, lè nhè |
 | `cs4_3.mp3` | — | Lao thẳng vào! | Hô lớn |
 | `cs4_4.mp3` | — | Tổ Công Tác 141: Tên cướp nằm gục — chi viện ập tới khống chế, còng tay đưa về đồn! | Giọng nam hào hứng |

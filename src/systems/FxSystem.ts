@@ -210,7 +210,8 @@ export class FxSystem {
       p.vy = (3 + Math.random() * 5) * power;
       p.vz = Math.sin(a) * sp;
       p.maxLife = p.life = 1.0 + Math.random() * 0.8;
-      p.size = 0.7 + Math.random() * 1.1;
+      // Mảnh vụn nhỏ (to quá nhìn như khối vuông)
+      p.size = 0.25 + Math.random() * 0.35;
       p.stretch = 1;
       p.gravity = 16;
       p.drag = 0.6;

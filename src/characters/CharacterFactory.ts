@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import rolesRaw from '../data/roles.json';
+import { CHARACTER } from '../config';
 import { AnimationLibrary, type ModelKey } from './AnimationLibrary';
 import { AnimationController } from './AnimationController';
 
@@ -26,7 +27,7 @@ interface RoleConfig {
 export const ROLES_CONFIG = rolesRaw as Record<FoxRole, RoleConfig>;
 
 /** Model gốc cao ~1 m; phóng to để khớp kích thước hitbox gameplay (người + xe cao ~1,3 m) */
-export const RIG_SCALE = 1.3;
+export const RIG_SCALE = CHARACTER.BASE_SCALE * CHARACTER.SIZE;
 const WHEEL_RADIUS = 0.165; // bán kính bánh xe trong model gốc
 const SEAT_LIFT = 0.27; // nâng cáo lên mặt yên (đo bằng raycast: yên cao 0,40 m)
 const SEAT_BACK = 0.1;

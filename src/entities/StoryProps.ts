@@ -222,6 +222,8 @@ export function makePurse(): THREE.Group {
   g.add(mesh(new THREE.BoxGeometry(0.3, 0.2, 0.1), phong(0xdc2626, 60), 0, 0, 0));
   const strap = mesh(new THREE.TorusGeometry(0.11, 0.012, 4, 12, Math.PI), lam(0x111827), 0, 0.1, 0);
   g.add(strap);
+  // Xương tay hướng +Y theo ngón tay (chĩa xuống khi buông tay) → lật túi để quai nằm trong lòng bàn tay
+  g.userData.handFlip = true;
   return g;
 }
 
@@ -320,6 +322,10 @@ export function attachToHand(root: THREE.Object3D, prop: THREE.Object3D, offset 
     bone.getWorldScale(s);
     prop.scale.setScalar(1 / Math.max(0.0001, s.x));
     prop.position.copy(offset).multiplyScalar(1 / Math.max(0.0001, s.x));
+    if (prop.userData.handFlip) {
+      prop.rotation.set(Math.PI, 0, 0);
+      prop.position.y += 0.12 / Math.max(0.0001, s.x); // thân túi treo dưới bàn tay
+    }
     bone.add(prop);
   } else {
     prop.position.set(0.3, 1.0, -0.1).add(offset);

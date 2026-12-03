@@ -73,6 +73,10 @@ export class TutorialSystem {
   get active(): boolean {
     return this._active;
   }
+  /** Bài đang học (0-based, -1 = chưa vào bài nào) */
+  get currentLesson(): number {
+    return this.lessonIndex;
+  }
   /** Đã chạy hết bài học cuối */
   get done(): boolean {
     return this._done;

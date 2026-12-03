@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bakeStatic } from '../world/StaticBaker';
 import { CharacterFactory, type CharacterInstance, type FoxRole } from '../characters/CharacterFactory';
 import { attachToHand, makeBackpack, WORN_BACKPACK_NODE } from './StoryProps';
 import { drawOuLogo } from './OuLogo';
@@ -305,6 +306,7 @@ export function makeCampus(opts: CampusOptions = {}): Campus {
   const group = new THREE.Group();
   buildBuilding(group, opts.title ?? 'TRƯỜNG ĐẠI HỌC MỞ TP. HỒ CHÍ MINH', opts.flags ?? true);
   buildYard(group, opts.yardFrom ?? 0.6);
+  bakeStatic(group);
   const students = placeStudents(group, opts.spots ?? WATCHER_SPOTS, opts.lookAt ?? new THREE.Vector3(-2.0, 0, 3.4));
   group.visible = false;
   return { group, students };

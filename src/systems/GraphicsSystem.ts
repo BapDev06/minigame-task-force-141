@@ -4,7 +4,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { BokehPass } from 'three/examples/jsm/postprocessing/BokehPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { GRAPHICS } from '../config';
+import { DAY, GRAPHICS } from '../config';
 import type { SaveSettings } from '../save/Storage';
 
 /**
@@ -68,10 +68,12 @@ export class GraphicsSystem {
       for (const mat of Array.isArray(m) ? m : [m]) mat.needsUpdate = true;
     });
 
-    const wantPost = settings.quality !== 'low' && (settings.bloom || settings.dof);
+    // Ban ngày không bật Toả sáng (đèn neon / đèn xe không cần glow) → bớt 1 lượt hậu kỳ nặng
+    const bloom = settings.bloom && !(settings.dayMode && DAY.LIGHTS_OFF);
+    const wantPost = settings.quality !== 'low' && (bloom || settings.dof);
     if (wantPost) this.buildComposer();
     else this.disposeComposer();
-    if (this.bloomPass) this.bloomPass.enabled = settings.bloom;
+    if (this.bloomPass) this.bloomPass.enabled = bloom;
     if (this.bokehPass) this.bokehPass.enabled = settings.dof;
   }
 

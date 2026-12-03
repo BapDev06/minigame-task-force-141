@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bakeStatic } from '../world/StaticBaker';
 import type { CharacterInstance } from '../characters/CharacterFactory';
 import { placeStudents, type StudentSpot } from './CampusProps';
 import { glowSprite } from './GlowSprite';
@@ -186,6 +187,7 @@ export function makePark(): Park {
     [3.2, -10.8, 'ẨM THỰC', '#16a34a'],
   ];
   for (const [x, z, name, color] of stalls) buildStall(group, x, z, name, color);
+  bakeStatic(group);
   const students = placeStudents(group, PARK_SPOTS, new THREE.Vector3(-2.0, 0, 3.4));
   group.visible = false;
   return { group, students };

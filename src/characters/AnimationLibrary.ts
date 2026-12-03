@@ -1,6 +1,16 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { MODELS } from '../config';
+
+/**
+ * Model nhân vật dùng bản đã giảm lưới (~13k thay vì ~50k tam giác, sinh bằng `npm run models:lite`)
+ * trong public/models/lite/. Đặt MODELS.LITE = false để dùng lại bản gốc.
+ */
+function modelPath(key: ModelKey): string {
+  const file = MODEL_FILES[key];
+  return MODELS.LITE && file.startsWith('fox_') ? `lite/${file}` : file;
+}
 
 /** Toàn bộ model 3D của game (public/models/*.glb) */
 export const MODEL_FILES = {
@@ -19,7 +29,6 @@ export const MODEL_FILES = {
   bike_cscd: 'bike_cscd.glb',
   bike_xeso: 'bike_xeso.glb',
   cash_stacks: 'cash_stacks.glb',
-  item_vacuum: 'item_vacuum.glb',
   mpc_booth: 'mpc_booth.glb',
   mrgold: 'mrgold.glb',
   item_balo_ou: 'item_balo_ou.glb',
@@ -63,7 +72,7 @@ export class AnimationLibrary {
         (key) =>
           new Promise<void>((resolve) => {
             loader.load(
-              `${import.meta.env.BASE_URL}models/${MODEL_FILES[key]}`,
+              `${import.meta.env.BASE_URL}models/${modelPath(key)}`,
               (gltf) => {
                 this.models.set(key, gltf);
                 const map = new Map<string, THREE.AnimationClip>();

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OUTLINE, PHASE_2, ROAD } from '../config';
 import { addOutline } from '../systems/HighlightOutline';
+import { glowSprite } from './GlowSprite';
 import type { EventBus } from '../core/EventBus';
 import type { Rng } from '../core/Rng';
 import type { Player } from './Player';
@@ -181,10 +182,11 @@ export class ProjectileManager {
     this.warnRedMat = m(new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.9, side: THREE.DoubleSide, toneMapped: false }));
     this.bombMat = m(new THREE.MeshLambertMaterial({ color: 0x111318 }));
     this.blastMat = m(new THREE.MeshBasicMaterial({ color: 0xffa23a, transparent: true, opacity: 0.85, toneMapped: false }));
-    this.rocketMat = m(new THREE.MeshLambertMaterial({ color: 0x64748b }));
-    this.tipMat = m(new THREE.MeshLambertMaterial({ color: 0xf1f5f9, emissive: 0x94a3b8, emissiveIntensity: 0.45 }));
+    // Phóng lợn: cán cam sáng tự phát sáng cho nổi trên nền đường tối
+    this.rocketMat = m(new THREE.MeshLambertMaterial({ color: 0xff8a1f, emissive: 0xff5a00, emissiveIntensity: 0.8 }));
+    this.tipMat = m(new THREE.MeshLambertMaterial({ color: 0xf1f5f9, emissive: 0xe2e8f0, emissiveIntensity: 0.9 }));
     this.flameMat = m(new THREE.MeshBasicMaterial({ color: 0xe23b2e, toneMapped: false }));
-    this.trailMat = m(new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.48, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+    this.trailMat = m(new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
     this.nailsMat = m(new THREE.MeshLambertMaterial({ color: 0x4b5563 }));
     this.spikeMat = m(new THREE.MeshLambertMaterial({ color: 0xe5e7eb, emissive: 0x7f1d1d, emissiveIntensity: 0.4 }));
     this.crateMat = m(new THREE.MeshLambertMaterial({ color: 0xd97706 }));
@@ -194,9 +196,9 @@ export class ProjectileManager {
     this.aimGeo.rotateX(-Math.PI / 2);
     const aimMat = (opacity: number): THREE.MeshBasicMaterial =>
       m(new THREE.MeshBasicMaterial({ color: 0xff2a1f, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-    this.aimRocketMat = aimMat(0.25);
+    this.aimRocketMat = aimMat(0.42);
     this.aimGunMat = aimMat(0.6);
-    this.tracerGeo = g(new THREE.BoxGeometry(0.07, 0.07, 1.2));
+    this.tracerGeo = g(new THREE.BoxGeometry(0.14, 0.14, 1.6));
     this.tracerMat = m(new THREE.MeshBasicMaterial({ color: 0xfff1a8, toneMapped: false }));
   }
 
@@ -404,6 +406,8 @@ export class ProjectileManager {
       for (let i = 0; i < 3; i++) {
         const tr = new THREE.Mesh(this.tracerGeo, this.tracerMat);
         tr.position.z = -i * PHASE_2.GUN_SPACING;
+        // Quầng vàng quanh mỗi viên cho dễ thấy
+        tr.add(glowSprite(0xffd23f, 1.1, 0, 0, 0, 0.9));
         mesh.add(tr);
       }
       item.fromX = toX;
@@ -422,6 +426,9 @@ export class ProjectileManager {
       trail.position.set(0, -0.02, -2.3);
       const spear = new THREE.Group();
       spear.add(pipe, blade, wrap, trail);
+      // To hơn + quầng đỏ cam bám theo để nhìn rõ từ xa
+      spear.scale.setScalar(1.6);
+      spear.add(glowSprite(0xff5a1f, 1.6, 0, 0.05, 0.2, 0.85));
       mesh.add(spear);
       item.effectMesh = spear;
       item.y = PHASE_2.ROCKET_Y;

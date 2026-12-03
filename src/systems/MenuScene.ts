@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { MENU_SCENE, ROAD } from '../config';
+import { tickIdleEmotes } from '../characters/Emotes';
+import { MENU_SCENE, ROAD, EMOTE } from '../config';
 import { AnimationLibrary } from '../characters/AnimationLibrary';
 import { CharacterFactory, type CharacterInstance, type FoxRole } from '../characters/CharacterFactory';
 import { attachToHand, makeGoldenPipe, makeLaptop, makeTeaStall } from '../entities/StoryProps';
@@ -30,6 +31,8 @@ export class MenuScene {
   oldMan: CharacterInstance | null = null;
   pipe: THREE.Group | null = null;
   private readonly actors: CharacterInstance[] = [];
+  /** Sinh viên trước cổng trường (thỉnh thoảng vuốt tóc) */
+  private campusStudents: CharacterInstance[] = [];
   private readonly shots: MenuShot[];
   private shotIndex = 0;
   private shotTime = 0;
@@ -148,6 +151,7 @@ export class MenuScene {
     this.group.add(campus.group);
     this.campusGroup = campus.group;
     this.actors.push(...campus.students);
+    this.campusStudents = campus.students;
 
     // 5. Xe cộ qua lại 2 chiều
     this.traffic = new MenuTraffic(this.group);
@@ -204,6 +208,7 @@ export class MenuScene {
   animate(dt: number, fx?: FxSystem): void {
     this.time += dt;
     for (const a of this.actors) if (a.root.visible) a.controller?.update(dt, 0, 0);
+    tickIdleEmotes(this.campusStudents, dt, EMOTE.HAIR_FLIP_RATE);
     this.traffic?.update(dt);
     const flag = this.station.getObjectByName('flag');
     if (flag) flag.rotation.x = Math.sin(this.time * 3) * 0.12;

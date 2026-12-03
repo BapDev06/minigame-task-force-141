@@ -17,6 +17,14 @@ export interface SaveSettings {
   dof: boolean;
   /** Mẹo: game tự chơi (không tính điểm) */
   autoPlay: boolean;
+  /** Chơi ban ngày (false = đêm) */
+  dayMode: boolean;
+  /** Tỉ lệ render so với độ phân giải màn hình (0.5..1) */
+  renderScale: number;
+  /** Khử răng cưa (áp dụng khi tải lại trang) */
+  antialias: boolean;
+  /** Độ sáng (nhân độ phơi sáng) */
+  brightness: number;
 }
 
 /** Hồ sơ cán bộ cho bảng xếp hạng: tên có thể trùng, id sinh theo timestamp */
@@ -41,6 +49,8 @@ export interface SaveData {
   bestDistance: number;
   csgtIntroSeen: boolean;
   tutorialSeen: boolean;
+  /** Đã xem hộp giới thiệu x2 EXP (lần đầu vào Endless) */
+  expGuideSeen: boolean;
   /** Easter egg: đã gom đủ 5 huy hiệu OU 1 lần → các ván Thường sau có thể gặp mưa ngập (kết Nhà Bè) */
   floodEnding: boolean;
   /** Đã mở trang CLB → mỗi ván được 1 lần hồi sinh miễn phí */
@@ -62,18 +72,19 @@ function defaultSave(): SaveData {
   return {
     version: STORAGE_KEYS.SAVE_VERSION,
     wallet: 0,
-    upgrades: { csgt: 0, cscd: 0, vacuum: 0, double: 0 },
+    upgrades: { csgt: 0, cscd: 0, vacuum: 0, double: 0, exp: 0 },
     bestScoreCasual: 0,
     bestDistance: 0,
     csgtIntroSeen: false,
     tutorialSeen: false,
+    expGuideSeen: false,
     floodEnding: false,
     clubPerk: false,
     clubPromptShown: false,
     playCount: 0,
     // Điện thoại (cảm ứng): mặc định tắt bóng đổ để giữ 60fps; máy tính bật sẵn
     // Mặc định đồ họa THẤP cho mọi máy (mượt trước, ai máy khoẻ tự nâng trong Cài đặt)
-    settings: { muted: false, sfxVolume: 0.8, musicVolume: 0.7, vibrate: true, quality: 'low', shadows: false, bloom: false, dof: false, autoPlay: false },
+    settings: { muted: false, sfxVolume: 0.8, musicVolume: 0.7, vibrate: true, quality: 'low', shadows: false, bloom: false, dof: false, autoPlay: false, dayMode: false, renderScale: 1, antialias: true, brightness: 1 },
     profile: { playerId: '', name: '' },
     bestOverall: { score: 0, mode: '' },
     stats: {},
@@ -127,11 +138,13 @@ function sanitize(raw: Partial<SaveData>): SaveData {
       cscd: safeInt(up.cscd, 0, UPGRADE.MAX_LEVEL),
       vacuum: safeInt(up.vacuum, 0, UPGRADE.MAX_LEVEL),
       double: safeInt(up.double, 0, UPGRADE.MAX_LEVEL),
+      exp: safeInt(up.exp, 0, UPGRADE.MAX_LEVEL),
     },
     bestScoreCasual: safeInt(raw.bestScoreCasual),
     bestDistance: safeInt(raw.bestDistance),
     csgtIntroSeen: raw.csgtIntroSeen === true,
     tutorialSeen: raw.tutorialSeen === true,
+    expGuideSeen: raw.expGuideSeen === true,
     floodEnding: raw.floodEnding === true,
     clubPerk: raw.clubPerk === true,
     clubPromptShown: raw.clubPromptShown === true,
@@ -147,6 +160,10 @@ function sanitize(raw: Partial<SaveData>): SaveData {
       bloom: !legacy && typeof st.bloom === 'boolean' ? st.bloom : d.settings.bloom,
       dof: typeof st.dof === 'boolean' ? st.dof : d.settings.dof,
       autoPlay: st.autoPlay === true,
+      dayMode: st.dayMode === true,
+      renderScale: typeof st.renderScale === 'number' && st.renderScale >= 0.5 && st.renderScale <= 1 ? st.renderScale : 1,
+      antialias: st.antialias !== false,
+      brightness: typeof st.brightness === 'number' && st.brightness >= 0.5 && st.brightness <= 2 ? st.brightness : 1,
     },
     profile: {
       playerId: typeof raw.profile?.playerId === 'string' ? raw.profile.playerId : '',
@@ -313,6 +330,15 @@ export const Storage = {
 
   markTutorialSeen(): void {
     load().tutorialSeen = true;
+    persist();
+  },
+
+  hasSeenExpGuide(): boolean {
+    return load().expGuideSeen;
+  },
+
+  markExpGuideSeen(): void {
+    load().expGuideSeen = true;
     persist();
   },
 

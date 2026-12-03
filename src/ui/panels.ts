@@ -1,6 +1,7 @@
-import type { BuffType } from '../config';
+import { DAY, GRAPHICS_OPTIONS, type BuffType } from '../config';
 import { CREDITS } from '../data/credits';
 import { Storage, type SaveSettings } from '../save/Storage';
+import { Fullscreen } from '../services/Fullscreen';
 import { LeaderboardApi, LeaderboardError } from '../services/LeaderboardApi';
 import { MissionSystem, type MissionView } from '../systems/MissionSystem';
 import { UpgradeSystem, type GameMode } from '../systems/UpgradeSystem';
@@ -16,11 +17,30 @@ const BUFF_META: ReadonlyArray<{ id: BuffType; name: string; desc: string }> = [
   { id: 'cscd', name: 'Khiên CSCĐ', desc: 'Xe CSCĐ cầm khiên đỡ 1 va chạm' },
   { id: 'vacuum', name: 'Máy hút bụi', desc: 'Hút tiền 3 làn bán kính 15 m' },
   { id: 'double', name: 'Nhân đôi tiền', desc: 'Mọi tờ tiền nhặt được x2' },
+  { id: 'exp', name: 'x2 EXP', desc: 'Mọi điểm kiếm được x2 (chỉ Vô tận)' },
 ];
 
 // ===== Chọn chế độ =====
-export function playModePanel(onPick: (mode: GameMode) => void): HTMLElement {
+export function playModePanel(onPick: (mode: GameMode) => void, onSettings?: (s: Readonly<SaveSettings>) => void): HTMLElement {
+  const outer = el('div', 'mode-panel');
   const wrap = el('div', 'mode-grid');
+  // Nút tròn đổi ngày / đêm (áp dụng ngay lên cảnh menu phía sau)
+  const dn = el('button', 'daynight-btn');
+  dn.type = 'button';
+  const paint = (): void => {
+    const day = Storage.getSettings().dayMode;
+    dn.classList.toggle('is-day', day);
+    dn.innerHTML = `<span class="dn-ico">${day ? '☀' : '☾'}</span><span class="dn-lbl">${day ? 'NGÀY' : 'ĐÊM'}</span>`;
+    dn.setAttribute('aria-label', day ? 'Đang chơi ban ngày, bấm để đổi sang đêm' : 'Đang chơi ban đêm, bấm để đổi sang ngày');
+  };
+  paint();
+  dn.addEventListener('click', () => {
+    UiSound.click();
+    Storage.updateSettings({ dayMode: !Storage.getSettings().dayMode });
+    onSettings?.(Storage.getSettings());
+    paint();
+  });
+  outer.append(dn, wrap);
   const data = Storage.data;
   const card = (mode: GameMode, title: string, sub: string, best: string, icon: 'flag' | 'infinity'): HTMLElement => {
     const c = el('button', `mode-card mode-${mode}`);
@@ -38,7 +58,7 @@ export function playModePanel(onPick: (mode: GameMode) => void): HTMLElement {
     card('casual', 'THƯỜNG', 'Truy đuổi theo cốt truyện, bắt gọn tên cướp', `Kỷ lục ${num(data.bestScoreCasual)} điểm`, 'flag'),
     card('endless', 'ENDLESS', 'Chạy vô tận, áp dụng nâng cấp buff', `Kỷ lục ${num(data.bestDistance)} m`, 'infinity'),
   );
-  return wrap;
+  return outer;
 }
 
 // ===== Cài đặt =====
@@ -80,18 +100,45 @@ export function settingsPanel(onChange: (s: Readonly<SaveSettings>) => void): HT
       r.append(el('span', '', label), input, pct);
       wrap.appendChild(r);
     };
+    // Thanh kéo khoảng [min, max], hiện theo % so với 1
+    const sliderRange = (label: string, value: number, min: number, max: number, set: (v: number) => void): void => {
+      const r = el('label', 'set-row set-slider');
+      const pct = el('b', '', `${Math.round(value * 100)}%`);
+      const input = el('input');
+      input.type = 'range';
+      input.min = String(Math.round(min * 100));
+      input.max = String(Math.round(max * 100));
+      input.step = '5';
+      input.value = String(Math.round(value * 100));
+      input.addEventListener('input', () => {
+        pct.textContent = `${input.value}%`;
+        set(Number(input.value) / 100);
+        onChange(Storage.getSettings());
+      });
+      input.addEventListener('change', () => UiSound.click());
+      r.append(el('span', '', label), input, pct);
+      wrap.appendChild(r);
+    };
     const low = s.quality === 'low';
     const qLabel = { low: 'THẤP', medium: 'VỪA', high: 'CAO' } as const;
     const order = ['low', 'medium', 'high'] as const;
     row('Âm thanh', s.muted ? 'TẮT' : 'BẬT', () => Storage.updateSettings({ muted: !s.muted }));
     slider('Âm lượng hiệu ứng', s.sfxVolume, (v) => Storage.updateSettings({ sfxVolume: v }));
     slider('Âm lượng nhạc', s.musicVolume, (v) => Storage.updateSettings({ musicVolume: v }));
+    if (Fullscreen.supported) row('Toàn màn hình', Fullscreen.active ? 'BẬT' : 'TẮT', () => void Fullscreen.toggle().then(render));
     row('Rung phản hồi', s.vibrate ? 'BẬT' : 'TẮT', () => Storage.updateSettings({ vibrate: !s.vibrate }));
     row('Đồ họa', qLabel[s.quality], () => Storage.updateSettings({ quality: order[(order.indexOf(s.quality) + 1) % 3] }));
     row('Bóng đổ', low ? '—' : s.shadows ? 'BẬT' : 'TẮT', () => Storage.updateSettings({ shadows: !s.shadows }), low);
-    row('Toả sáng', low ? '—' : s.bloom ? 'BẬT' : 'TẮT', () => Storage.updateSettings({ bloom: !s.bloom }), low);
+    const dayOff = s.dayMode && DAY.LIGHTS_OFF;
+    row(dayOff ? 'Toả sáng (tắt khi chơi ban ngày)' : 'Toả sáng', low || dayOff ? '—' : s.bloom ? 'BẬT' : 'TẮT', () => Storage.updateSettings({ bloom: !s.bloom }), low || dayOff);
+    const scales = GRAPHICS_OPTIONS.RENDER_SCALES;
+    const si = Math.max(0, scales.indexOf(s.renderScale));
+    row('Tỉ lệ render', `${Math.round(s.renderScale * 100)}%`, () => Storage.updateSettings({ renderScale: scales[(si + 1) % scales.length] }));
+    row('Khử răng cưa (tải lại trang)', s.antialias ? 'BẬT' : 'TẮT', () => Storage.updateSettings({ antialias: !s.antialias }));
+    sliderRange('Độ sáng', s.brightness, GRAPHICS_OPTIONS.BRIGHTNESS_MIN, GRAPHICS_OPTIONS.BRIGHTNESS_MAX, (v) => Storage.updateSettings({ brightness: v }));
     row('Độ sâu trường ảnh', low ? '—' : s.dof ? 'BẬT' : 'TẮT', () => Storage.updateSettings({ dof: !s.dof }), low);
     row('Mẹo: Tự chơi (không tính điểm)', s.autoPlay ? 'BẬT' : 'TẮT', () => Storage.updateSettings({ autoPlay: !s.autoPlay }));
+    wrap.appendChild(el('div', 'set-version', `Phiên bản ${__APP_VERSION__}`));
   };
   render();
   return wrap;

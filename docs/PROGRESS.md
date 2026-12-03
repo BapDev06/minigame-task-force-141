@@ -486,3 +486,39 @@ Còn lại / cần test máy thật:
 - Ảnh chia sẻ: thua thì chụp bằng `PhotoCamera` đặt chéo phía trước nhìn vào CSHS (trước đây chụp khung đang chơi nên bị vật che nửa ảnh); thắng chụp khung cảnh kết. Ẩn khung hitbox debug khi chụp.
 - SEO: thêm keywords, canonical, og:image/og:url/og:locale, twitter card; ảnh `public/og-image.jpg` chụp từ cảnh menu (headless Chrome) + tiêu đề. Đặt `VITE_SITE_URL` lúc build để link ảnh tuyệt đối (Facebook/Zalo cần).
 - Cần test máy thật: mở app Facebook trên iOS/Android, góc chụp ảnh chia sẻ ở nhiều kiểu ngã.
+
+### Đợt 18 — v1.3.0: hiệu năng, ngày/đêm, buff x2 EXP, Phase 3 dễ thở hơn
+- Hiệu năng: "xuất tĩnh" khối dựng bằng code — `StaticBaker.bakeStatic` gộp mesh cùng vật liệu (vật cản, đồn CA, trường, công viên) lúc dựng, giữ riêng phần có hoạt ảnh / có tên. Bỏ model máy hút bụi (không tải `item_vacuum.glb` nữa; file vẫn để trong public/models).
+- Ngày/đêm: `DayNightSystem` (trời, sương, đèn, mặt trời, đèn pha, giảm emissive ban ngày, quét lại vật mới mỗi 1,2 s); nút tròn trong hộp Chọn chế độ; phụ đề cutscene đổi cụm "đêm" (`adaptLineForTime`). Giọng đọc có sẵn chưa đổi theo giờ.
+- Ban đêm: vật cản tự phát sáng nhẹ theo màu/texture (`SelfLight`, chỉ vật liệu Lambert/Phong dựng bằng code); ổ gà xám sáng + viền sáng. Phóng lợn to x1,6, cán cam phát sáng + quầng; đạn to gấp đôi + quầng vàng; vạch ngắm đậm hơn.
+- Buff: x2 EXP (Endless, mọi điểm x2, pity 40 s / 55 s, nâng cấp được); nam châm hút tiền chạy cả khi đang CSGT (sửa bug), màu hồng; khiên CSCĐ nhỏ 70% + sát xe, xe mình lùi 5,2 m.
+- Phase 3: 30 s, cướp giữ làn 1,6–2,8 s, lạng chậm (`THIEF_LANE_SPEED` 4); 2 sao cần còn ≥10 s.
+- Cột điện đổ/gãy chặn 1–2 làn: 2 đầu "|" kéo sát mép làn bị chặn (trước đứng giữa làn trống mà không có va chạm).
+- Tỉ lệ nhân vật `CHARACTER.SIZE` = 0,9. Mời ghé CLB mỗi lần ngã tới khi bấm mở trang.
+- Hướng dẫn: bài 4 dừng hình giới thiệu buff (2 trang), cho chơi thử đủ 4 buff (khiên → nam châm → x2 tiền → CSGT, không chiếu cutscene CSGT); lần đầu vào Endless hiện trang x2 EXP.
+- 17 nhiệm vụ / thành tựu mới (lách sát, điểm 1 ván, từng loại buff, ván ban ngày, quãng Endless, huy hiệu OU, hồi sinh).
+- Emote: NPC đứng xem / sinh viên thỉnh thoảng vuốt tóc 💁 (xoay xương, không cần clip); cảnh kết thêm shot "ABSOLUTE CINEMA" (người xem 2 tay ôm đầu 🤯) sau cú drift, cả 2 bối cảnh.
+- Cài đặt: tỉ lệ render 50–100%, khử răng cưa (tải lại trang), độ sáng 60–160%. Phiên bản 1.3.0 (`npm run version:patch|minor`) hiện ở góc menu + cuối Cài đặt.
+- Đã tự kiểm: tsc, eslint, validate segments, build; chạy headless menu → bật ngày → Endless (hộp x2 EXP, buff) không lỗi console.
+- Cần test máy thật: dáng tay vuốt tóc / ôm đầu (xoay xương chưa xem được trong headless), khung hình shot ABSOLUTE CINEMA, FPS sau khi gộp mesh, độ khó Phase 3 mới.
+- Ban ngày (`DAY.LIGHTS_OFF`): tắt hẳn đèn pha xe + đèn hậu (PointLight) xe cướp và bỏ lượt hậu kỳ Toả sáng; dòng Toả sáng trong Cài đặt hiện "—" khi chơi ban ngày.
+
+### Đợt 18b — Model nhẹ, va chạm thùng cao, camera chơi lại
+- Model cáo nhẹ: `npm run models:lite` (`scripts/decimate-models.mjs`, meshoptimizer) giảm ~4 lần số tam giác các `fox_*.glb` ≥20k tam giác → `public/models/lite/` (file gốc giữ nguyên). `MODELS.LITE` = true dùng bản nhẹ; đặt false để quay về bản gốc. Headless Endless: ~371k → ~201k tam giác.
+- Tắt vệt đèn loang trên mặt đường (`RENDER.ROAD_LIGHT_POOLS`).
+- Ngã xe: bỏ mảnh vỡ khối vuông (chỉ còn tia lửa), mảnh vỡ chỗ khác nhỏ lại. Tông vật cản cao (≥1,3 m, vd. thùng xe tải) thì cáo văng ngang ra cạnh thùng, không bay xuyên qua (`crashTall`).
+- Chơi lại: camera đặt ngay về đầu đường; shot nối góc máy cũ mà góc cũ xa hơn `CUTSCENE.FROM_CAMERA_MAX_DIST` thì nhảy thẳng (trước tua từ chỗ ngã về, lộ vùng chưa dựng). Dựng map xong thì biên dịch sẵn shader (`renderer.compileAsync`) để đỡ giật lần đầu gặp vật cản.
+- Túi của cô Lan cầm trên tay được lật lại (quai trong lòng bàn tay, thân túi treo dưới) — cờ `userData.handFlip` trong `attachToHand`.
+- Cần test máy thật: FPS điện thoại với model nhẹ, dáng túi trong cutscene.
+
+### Đợt 18c — Cảnh kết ở công viên, đường đê có bụi cỏ, toàn màn hình
+- Cảnh kết thường: trước đây vẫn đứng giữa dãy nhà phố (che công viên, shot ABSOLUTE CINEMA bị tường chắn). Giờ lúc hiện bối cảnh, đường đổi sang kiểu `park` (vỉa hè + bãi cỏ, không nhà, không quán vỉa hè / đám đông; bên trái có bụi cây) qua hook `setRoadBiome` của cutscene.
+- Đường đê Phase 3 vẫn trống làn, thêm bụi cỏ + đá 2 bên (`ROAD.DYKE_PROPS_PER_SIDE`, InstancedMesh, không thêm draw call theo số lượng).
+- Shot drift: nhìn vào giữa cú trượt, lùi máy + nới FOV để màn dọc không cắt bên phải.
+- Voucher rơi xuống nằm phẳng (thứ tự xoay `YXZ`), trước bị cắm nghiêng chìm xuống mặt đường.
+- Toàn màn hình (`src/services/Fullscreen.ts`): dòng trong Cài đặt + nút ở màn Tạm dừng, thử khoá màn dọc; iPhone Safari không hỗ trợ nên ẩn nút.
+- Điện thoại cầm ngang: lớp phủ "Xoay dọc điện thoại để chơi" (CSS, `.rotate-hint`). Game không có bố cục màn ngang.
+- Cần test máy thật: cảnh kết công viên, khung shot ABSOLUTE CINEMA / drift trên màn dọc, toàn màn hình Android.
+- Bàn phím PC: bộ gõ tiếng Việt (Unikey/EVKey Telex) làm mất `e.code` và đổi 'w' → 'ư' nên WASD không ăn khi tắt CapsLock. Thêm dự phòng đọc theo ký tự `e.key` (kể cả dấu Telex ghép: sắc ← s, trăng/móc ← w, â ← aa, đ ← dd).
+- Cú drift cảnh kết: khói lốp thưa / nhỏ / sát đất (trước dày đặc che hết người do máy quay thấp ngay sau xe); bọt nước kết ngập cũng giảm.
+- Voucher cảnh kết: máy quay trước đặt sát CSHS nên thân người che kín khung → giờ hạ dần từ trên đầu tờ voucher. Shot drift: điểm nhìn bám theo xe đang trượt (luôn ở giữa). Cutscene trên màn dọc nới FOV hơn (`CUTSCENE.FOV_REF_ASPECT` 1,0, `FOV_MAX` 88) cho cảnh nhỏ lại, thấy đủ người.

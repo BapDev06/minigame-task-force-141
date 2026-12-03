@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { COLORS, ROAD, type Biome } from '../config';
+import { COLORS, RENDER, ROAD, type Biome } from '../config';
 import { SignLibrary } from './SignLibrary';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-type RoadBiome = Biome | 'dyke';
+export type RoadBiome = Biome | 'dyke' | 'park';
 
 /** Chữ graffiti phun sơn ngẫu nhiên trên tường nhà */
 const GRAFFITI_WORDS: ReadonlyArray<[string, string]> = [
@@ -31,7 +31,8 @@ interface TileInfo {
  * Con đường 3 làn tái sử dụng tile, toàn bộ trang trí dùng InstancedMesh (~25 draw call):
  * - city: nhà phố ống cao có cửa sổ sáng đèn, biển hiệu neon, cột đèn xanh lạnh
  * - residential: nhà thấp, mái hiên quán cóc, dây điện chằng chịt, đèn vàng ấm
- * - dyke (Phase 3): ruộng cỏ, lan can đê, trăng
+ * - dyke (Phase 3): ruộng cỏ, lan can đê, bụi cỏ + đá 2 bên, trăng
+ * - park (cảnh kết thường): vỉa hè + bãi cỏ, bụi cây, không nhà (nhường chỗ Công viên Phù Đổng)
  * Graffiti chữ ngẫu nhiên trên tường; vùng ngã tư được để trống nhà cửa.
  */
 export class Road {
@@ -80,6 +81,8 @@ export class Road {
   private readonly wire: THREE.InstancedMesh;
   private readonly grass: THREE.InstancedMesh;
   private readonly rail: THREE.InstancedMesh;
+  private readonly bush: THREE.InstancedMesh;
+  private readonly rock: THREE.InstancedMesh;
   private readonly moon: THREE.Mesh;
 
   /** Mốc đổi biome theo Z (Z giảm dần về phía trước) */
@@ -219,7 +222,11 @@ export class Road {
       this.m(new THREE.MeshBasicMaterial({ color, map: poolTex, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.poolCool = this.im(poolGeo, additive(0xa7f3ff, 0.5), T * 2);
     this.poolWarm = this.im(poolGeo, additive(0xffc46b, 0.55), T * 2);
-    for (const p of [this.poolCool, this.poolWarm]) p.renderOrder = 1;
+    // Quầng sáng hắt xuống mặt đường: tắt (nhìn như vệt đèn trên đường + tốn lượt vẽ trong suốt)
+    for (const p of [this.poolCool, this.poolWarm]) {
+      p.renderOrder = 1;
+      p.visible = RENDER.ROAD_LIGHT_POOLS;
+    }
 
     // Dây điện giăng ngang (khu dân cư)
     const wireGeo = this.g(new THREE.CylinderGeometry(0.025, 0.025, ROAD.WIDTH + 6, 4));
@@ -232,6 +239,14 @@ export class Road {
     this.grass = this.im(grassGeo, this.m(new THREE.MeshLambertMaterial({ color: 0x3d7a4f })), T * 2);
     const railGeo = this.g(new THREE.BoxGeometry(0.12, 0.12, L));
     this.rail = this.im(railGeo, this.m(new THREE.MeshLambertMaterial({ color: 0xe5e7eb })), T * 2);
+    // Bụi cỏ + đá ven đường đê / công viên (mỗi tile, mỗi bên ROAD.DYKE_PROPS_PER_SIDE cái)
+    const P = T * 2 * ROAD.DYKE_PROPS_PER_SIDE;
+    const bushGeo = this.g(new THREE.IcosahedronGeometry(0.7, 0));
+    bushGeo.translate(0, 0.45, 0);
+    this.bush = this.im(bushGeo, this.m(new THREE.MeshLambertMaterial({ color: 0x3f8f45, emissive: 0x0b240e, flatShading: true })), P);
+    const rockGeo = this.g(new THREE.DodecahedronGeometry(0.45, 0));
+    rockGeo.translate(0, 0.2, 0);
+    this.rock = this.im(rockGeo, this.m(new THREE.MeshLambertMaterial({ color: 0x8b8f97, emissive: 0x1a1c20, flatShading: true })), P);
 
     // Mặt trăng
     const moonGeo = this.g(new THREE.CircleGeometry(7, 24));
@@ -432,7 +447,9 @@ export class Road {
   }
 
   /** Từ tọa độ `fromZ` trở về phía trước dùng biome mới */
-  addBiomeMarker(biome: RoadBiome, fromZ: number): void {
+  addBiomeMarker(biome: RoadBiome, fromZ: number, override = false): void {
+    // override: bỏ mọi mốc phía trước (vd. cảnh kết công viên phải đè lên mốc đường đê đã đặt sẵn)
+    if (override) this.biomeMarkers = this.biomeMarkers.filter((m) => m.z > fromZ);
     this.biomeMarkers.push({ z: fromZ, biome });
     this.biomeMarkers.sort((a, b) => b.z - a.z);
     this.rewriteAll();
@@ -499,6 +516,10 @@ export class Road {
         this.hide(this.sidewalk, k);
         this.put(this.grass, k, side * (halfRoad + 13.2), -0.02, centerZ);
         this.put(this.rail, k, side * (halfRoad + 0.6), 0.75, centerZ);
+      } else if (biome === 'park') {
+        this.put(this.sidewalk, k, side * (halfRoad + ROAD.CURB_WIDTH + swW / 2), ROAD.SIDEWALK_HEIGHT / 2, centerZ);
+        this.put(this.grass, k, side * (halfRoad + ROAD.CURB_WIDTH + swW + 13), ROAD.SIDEWALK_HEIGHT - 0.01, centerZ);
+        this.hide(this.rail, k);
       } else {
         this.put(this.sidewalk, k, side * (halfRoad + ROAD.CURB_WIDTH + swW / 2), ROAD.SIDEWALK_HEIGHT / 2, centerZ);
         this.hide(this.grass, k);
@@ -506,6 +527,7 @@ export class Road {
       }
       k++;
     }
+    this.writeVerge(i, tileZ, biome, seed);
     const step = ROAD.DASH_LENGTH + ROAD.DASH_GAP;
     let d = i * 2 * this.dashPerTile;
     for (const x of [-ROAD.LANE_WIDTH / 2, ROAD.LANE_WIDTH / 2]) {
@@ -546,7 +568,7 @@ export class Road {
       const rr = this.hash(seed * 2.3 + s * 11.1);
       const pz = tileZ - L * (0.35 + rr * 0.3);
       const px = side * (halfRoad + ROAD.CURB_WIDTH + 1.0);
-      const off = biome === 'dyke' || this.inClearZone(pz, 3, side);
+      const off = biome === 'dyke' || biome === 'park' || this.inClearZone(pz, 3, side);
       for (let k = 0; k < 4; k++) this.hide(this.stool, pi * 4 + k);
       this.hide(this.table, pi);
       this.hide(this.bin, pi);
@@ -597,7 +619,7 @@ export class Road {
         const z = tileZ - SLOT_LEN * (b + 0.5);
         const r = this.hash(seed * 3.1 + s * 7.7 + b * 13.3);
         const r2 = this.hash(seed * 1.7 + s * 3.3 + b * 5.9);
-        const hidden = biome === 'dyke' || this.inClearZone(z, SLOT_LEN / 2, side);
+        const hidden = biome === 'dyke' || biome === 'park' || this.inClearZone(z, SLOT_LEN / 2, side);
         const faceX = side * (halfRoad + ROAD.CURB_WIDTH + swW + 0.02);
         const ry = side < 0 ? Math.PI / 2 : -Math.PI / 2;
 
@@ -641,6 +663,31 @@ export class Road {
           const gi = Math.floor(this.hash(seed * 9.1 + idx) * this.graffiti.length);
           this.put(this.graffiti[gi], idx, faceX, biome === 'city' ? 2.2 : 1.7, z + (r - 0.5) * 2, 1, 1, 1, ry);
         }
+      }
+    }
+  }
+
+  /** Bụi cỏ + đá rải ngẫu nhiên 2 bên đường đê; công viên chỉ trồng bên trái (bên phải là khu hội chợ) */
+  private writeVerge(i: number, tileZ: number, biome: RoadBiome, seed: number): void {
+    const n = ROAD.DYKE_PROPS_PER_SIDE;
+    const halfRoad = ROAD.WIDTH / 2;
+    for (let s = 0; s < 2; s++) {
+      const side = s === 0 ? -1 : 1;
+      const on = biome === 'dyke' || (biome === 'park' && side < 0);
+      const x0 = biome === 'park' ? halfRoad + ROAD.CURB_WIDTH + ROAD.SIDEWALK_WIDTH + 1.2 : halfRoad + 1.5;
+      const y = biome === 'park' ? ROAD.SIDEWALK_HEIGHT : 0;
+      for (let j = 0; j < n; j++) {
+        const idx = (i * 2 + s) * n + j;
+        const r = this.hash(seed * 4.7 + s * 17.3 + j * 3.1);
+        const r2 = this.hash(seed * 2.9 + s * 5.1 + j * 7.7);
+        const isRock = r2 < 0.35;
+        this.hide(this.bush, idx);
+        this.hide(this.rock, idx);
+        if (!on) continue;
+        const z = tileZ - ROAD.TILE_LENGTH * ((j + r) / n);
+        const x = side * (x0 + r2 * 5);
+        const sc = 0.6 + r * 0.9;
+        this.put(isRock ? this.rock : this.bush, idx, x, y, z, sc, sc * (isRock ? 0.7 : 0.85), sc, r * 6.28);
       }
     }
   }

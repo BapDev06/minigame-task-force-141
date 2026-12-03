@@ -1,3 +1,4 @@
+import { Fullscreen } from '../services/Fullscreen';
 import { button, el, UiSound } from './kit';
 import { uiIcon } from './uiIcons';
 
@@ -32,6 +33,7 @@ export class PauseMenu {
       el('h2', 'pause-title', 'TẠM DỪNG'),
       button('TIẾP TỤC', a.onResume, 'primary', 'play'),
       button('Cài đặt', a.onSettings, 'ghost', 'settings'),
+      ...(Fullscreen.supported ? [button('Toàn màn hình', () => void Fullscreen.toggle(), 'ghost', 'expand')] : []),
       button('Về menu', a.onQuit, 'ghost', 'home'),
     );
     this.overlay.appendChild(card);
