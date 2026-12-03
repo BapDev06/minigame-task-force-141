@@ -248,6 +248,17 @@ export class AudioSystem {
     this.playNoise(0.5, 0.22, 'bandpass', 1800, 600, 2);
   }
 
+  /** Chó sủa (cảnh cướp chó): ưu tiên file sfx/dog_bark, thiếu thì tổng hợp 2 tiếng "gâu" */
+  playBark(): void {
+    if (this.playFile('dog_bark')) return;
+    for (let i = 0; i < 2; i++) {
+      setTimeout(() => {
+        this.playTone(520, 'sawtooth', 0.12, 0.22, 210);
+        this.playNoise(0.1, 0.18, 'bandpass', 1100, 500, 3);
+      }, i * 230);
+    }
+  }
+
   /** Tên cướp bắn 1 loạt 3 phát */
   playGunshot(): void {
     if (this.playFile('gunshot')) return;

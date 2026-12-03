@@ -151,6 +151,10 @@
       "desc": "Lốp xe rít khi trượt ngang ở cảnh kết",
       "hint": "1–2s, rít cao rồi tắt dần"
     },
+    "dog_bark": {
+      "desc": "Chó sủa khi bị cướp bế đi (cảnh mở đầu cướp chó)",
+      "hint": "0,5–1s, 2–3 tiếng gâu gâu hốt hoảng"
+    },
     "gunshot": {
       "desc": "Tên cướp bắn 1 loạt súng ngắn (Phase 2)",
       "hint": "0,3–0,5s, 3 phát nổ đanh liên tiếp"

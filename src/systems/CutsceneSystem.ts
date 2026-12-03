@@ -24,7 +24,7 @@ export interface CutsceneContext {
   player: Player;
   thief: Thief;
   /** Gọi SFX (nếu âm thanh đang bật) */
-  sfx?: (name: 'whoosh' | 'crash' | 'rev' | 'impact' | 'siren' | 'laugh' | 'baton' | 'screech') => void;
+  sfx?: (name: 'whoosh' | 'crash' | 'rev' | 'impact' | 'siren' | 'laugh' | 'baton' | 'screech' | 'bark') => void;
   /** Rung camera nhẹ */
   shake?: (duration: number) => void;
   /** Hiệu ứng hạt (tia lửa, khói, mảnh vỡ) */
@@ -1017,7 +1017,10 @@ export class CutsceneSystem {
       item.scale.setScalar(1);
       item.visible = true;
       this.stolen = item;
-      if (kind === 'dog') setDogClip(item, 'Sit', 0);
+      if (kind === 'dog') {
+        setDogClip(item, 'Sit', 0);
+        c.sfx?.('bark'); // cậu Vàng bị bế đi: sủa ầm lên
+      }
       victim?.controller?.playOnce('Stumble', 'Call');
       c.sfx?.('whoosh');
       c.shake?.(0.15);
@@ -1166,6 +1169,7 @@ export class CutsceneSystem {
         ease: 'out',
         onEnter: () => {
           c.sfx?.('laugh');
+          if (kind === 'dog') window.setTimeout(() => c.sfx?.('bark'), 450);
           thief.character?.controller?.playOnce('ride_look_back', 'ride_idle');
         },
         onUpdate: (t, dt) => {

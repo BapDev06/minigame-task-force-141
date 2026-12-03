@@ -10,4 +10,4 @@ Thả file vào thư mục con, build lại là game tự dùng. Xem README tron
 | [`voice/`](voice/README.md) | Lồng tiếng cutscene & bong bóng thoại |
 | [`music/`](music/README.md) | Nhạc nền (`bg.mp3`) |
 
-Hiện còn **69** khoá dùng âm thanh tổng hợp / mặc định. Thêm khoá mới: sửa `src/data/audio-manifest.json` rồi gọi khoá đó trong `AudioSystem`.
+Hiện còn **70** khoá dùng âm thanh tổng hợp / mặc định. Thêm khoá mới: sửa `src/data/audio-manifest.json` rồi gọi khoá đó trong `AudioSystem`.

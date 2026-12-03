@@ -12,7 +12,7 @@
 - Chuẩn hoá đỉnh khoảng -1 dBFS; file ngắn nên < 100 KB
 - Định dạng nhận: `.mp3`, `.ogg`, `.wav`, `.m4a`
 
-## Danh sách file cần (0/29 đã có)
+## Danh sách file cần (0/30 đã có)
 
 | Tên file (khoá) | Đã có | Nội dung | Yêu cầu |
 | --- | --- | --- | --- |
@@ -44,4 +44,5 @@
 | `thunder.mp3` | — | Sấm sét | Tiếng sấm rền 1,5–3s |
 | `baton_hit.mp3` | — | Gậy baton đánh trúng tên cướp (Phase 3, mỗi lần chạm) | 0,1–0,25s, tiếng "bốp" đanh gọn |
 | `screech.mp3` | — | Lốp xe rít khi trượt ngang ở cảnh kết | 1–2s, rít cao rồi tắt dần |
+| `dog_bark.mp3` | — | Chó sủa khi bị cướp bế đi (cảnh mở đầu cướp chó) | 0,5–1s, 2–3 tiếng gâu gâu hốt hoảng |
 | `gunshot.mp3` | — | Tên cướp bắn 1 loạt súng ngắn (Phase 2) | 0,3–0,5s, 3 phát nổ đanh liên tiếp |

@@ -602,6 +602,7 @@ export class Game {
         else if (name === 'laugh') this.audio.playLaugh();
         else if (name === 'baton') this.audio.playBatonHit();
         else if (name === 'screech') this.audio.playScreech();
+        else if (name === 'bark') this.audio.playBark();
       },
       shake: (dur) => {
         this.shakeTimer = Math.max(this.shakeTimer, dur);
