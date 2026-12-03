@@ -520,3 +520,4 @@ Còn lại / cần test máy thật:
 - Điện thoại cầm ngang: lớp phủ "Xoay dọc điện thoại để chơi" (CSS, `.rotate-hint`). Game không có bố cục màn ngang.
 - Cần test máy thật: cảnh kết công viên, khung shot ABSOLUTE CINEMA / drift trên màn dọc, toàn màn hình Android.
 - Bàn phím PC: bộ gõ tiếng Việt (Unikey/EVKey Telex) làm mất `e.code` và đổi 'w' → 'ư' nên WASD không ăn khi tắt CapsLock. Thêm dự phòng đọc theo ký tự `e.key` (kể cả dấu Telex ghép: sắc ← s, trăng/móc ← w, â ← aa, đ ← dd).
+- Cú drift cảnh kết: khói lốp thưa / nhỏ / sát đất (trước dày đặc che hết người do máy quay thấp ngay sau xe); bọt nước kết ngập cũng giảm.

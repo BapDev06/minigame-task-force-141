@@ -1503,7 +1503,7 @@ export class CutsceneSystem {
     const roll = flood ? null : this.snackRoll;
     // Bánh xe rẽ nước tung bọt trắng
     const splash = (x: number, z: number): void => {
-      if (flood && Math.random() < 0.7) c.fx?.smokePuff(x, 0.12, z + 0.6, 1, 0xd6ecff, 0.4, 0.9);
+      if (flood && Math.random() < 0.3) c.fx?.smokePuff(x, 0.1, z + 0.6, 1, 0xd6ecff, 0.3, 0.5);
     };
     const rollFrom = new THREE.Vector3();
     const SLIDE_END = { x: 0.4, z: B - 11.4 };
@@ -1655,7 +1655,7 @@ export class CutsceneSystem {
             crook.root.position.set(cx, 0.06, cz);
             if (u < 1) {
               crook.root.rotation.y = headingFor(-0.5, -1) + (1 - eu) * 5;
-              if (Math.random() < 0.9) c.fx?.smokePuff(cx, 0.1, cz + 0.4, 2, 0xd6ecff, 0.5, 1.2);
+              if (Math.random() < 0.35) c.fx?.smokePuff(cx, 0.1, cz + 0.4, 1, 0xd6ecff, 0.4, 0.7);
             } else if (poleHitAt < 0) {
               poleHitAt = t;
               crook.root.rotation.y = headingFor(POLE.x - cx, POLE.z - cz);
@@ -1779,9 +1779,9 @@ export class CutsceneSystem {
           player.group.rotation.set(0, yaw, -0.5 * Math.min(1, t * 2.2) * (t > 0.75 ? 1 - (t - 0.75) / 0.25 : 1));
           this.pushTailTrail(px + Math.sin(yaw) * 0.95, 0.72, pz + Math.cos(yaw) * 0.95);
           splash(px, pz);
-          splash(px, pz);
           if (t < 0.85 && Math.random() < 0.85) c.fx?.sparks(px - Math.sin(yaw) * 0.2, 0.08, pz + 0.3, 3, 1);
-          if (Math.random() < 0.5) c.fx?.smokePuff(px + Math.sin(yaw) * 0.7, 0.15, pz + Math.cos(yaw) * 0.7, 1, 0xd1d5db, 0.45, 0.6);
+          // Khói lốp thưa, nhỏ, sát mặt đường: máy quay thấp ngay sau xe, khói dày sẽ che hết người
+          if (Math.random() < 0.12) c.fx?.smokePuff(px + Math.sin(yaw) * 0.7, 0.08, pz + Math.cos(yaw) * 0.7, 1, 0xd1d5db, 0.28, 0.25);
           player.animateOnly(dt, 8 * (1 - t));
         },
       },
