@@ -3,6 +3,7 @@ import { CAMERA, CUTSCENE, PHASE_2, ROAD } from '../config';
 import { AnimationLibrary } from '../characters/AnimationLibrary';
 import { CharacterFactory, type CharacterInstance, type FoxRole } from '../characters/CharacterFactory';
 import { PHASE3_SIDE_X } from '../entities/Thief';
+import { ENDING_LINES } from '../data/ending';
 import { animateDog, attachToHand, makeBackpack, makeBanhTrang, makeDog, makePhone, makePurse, makeVoucher, setDogClip } from '../entities/StoryProps';
 import { makeBanhTrangCuon, makeCampus, makeStudent, type Campus } from '../entities/CampusProps';
 import type { MenuScene } from './MenuScene';
@@ -1289,7 +1290,7 @@ export class CutsceneSystem {
       {
         duration: isDog ? 4.2 : 3.2,
         speaker: isDog ? undefined : info.speaker,
-        subtitle: isDog ? 'Cậu Vàng thoát được... và "trả đũa" tên cướp một bãi!' : info.thanks,
+        subtitle: isDog ? ENDING_LINES.dogRevenge.text : info.thanks,
         anchor: 'world',
         fromPos: [-0.6, 1.5, -18.6],
         toPos: [0.2, 1.2, -20.4],
@@ -1421,8 +1422,8 @@ export class CutsceneSystem {
         // 1. Vẫn chạy song song như Phase 3 — nhát gậy cuối, máy quay chậm phía trước nhìn ngược lại
         duration: 1.5,
         slowmo: [0.3, 1],
-        speaker: 'CSHS Tổ 141',
-        subtitle: 'Nhát cuối — dừng xe lại!',
+        speaker: ENDING_LINES.finalHit.speaker,
+        subtitle: ENDING_LINES.finalHit.text,
         anchor: 'world',
         ease: 'linear',
         fromPos: [-1.5, 0.95, -4.6],
@@ -1475,8 +1476,8 @@ export class CutsceneSystem {
       {
         // 2. Cướp mất lái: xe đổ nghiêng trượt tóe lửa, người văng về trước, bao tiền bung
         duration: 2.1,
-        speaker: 'Tên cướp',
-        subtitle: 'Áaa — mất lái rồi!!',
+        speaker: ENDING_LINES.thiefCrash.speaker,
+        subtitle: ENDING_LINES.thiefCrash.text,
         anchor: 'world',
         ease: 'out',
         fromPos: [-2.6, 1.3, -11],
@@ -1560,8 +1561,8 @@ export class CutsceneSystem {
       {
         // 2b. Hài: cuốn bánh tráng bay vòng rồi rơi trúng đầu tên cướp
         duration: 1.9,
-        speaker: 'Sinh viên ĐH Mở',
-        subtitle: 'Ơ kìa!! Cuốn bánh tráng của tui... mới cắn có một miếng!',
+        speaker: ENDING_LINES.snackStudent.speaker,
+        subtitle: ENDING_LINES.snackStudent.text,
         anchor: 'world',
         fromPos: [0.7, 1.1, -23.4],
         toPos: [1.2, 0.85, -24.4],
@@ -1586,7 +1587,7 @@ export class CutsceneSystem {
         // 3. Trượt ngang chặn đầu: máy quay sát mặt đường phía sau, vệt đèn hậu kéo dài
         duration: 2.4,
         slowmo: [0.3, 1],
-        subtitle: 'Bẻ lái trượt ngang — chặn đầu!',
+        subtitle: ENDING_LINES.slideBlock.text,
         anchor: 'world',
         fromPos: [0.1, 0.45, -16.8],
         toPos: [-0.6, 0.6, -21.4],
@@ -1616,9 +1617,9 @@ export class CutsceneSystem {
       {
         // 4. Xuống xe khống chế; bộ đàm gọi chi viện, xe chi viện hú còi ập tới
         duration: 3.0,
-        title: 'BẮT GỌN!',
-        speaker: 'CSHS Tổ 141',
-        subtitle: 'Nằm im! Cảnh sát đây — anh đã bị bắt!',
+        title: ENDING_LINES.arrest.title,
+        speaker: ENDING_LINES.arrest.speaker,
+        subtitle: ENDING_LINES.arrest.text,
         anchor: 'world',
         fromPos: [-2.4, 0.9, -21.8],
         toPos: [-3.4, 4.4, -19.3],
@@ -1666,8 +1667,8 @@ export class CutsceneSystem {
       ...this.buildReturnShot(c, B, loot, lootKind, LOOT_REST, CROOK_REST),
       {
         duration: 2.6,
-        speaker: 'CSHS Tổ 141',
-        subtitle: 'Ơ... trong túi nó rơi ra tấm VOUCHER GIẢM 50% gian hàng MPC!',
+        speaker: ENDING_LINES.voucher.speaker,
+        subtitle: ENDING_LINES.voucher.text,
         anchor: 'world',
         fromPos: [0.6, 1.4, -23.4],
         toPos: [1.95, 0.42, -25.0],
@@ -1693,9 +1694,9 @@ export class CutsceneSystem {
       },
       {
         duration: 3.6,
-        title: 'NHIỆM VỤ HOÀN THÀNH',
-        speaker: 'Cô bán bánh tráng',
-        subtitle: 'Voucher MPC hả? Giảm nửa giá, bánh tráng trộn nóng hổi đây anh công an ơi!',
+        title: ENDING_LINES.booth.title,
+        speaker: ENDING_LINES.booth.speaker,
+        subtitle: ENDING_LINES.booth.text,
         anchor: 'world',
         fromPos: [-2.6, 2.2, -22.2],
         toPos: [-1.0, 1.7, -26.0],

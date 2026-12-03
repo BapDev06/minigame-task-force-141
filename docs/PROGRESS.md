@@ -443,3 +443,4 @@ Hai bên cùng làm Phase 7. Nền giữ bản của nhánh này (đã có đủ
   - Xe không chạy nhanh hơn xe trước cùng làn để không xuyên qua nhau.
   - Bấm chơi thì ngừng sinh xe mới; xe đang chạy tự đi hết rồi ẩn.
 - Camera trên nóc xe tải: nâng theo độ cao mặt đỡ (cả dốc), cao thêm 0,9 m, lùi 1,2 m và nhìn xa thêm 5 m; đang bay giữa 2 nóc thì giữ độ cao (rơi xuống đất mới hạ). Nhảy dưới đất không còn nhún camera.
+- Voucher + thoại cảnh kết gom vào `src/data/ending.ts` (VOUCHER.BADGE trên tấm voucher 3D, VOUCHER.DEAL_TEXT trong thoại, ENDING_LINES cho từng shot).
