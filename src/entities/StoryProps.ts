@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { VOUCHER } from '../data/ending';
+import { VOUCHER, VOUCHER_BADGE } from '../data/ending';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { AnimationLibrary } from '../characters/AnimationLibrary';
 import { glowSprite } from './GlowSprite';
@@ -282,7 +282,7 @@ export function makeVoucher(): THREE.Mesh {
     c.fillText(VOUCHER.BRAND, 128, 48, 232);
     c.font = 'bold 44px "Anton SC", Impact, sans-serif';
     c.fillStyle = '#dc2626';
-    c.fillText(VOUCHER.BADGE, 128, 98, 232);
+    c.fillText(VOUCHER_BADGE, 128, 98, 232);
   });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.21), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false }));
   return m;
