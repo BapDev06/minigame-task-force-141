@@ -4,6 +4,7 @@ import { AnimationLibrary } from '../characters/AnimationLibrary';
 import { CharacterFactory, type CharacterInstance, type FoxRole } from '../characters/CharacterFactory';
 import { PHASE3_SIDE_X } from '../entities/Thief';
 import { animateDog, attachToHand, makeBackpack, makeBanhTrang, makeDog, makePhone, makePurse, makeVoucher, setDogClip } from '../entities/StoryProps';
+import { makeBanhTrangCuon, makeCampus, makeStudent, type Campus } from '../entities/CampusProps';
 import type { MenuScene } from './MenuScene';
 import type { Player } from '../entities/Player';
 import type { Thief } from '../entities/Thief';
@@ -144,6 +145,11 @@ export class CutsceneSystem {
   private backupPolice: CharacterInstance | null = null;
   private mpcBooth: THREE.Group | null = null;
   private mpcSeller: CharacterInstance | null = null;
+  /** Khuôn viên ĐH Mở TP.HCM sau quầy MPC (cảnh kết) */
+  private campus: Campus | null = null;
+  /** Sinh viên đang ăn bánh tráng cuốn bị tên cướp văng trúng */
+  private snackStudent: CharacterInstance | null = null;
+  private snackRoll: THREE.Group | null = null;
   private crashRider: CharacterInstance | null = null;
   // Đạo cụ cảnh mở đầu / kết thúc mới
   private civBike: CharacterInstance | null = null;
@@ -275,12 +281,21 @@ export class CutsceneSystem {
     const booth = new THREE.Group();
     if (boothGltf) booth.add(boothGltf.scene.clone(true));
     this.mpcSeller = CharacterFactory.create('mpc', false);
-    this.mpcSeller.root.position.set(0, 0, -0.45);
-    this.mpcSeller.root.rotation.y = Math.PI;
+    // Đứng cạnh quầy (phía máy quay), không bị quầy che
+    this.mpcSeller.root.position.set(-1.5, 0, 0.8);
+    this.mpcSeller.root.rotation.y = Math.PI + 0.5;
     booth.add(this.mpcSeller.root);
     booth.visible = false;
     scene.add(booth);
     this.mpcBooth = booth;
+
+    // Khuôn viên trường: sinh viên nhìn về chỗ tên cướp nằm (local so với quầy)
+    this.campus = makeCampus(new THREE.Vector3(-2.0, 0, 3.4));
+    scene.add(this.campus.group);
+    this.snackStudent = makeStudent('civilian', 0xf97316);
+    this.snackStudent.root.visible = false;
+    scene.add(this.snackStudent.root);
+    this.snackRoll = makeBanhTrangCuon();
 
     this.crashRider = CharacterFactory.create('cshs', false);
     this.crashRider.root.visible = false;
@@ -399,6 +414,12 @@ export class CutsceneSystem {
     if (this.purseMesh) this.purseMesh.visible = false;
     if (this.backupPolice) this.backupPolice.root.visible = false;
     if (this.mpcBooth) this.mpcBooth.visible = false;
+    if (this.campus) this.campus.group.visible = false;
+    if (this.snackStudent) this.snackStudent.root.visible = false;
+    if (this.snackRoll) {
+      this.snackRoll.removeFromParent();
+      this.snackRoll.visible = false;
+    }
     if (this.crashRider) this.crashRider.root.visible = false;
     if (this.civBike) this.civBike.root.visible = false;
     if (this.thiefActor) this.thiefActor.root.visible = false;
@@ -504,6 +525,7 @@ export class CutsceneSystem {
     if (this.bystander?.root.visible) this.bystander.controller?.update(dt, 0, 0);
     if (this.backupPolice?.root.visible) this.backupPolice.controller?.update(dt, 0, 0);
     if (this.mpcBooth?.visible) this.mpcSeller?.controller?.update(dt, 0, 0);
+    this.updateCampus(dt);
     if (this.crashRider?.root.visible) this.crashRider.controller?.update(dt, 0, 0);
     if (this.thiefActor?.root.visible) this.thiefActor.controller?.update(dt, 0, 0);
     for (const v of this.victims.values()) if (v.root.visible) v.controller?.update(dt, 0, 0);
@@ -1244,7 +1266,12 @@ export class CutsceneSystem {
     // Vị trí xe cướp lúc bắt đầu loạng choạng / ngã (khớp giữa shot 1 và 2)
     const T1 = { x: 2.55, z: oz - 13.6 };
     const BIKE_REST = { x: 3.0, z: B - 12.2 };
-    const CROOK_REST = { x: 2.0, z: B - 13.4 };
+    const CROOK_REST = { x: 2.5, z: B - 13.8 };
+    // Sinh viên đứng mép đường ăn bánh tráng cuốn, đúng chỗ tên cướp văng tới
+    const SNACK = { x: 3.3, z: B - 14.4 };
+    const student = this.snackStudent;
+    const roll = this.snackRoll;
+    const rollFrom = new THREE.Vector3();
     const SLIDE_END = { x: 0.4, z: B - 11.4 };
     const ME_STAND = { x: 1.3, z: B - 12.5 };
     let meCalled = false;
@@ -1279,6 +1306,19 @@ export class CutsceneSystem {
           player.group.rotation.set(0, 0, 0);
           thief.placeAt(1.65, oz - 0.7);
           thief.group.rotation.set(0, 0, 0);
+          this.showCampus(B);
+          if (student) {
+            student.root.visible = true;
+            student.root.position.set(SNACK.x, 0, SNACK.z);
+            student.root.rotation.set(0, headingFor(-1, 0.4), 0);
+            student.controller?.hardReset('stand_idle');
+            if (roll) {
+              roll.visible = true;
+              roll.rotation.set(0, 0, 0);
+              student.root.updateMatrixWorld(true);
+              attachToHand(student.foxGroup, roll);
+            }
+          }
         },
         onUpdate: (t, dt) => {
           const pz = oz - 12 * t;
@@ -1346,9 +1386,51 @@ export class CutsceneSystem {
               lerp(0.9, 0.05, u) + Math.sin(u * Math.PI) * 0.7,
               lerp(T1.z - 5, CROOK_REST.z, eu),
             );
-            if (u >= 1 && t - dt < 0.83) c.fx?.dust(CROOK_REST.x, 0.2, CROOK_REST.z, 10);
+            if (u >= 1 && t - dt < 0.83) {
+              c.fx?.dust(CROOK_REST.x, 0.2, CROOK_REST.z, 10);
+              // Văng trúng sinh viên đang ăn → ngã ngửa, cuốn bánh tráng bay khỏi tay
+              c.sfx?.('impact');
+              student?.controller?.play('FacePlant', { loop: false });
+              if (roll?.parent && c.scene) {
+                roll.getWorldPosition(rollFrom);
+                roll.removeFromParent();
+                roll.scale.setScalar(1);
+                roll.position.copy(rollFrom);
+                c.scene.add(roll);
+              }
+            }
+            if (student && u >= 1) {
+              // bị hất lùi ra sau một chút
+              const k = clamp01((t - 0.83) / 0.25);
+              student.root.position.x = lerp(SNACK.x, SNACK.x + 0.5, k);
+            }
           }
           thief.animateOnly(dt, 0);
+        },
+      },
+      {
+        // 2b. Hài: cuốn bánh tráng bay vòng rồi rơi trúng đầu tên cướp
+        duration: 1.9,
+        speaker: 'Sinh viên ĐH Mở',
+        subtitle: 'Ơ kìa!! Cuốn bánh tráng của tui... mới cắn có một miếng!',
+        anchor: 'world',
+        fromPos: [0.7, 1.1, -23.4],
+        toPos: [1.2, 0.85, -24.4],
+        fromLook: [3.0, 0.5, -26.9],
+        toLook: [2.7, 0.3, -26.6],
+        fromFov: 44,
+        toFov: 36,
+        ease: 'inOut',
+        onUpdate: (t) => {
+          if (!roll || roll.parent === null || roll.parent === student?.foxGroup) return;
+          const k = clamp01(t / 0.7);
+          roll.position.set(
+            lerp(rollFrom.x, CROOK_REST.x, k),
+            lerp(rollFrom.y, 0.32, k) + Math.sin(k * Math.PI) * 1.4,
+            lerp(rollFrom.z, CROOK_REST.z - 0.25, k),
+          );
+          roll.rotation.set(k * 9, k * 4, 0);
+          if (k >= 1) roll.rotation.set(0, 0.6, 0);
         },
       },
       {
@@ -1533,7 +1615,16 @@ export class CutsceneSystem {
         this.backupPolice.root.position.set(-0.4, 0, oz - 12.8);
         this.backupPolice.controller?.play('direct_traffic', { loop: true });
       }
-      if (this.mpcBooth) this.mpcBooth.visible = true;
+      this.showCampus(oz);
+      ctx.player.group.visible = false;
+      ctx.thief.group.visible = false;
+      if (this.snackStudent) {
+        // Sinh viên đã đứng dậy, nhìn tên cướp bị còng
+        this.snackStudent.root.visible = true;
+        this.snackStudent.root.position.set(3.4, 0, oz - 14.8);
+        this.snackStudent.root.rotation.set(0, headingFor(-2.2, 1.2), 0);
+        this.snackStudent.controller?.play('stand_idle', { loop: true });
+      }
       this.tableau = { kind, t: 0, center, sigh: 0 };
     } else {
       const p = ctx.player;
@@ -1556,6 +1647,7 @@ export class CutsceneSystem {
     tb.t += dt;
     for (const a of [this.crashRider, this.thiefActor, this.backupPolice]) if (a?.root.visible) a.controller?.update(dt, 0, 0);
     if (this.mpcBooth?.visible) this.mpcSeller?.controller?.update(dt, 0, 0);
+    this.updateCampus(dt);
     // Thở dài: khói thở nhẹ phả ra + đầu cúi
     if (tb.kind === 'lose') {
       tb.sigh -= dt;
@@ -1624,12 +1716,35 @@ export class CutsceneSystem {
     bone.quaternion.premultiply(this.boneQ);
   }
 
+  /** Hoạt ảnh sinh viên trong khuôn viên + sinh viên ăn bánh tráng */
+  private updateCampus(dt: number): void {
+    if (this.campus?.group.visible) for (const s of this.campus.students) s.controller?.update(dt, 0, 0);
+    if (this.snackStudent?.root.visible) this.snackStudent.controller?.update(dt, 0, 0);
+  }
+
+  /** Hiện khuôn viên trường + quầy MPC tại gốc cảnh kết B */
+  private showCampus(B: number): void {
+    if (this.mpcBooth) {
+      this.mpcBooth.visible = true;
+      this.mpcBooth.position.set(4.3, 0, B - 17);
+      this.mpcBooth.rotation.y = -Math.PI / 2;
+      this.mpcSeller?.controller?.play('offer', { loop: true });
+    }
+    if (this.campus) {
+      this.campus.group.visible = true;
+      this.campus.group.position.set(4.3, 0, B - 17);
+    }
+  }
+
   stopTableau(): void {
     if (!this.tableau) return;
     this.tableau = null;
     this.hideProps();
     if (this.crashRider) this.crashRider.root.rotation.set(0, 0, 0);
-    if (this.ctx) this.ctx.player.group.visible = true;
+    if (this.ctx) {
+      this.ctx.player.group.visible = true;
+      this.ctx.thief.group.visible = true;
+    }
   }
 
   dispose(): void {

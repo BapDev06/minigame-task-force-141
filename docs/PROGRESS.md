@@ -391,3 +391,11 @@ Hai bên cùng làm Phase 7. Nền giữ bản của nhánh này (đã có đủ
 - Đợt ném xét vật cản map (vật chui, xe ngã tư / người đi bộ đang chờ, xe mất lái, cột đổ) trong vùng từ trước mũi xe tới quá xe cướp 35 m (`SegmentManager.busyLanes`): có 1 làn bận → chỉ ném 1 món vào làn trống, còn ≥ 1 làn sạch; ≥ 2 làn bận → hoãn 0,4s rồi thử lại. Sự kiện đường phố cũng chỉ xảy ra khi làn thoát không có vật cản map.
 - Phóng lợn: dải đỏ mờ nhấp nháy trên mặt đường dọc làn bị ngắm, từ lúc ngắm tới khi bay qua.
 - Súng mới (`gun`): cướp ngắm 0,8s (tia laser đỏ mảnh nháy nhanh), bắn loạt 3 viên vạch sáng thẳng dọc 1 làn (70 m/s tương đối), chớp lửa đầu nòng + âm `sfx/gunshot` (có âm tổng hợp dự phòng). Phải đổi làn.
+
+### Đợt 11: Khuôn viên ĐH Mở, cảnh hài bánh tráng, Phase 2 dài hơn (2026-12-03)
+- Phase 2 dài 90s (Casual tổng 190s), ném dày hơn: 1,8s → 1,15s; sự kiện đường phố mỗi 4–6,5s.
+- Cảnh kết + cảnh nền thắng: khuôn viên Trường ĐH Mở TP.HCM phía sau quầy MPC (`CampusProps.ts`): mặt tiền trắng – 2 tháp xanh, biển tên chữ vàng, vách kính xanh ngọc + lam xanh, mảng tường logo cách điệu + "HO CHI MINH CITY OPEN UNIVERSITY", mái sảnh, cột cờ, sân gạch, bồn cây; 7 sinh viên (balo) tụm 2–3 người quay nhìn tên cướp / quầy (quay phim, cổ vũ, vẫy tay, ăn bánh tráng cuốn).
+- Hài: tên cướp văng khỏi xe trúng 1 sinh viên đang ăn bánh tráng cuốn — sinh viên ngã, cuốn bánh tráng bay vòng rơi trúng đầu tên cướp (shot 2b, thoại "mới cắn có một miếng!").
+- Cô bán hàng MPC đứng cạnh quầy (không bị quầy che). Cảnh nền thắng ẩn 2 xe (CSHS / cướp đã xuống xe, không còn ngồi trên xe).
+
+**Cần test máy thật**: bố cục trường trong khung hình cảnh nền thắng, hiệu năng khi hiện 7 sinh viên + toà nhà.

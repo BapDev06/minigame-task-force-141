@@ -69,7 +69,7 @@ export const PHASE_1 = {
 
 export const PHASE_2 = {
   /** Thời lượng Phase 2 — Áp sát (giây) */
-  DURATION: 60,
+  DURATION: 90,
   /** Tốc độ cố định Phase 2 (m/s) */
   SPEED: 31,
   /** Khoảng cách bám sát cướp (mét) */
@@ -79,8 +79,8 @@ export const PHASE_2 = {
   VEHICLE_KEEP_RATIO: 0.5,
   /** Nhịp ném đồ: 0–30s mỗi 4s, 30–60s mỗi 2.5s */
   /** Cường hóa: ném dồn dập hơn (GDD gốc 4s → 2,5s) */
-  THROW_INTERVAL_EARLY: 2.1,
-  THROW_INTERVAL_LATE: 1.35,
+  THROW_INTERVAL_EARLY: 1.8,
+  THROW_INTERVAL_LATE: 1.15,
   /** 10s cuối có những đợt ném 2 món liên tiếp */
   DOUBLE_THROW_LAST_SEC: 25,
   /**
@@ -99,8 +99,8 @@ export const PHASE_2 = {
    * Lần đầu sau WRECK_FIRST_SEC, rồi cách nhau ngẫu nhiên MIN–MAX giây.
    */
   WRECK_FIRST_SEC: 4,
-  WRECK_INTERVAL_MIN: 5,
-  WRECK_INTERVAL_MAX: 8,
+  WRECK_INTERVAL_MIN: 4,
+  WRECK_INTERVAL_MAX: 6.5,
   /** Sinh xe cách người chơi (giây chạy) */
   WRECK_LEAD_SEC: 2.8,
   /** Xe chạy ngược chiều tới (m/s) trước khi trúng bom */
