@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { CharacterFactory, type CharacterInstance, type FoxRole } from '../characters/CharacterFactory';
 import { attachToHand, makeBackpack } from './StoryProps';
+import { drawOuLogo } from './OuLogo';
 
 /**
- * Khuôn viên Trường ĐH Mở TP.HCM phía sau quầy MPC (chỉ hiện ở cảnh kết + cảnh nền khi thắng).
- * Toạ độ local: gốc = vị trí quầy MPC, +X đi xa khỏi lòng đường, mặt tiền trường quay về -X (phía đường).
+ * Khuôn viên Trường ĐH Mở TP.HCM dựng bằng code: dùng ở phố xuất phát (menu / cảnh mở đầu, sát lề đường)
+ * và ở cảnh kết ngập nước (cơ sở Nhà Bè, quầy MPC trong sân trường).
+ * Toạ độ local: +X đi xa khỏi lòng đường, mặt tiền trường quay về -X (phía đường), mặt tiền ở x = FX.
  */
 export interface Campus {
   group: THREE.Group;
@@ -13,7 +15,30 @@ export interface Campus {
 }
 
 /** Mặt tiền nằm ở x này (local) */
-const FX = 12;
+export const CAMPUS_FACADE_X = 12;
+const FX = CAMPUS_FACADE_X;
+
+export interface StudentSpot {
+  x: number;
+  z: number;
+  role: FoxRole;
+  clip: string;
+  bag: number;
+  snack?: boolean;
+}
+
+export interface CampusOptions {
+  /** Chữ trên dải biển tên vàng */
+  title?: string;
+  /** Sân lát gạch bắt đầu từ x này (local); sát đường thì để gần FX */
+  yardFrom?: number;
+  /** Hàng cờ trước sân (cần sân rộng) */
+  flags?: boolean;
+  /** Sinh viên đứng trong sân (mặc định: nhóm đứng xem gần quầy MPC) */
+  spots?: readonly StudentSpot[];
+  /** Điểm (local) mà sinh viên quay mặt nhìn */
+  lookAt?: THREE.Vector3;
+}
 
 function box(sx: number, sy: number, sz: number, mat: THREE.Material, x: number, y: number, z: number): THREE.Mesh {
   const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat);
@@ -39,35 +64,6 @@ function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => 
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   return t;
-}
-
-/** Biểu tượng cách điệu: cuốn sách mở xanh + vòng quỹ đạo */
-function drawLogo(g: CanvasRenderingContext2D, cx: number, cy: number, s: number): void {
-  g.save();
-  g.translate(cx, cy);
-  g.fillStyle = '#2f3fb4';
-  // 2 trang sách
-  g.beginPath();
-  g.moveTo(-0.55 * s, -0.35 * s);
-  g.lineTo(-0.05 * s, -0.5 * s);
-  g.lineTo(-0.05 * s, 0.35 * s);
-  g.lineTo(-0.55 * s, 0.5 * s);
-  g.closePath();
-  g.fill();
-  g.beginPath();
-  g.moveTo(0.05 * s, -0.5 * s);
-  g.lineTo(0.55 * s, -0.7 * s);
-  g.lineTo(0.55 * s, 0.2 * s);
-  g.lineTo(0.05 * s, 0.35 * s);
-  g.closePath();
-  g.fill();
-  // vòng quỹ đạo nghiêng
-  g.strokeStyle = '#3346c8';
-  g.lineWidth = 0.09 * s;
-  g.beginPath();
-  g.ellipse(0, 0.05 * s, 0.95 * s, 0.38 * s, -0.25, 0.25, Math.PI * 1.85);
-  g.stroke();
-  g.restore();
 }
 
 /** Bánh tráng cuốn (cuộn trong, nhân màu) */
@@ -99,7 +95,7 @@ export function makeStudent(role: FoxRole, bagColor: number): CharacterInstance 
   return s;
 }
 
-function buildBuilding(g: THREE.Group): void {
+function buildBuilding(g: THREE.Group, titleText: string, flags: boolean): void {
   const white = new THREE.MeshLambertMaterial({ color: 0xf1f5f9, emissive: 0x1e2533 });
   const grey = new THREE.MeshLambertMaterial({ color: 0xd8dee8, emissive: 0x1a202c });
   const blue = new THREE.MeshLambertMaterial({ color: 0x2f6fe0, emissive: 0x0b2a66 });
@@ -125,18 +121,18 @@ function buildBuilding(g: THREE.Group): void {
   const title = canvasTex(2048, 160, (c) => {
     c.fillStyle = '#ffffff';
     c.fillRect(0, 0, 2048, 160);
-    c.font = 'bold 104px "Anton SC", Impact, serif';
+    c.font = `bold ${titleText.length > 34 ? 84 : 104}px "Anton SC", Impact, serif`;
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.lineWidth = 6;
     c.strokeStyle = '#7a5a12';
-    c.strokeText('TRƯỜNG ĐẠI HỌC MỞ TP. HỒ CHÍ MINH', 1024, 84);
+    c.strokeText(titleText, 1024, 84);
     const grad = c.createLinearGradient(0, 30, 0, 140);
     grad.addColorStop(0, '#ffe58a');
     grad.addColorStop(0.5, '#d4a72c');
     grad.addColorStop(1, '#a87b14');
     c.fillStyle = grad;
-    c.fillText('TRƯỜNG ĐẠI HỌC MỞ TP. HỒ CHÍ MINH', 1024, 84);
+    c.fillText(titleText, 1024, 84);
   });
   g.add(facadePlane(21.6, 1.7, title, FX - 1.31, 8.3, 0));
 
@@ -172,9 +168,11 @@ function buildBuilding(g: THREE.Group): void {
     c.fillRect(0, 0, 1024, 640);
     c.font = '600 52px "Playpen Sans", sans-serif';
     c.textAlign = 'center';
-    c.fillStyle = '#2f3fb4';
+    c.fillStyle = '#1250a0';
     c.fillText('HO CHI MINH CITY OPEN UNIVERSITY', 512, 110);
-    drawLogo(c, 512, 360, 200);
+    drawOuLogo(c, 512, 370, 520, () => {
+      panel.needsUpdate = true;
+    });
   });
   g.add(facadePlane(7, 4.4, panel, FX - 0.02, 5.4, 6.2));
 
@@ -194,6 +192,7 @@ function buildBuilding(g: THREE.Group): void {
   lamp.position.set(FX - 2, 2.6, -2);
   g.add(lamp);
 
+  if (!flags) return;
   // Cờ đỏ sao vàng trước sân
   const flagTex = canvasTex(96, 64, (c) => {
     c.fillStyle = '#da251d';
@@ -222,7 +221,7 @@ function buildBuilding(g: THREE.Group): void {
   }
 }
 
-function buildYard(g: THREE.Group): void {
+function buildYard(g: THREE.Group, yardFrom: number): void {
   // Sân lát gạch từ sau quầy MPC tới mặt tiền
   const tiles = canvasTex(256, 256, (c) => {
     c.fillStyle = '#b9a99b';
@@ -240,10 +239,11 @@ function buildYard(g: THREE.Group): void {
   });
   tiles.wrapS = THREE.RepeatWrapping;
   tiles.wrapT = THREE.RepeatWrapping;
-  tiles.repeat.set(5, 14);
-  const yard = new THREE.Mesh(new THREE.PlaneGeometry(FX - 0.6, 30), new THREE.MeshLambertMaterial({ map: tiles, emissive: 0x16110d }));
+  const yardW = FX - yardFrom;
+  tiles.repeat.set(Math.max(1, yardW / 2.3), 14);
+  const yard = new THREE.Mesh(new THREE.PlaneGeometry(yardW, 30), new THREE.MeshLambertMaterial({ map: tiles, emissive: 0x16110d }));
   yard.rotation.x = -Math.PI / 2;
-  yard.position.set((FX + 0.6) / 2, 0.025, 0);
+  yard.position.set((FX + yardFrom) / 2, 0.025, 0);
   g.add(yard);
 
   // Bồn cây + cây xanh
@@ -256,6 +256,7 @@ function buildYard(g: THREE.Group): void {
     [3, -11],
     [3, 11],
   ] as const) {
+    if (x < yardFrom + 1) continue;
     g.add(box(1.4, 0.5, 1.4, planter, x, 0.25, z));
     const t = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 2.2, 6), trunk);
     t.position.set(x, 1.5, z);
@@ -267,24 +268,19 @@ function buildYard(g: THREE.Group): void {
   }
 }
 
-/**
- * Dựng khuôn viên trường + sinh viên đứng xem (tụm 2–3 người, quay về phía tên cướp / quầy MPC).
- * `lookAt`: điểm (local) mà sinh viên quay mặt nhìn.
- */
-export function makeCampus(lookAt: THREE.Vector3): Campus {
-  const group = new THREE.Group();
-  buildBuilding(group);
-  buildYard(group);
+/** Nhóm sinh viên đứng xem gần quầy MPC (tụm 2–3 người) */
+export const WATCHER_SPOTS: readonly StudentSpot[] = [
+  { x: 2.4, z: -2.6, role: 'student', clip: 'call', bag: 0x1d4ed8 },
+  { x: 3.1, z: -1.9, role: 'shopkeeper', clip: 'cheer', bag: 0xdc2626 },
+  { x: 5.2, z: 1.6, role: 'student', clip: 'wave', bag: 0x16a34a },
+  { x: 5.9, z: 2.5, role: 'vendor', clip: 'stand_idle', bag: 0xf59e0b, snack: true },
+  { x: 4.9, z: 3.1, role: 'student', clip: 'call', bag: 0x7c3aed },
+  { x: 8.2, z: -4.8, role: 'civilian', clip: 'cheer', bag: 0x0ea5e9 },
+  { x: 8.8, z: -4.0, role: 'student', clip: 'stand_idle', bag: 0xe11d48, snack: true },
+];
 
-  const spots: Array<{ x: number; z: number; role: FoxRole; clip: string; bag: number; snack?: boolean }> = [
-    { x: 2.4, z: -2.6, role: 'civilian', clip: 'call', bag: 0x1d4ed8 },
-    { x: 3.1, z: -1.9, role: 'shopkeeper', clip: 'cheer', bag: 0xdc2626 },
-    { x: 5.2, z: 1.6, role: 'civilian', clip: 'wave', bag: 0x16a34a },
-    { x: 5.9, z: 2.5, role: 'vendor', clip: 'stand_idle', bag: 0xf59e0b, snack: true },
-    { x: 4.9, z: 3.1, role: 'shopkeeper', clip: 'call', bag: 0x7c3aed },
-    { x: 8.2, z: -4.8, role: 'civilian', clip: 'cheer', bag: 0x0ea5e9 },
-    { x: 8.8, z: -4.0, role: 'vendor', clip: 'stand_idle', bag: 0xe11d48, snack: true },
-  ];
+/** Đặt sinh viên theo danh sách vị trí, quay mặt về `lookAt` (local) */
+export function placeStudents(group: THREE.Group, spots: readonly StudentSpot[], lookAt: THREE.Vector3): CharacterInstance[] {
   const students: CharacterInstance[] = [];
   for (const s of spots) {
     const st = makeStudent(s.role, s.bag);
@@ -299,6 +295,15 @@ export function makeCampus(lookAt: THREE.Vector3): Campus {
     }
     students.push(st);
   }
+  return students;
+}
+
+/** Dựng khuôn viên trường + sinh viên (ẩn sẵn, nơi dùng tự bật) */
+export function makeCampus(opts: CampusOptions = {}): Campus {
+  const group = new THREE.Group();
+  buildBuilding(group, opts.title ?? 'TRƯỜNG ĐẠI HỌC MỞ TP. HỒ CHÍ MINH', opts.flags ?? true);
+  buildYard(group, opts.yardFrom ?? 0.6);
+  const students = placeStudents(group, opts.spots ?? WATCHER_SPOTS, opts.lookAt ?? new THREE.Vector3(-2.0, 0, 3.4));
   group.visible = false;
   return { group, students };
 }

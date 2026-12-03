@@ -72,9 +72,9 @@ const ROBBERIES: Record<Robbery, { role: FoxRole; speaker: string; intro: string
     thanks: 'Ví của tôi đây rồi! Cảm ơn các anh công an nhiều lắm!',
   },
   backpack: {
-    role: 'civilian',
-    speaker: 'Bạn sinh viên',
-    intro: 'Tan lớp đêm, cậu sinh viên đeo balo laptop vừa đi vừa nghĩ đồ án...',
+    role: 'student',
+    speaker: 'Sinh viên ĐH Mở',
+    intro: 'Tan lớp đêm ở Trường ĐH Mở, cậu sinh viên đeo balo laptop vừa ra cổng vừa nghĩ đồ án...',
     cry: 'Á! Balo của em! Cả đồ án trong đó!',
     thanks: 'Balo đây rồi... đồ án còn nguyên! Em cảm ơn các anh!',
   },
@@ -298,7 +298,7 @@ export class CutsceneSystem {
     this.mpcBooth = booth;
 
     // Khuôn viên trường: sinh viên nhìn về chỗ tên cướp nằm (local so với quầy)
-    this.campus = makeCampus(new THREE.Vector3(-2.0, 0, 3.4));
+    this.campus = makeCampus();
     scene.add(this.campus.group);
     this.snackStudent = makeStudent('civilian', 0xf97316);
     this.snackStudent.root.visible = false;

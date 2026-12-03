@@ -7,5 +7,6 @@
   "shopkeeper": { "label": "Chủ tiệm tạp hóa", "model": "fox_dan2", "bike": null, "props": [] },
   "civilian": { "label": "Người dân đi xe máy", "model": "fox_dan1", "bike": "bike_xeso", "props": [] },
   "vendor": { "label": "Cô bán hàng rong", "model": "fox_banhangrong", "bike": null, "props": [] },
+  "student": { "label": "Sinh viên ĐH Mở", "model": "fox_dan1", "bike": "bike_xeso", "props": [] },
   "mpc": { "label": "Cô bán bánh tráng MPC", "model": "fox_mpc", "bike": null, "props": [] }
 }

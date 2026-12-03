@@ -786,6 +786,9 @@ export const MENU_SCENE = {
   STATION_Z: 16,
   /** Xe CSHS đỗ sát lề trước cửa đồn */
   BIKE_X: 2.3,
+  /** Trường ĐH Mở sát lề trái: tâm toà nhà ở z này, mặt tiền lùi khỏi mép vỉa hè bấy nhiêu mét */
+  CAMPUS_Z: -30,
+  CAMPUS_SETBACK: 1.6,
   /** Mỗi góc máy menu giữ bao lâu & thời gian chuyển góc */
   SHOT_SEC: 7,
   BLEND_SEC: 1.8,

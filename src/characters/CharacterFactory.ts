@@ -13,6 +13,7 @@ export type FoxRole =
   | 'shopkeeper'
   | 'civilian'
   | 'vendor'
+  | 'student'
   | 'mpc';
 
 interface RoleConfig {
