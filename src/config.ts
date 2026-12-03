@@ -766,6 +766,11 @@ export const CLUB = {
 } as const;
 
 /** Viền phát sáng quanh vật thể (inverted hull) */
+/** Đèn tĩnh cho vật cản (tự phát sáng nhẹ theo màu của nó) để ban đêm nhìn rõ, kể cả ổ gà */
+export const OBSTACLE_LIGHT = {
+  SELF_LIGHT: 0.32,
+} as const;
+
 export const OUTLINE = {
   /** Đỏ: đồ nguy hiểm (thùng phuy, bom, phóng lợn, két bia) */
   DANGER_COLOR: 0xff2a2a,

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bakeStatic } from '../world/StaticBaker';
 import { AnimationLibrary } from '../characters/AnimationLibrary';
 import { glowSprite } from './GlowSprite';
 
@@ -275,5 +276,6 @@ export function makePoliceStation(): THREE.Group {
   buildFront(g);
   buildSigns(g);
   buildYardProps(g);
+  bakeStatic(g);
   return g;
 }

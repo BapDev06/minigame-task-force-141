@@ -1,5 +1,7 @@
 import * as THREE from 'three';
-import { BUFF, COLLISION, OUTLINE, COLORS, CROSS, DROP, OBSTACLES, PEDESTRIAN, PHASE_2, ROAD, TRAFFIC, TRUCK, type ObstacleSpec, type ObstacleType } from '../config';
+import { bakeStatic } from '../world/StaticBaker';
+import { BUFF, COLLISION, OUTLINE, COLORS, CROSS, DROP, OBSTACLES, PEDESTRIAN, PHASE_2, ROAD, TRAFFIC, TRUCK, type ObstacleSpec, type ObstacleType, OBSTACLE_LIGHT } from '../config';
+import { addSelfLight } from './SelfLight';
 import { LaneSystem, type LaneIndex } from '../world/LaneSystem';
 import { buildObstacleMesh, type ObstacleAnimRefs } from './ObstacleMeshes';
 import { addOutline } from '../systems/HighlightOutline';
@@ -96,6 +98,10 @@ export class Obstacle {
     this.anim = built.anim;
     this.body.add(built.group);
     this.group.add(this.body);
+    // Gộp các khối tĩnh của vật cản (giữ riêng phần có hoạt ảnh)
+    const a = built.anim;
+    bakeStatic(built.group, [...a.sway, ...a.blink, ...a.wheels, ...a.hazard, ...a.train, ...a.spin, ...a.characters.map((c) => c.root)]);
+    addSelfLight(built.group, OBSTACLE_LIGHT.SELF_LIGHT);
     if (this.isDanger) addOutline(built.group, OUTLINE.DANGER_COLOR);
     this.group.visible = false;
 
