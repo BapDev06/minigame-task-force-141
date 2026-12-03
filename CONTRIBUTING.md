@@ -29,7 +29,8 @@ npm run dev
    npm run lint
    npm run validate:segments
    ```
-4. Open a pull request. Describe what changed and how you tested it, and add screenshots for visual changes.
+4. Open a pull request using the template. Describe what changed and how you tested it, and add screenshots for visual changes.
+5. CI must pass before merging. It runs the same three checks on Node 20 and Node 22. You can download the built game from the run's artifacts to try it.
 
 ## Code guidelines
 

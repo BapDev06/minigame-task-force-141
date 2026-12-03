@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches-ignore:
+      - main
+      - gh-page
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Validate · Lint · Build (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate map segments
+        run: npm run validate:segments
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Type-check and build
+        run: npm run build
+
+      - name: Report bundle size
+        if: matrix.node == 22
+        run: |
+          {
+            echo "### Build output"
+            echo ""
+            echo "| File | Size |"
+            echo "| --- | --- |"
+            find dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' \) -printf '%s %P\n' \
+              | sort -rn | head -n 15 \
+              | awk '{ printf "| %s | %.1f KB |\n", $2, $1 / 1024 }'
+            echo ""
+            echo "Total dist size: $(du -sh dist | cut -f1)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload build preview
+        if: matrix.node == 22 && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-pr-${{ github.event.pull_request.number }}
+          path: dist
+          retention-days: 7

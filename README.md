@@ -1,5 +1,9 @@
 # Chiến Dịch 141
 
+[![CI](https://github.com/mpc-ou/minigame-task-force-141/actions/workflows/ci.yml/badge.svg)](https://github.com/mpc-ou/minigame-task-force-141/actions/workflows/ci.yml)
+[![Deploy](https://github.com/mpc-ou/minigame-task-force-141/actions/workflows/deploy.yml/badge.svg)](https://github.com/mpc-ou/minigame-task-force-141/actions/workflows/deploy.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow.svg)](LICENSE)
+
 A 3-lane chase runner for mobile browsers. You are a criminal-investigation police officer on a motorbike, chasing a thief through the streets of a Vietnamese city at night. The thief carries a torn money bag, so banknotes spill along the road for you to collect.
 
 Built with **Vite + TypeScript + Three.js**. There is no UI framework and no physics engine.
@@ -72,6 +76,16 @@ Open `http://localhost:5173/?debug=1` to show hitboxes, FPS and phase info.
   - Shop signs go in `src/assets/signs/{building,wall}`.
   - Missing audio files fall back to synthesized sound.
 - Save data is stored in `localStorage` under keys starting with `cd141.`.
+
+## CI / CD
+
+GitHub Actions run on every pull request and on pushes to any branch except `main`:
+
+- `.github/workflows/ci.yml` runs `validate:segments`, `lint` and `build` on Node 20 and Node 22.
+  - It writes a bundle-size summary for each run.
+  - It attaches the built `dist/` as a downloadable artifact on pull requests, so you can review the build.
+- `.github/workflows/deploy.yml` builds and deploys to GitHub Pages (the `gh-page` branch) on every push to `main`.
+- Dependabot opens weekly update PRs for npm packages and monthly ones for GitHub Actions.
 
 ## Project structure
 
