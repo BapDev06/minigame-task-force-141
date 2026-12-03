@@ -193,6 +193,8 @@ export class Game {
     this.triggerPhase3Tap();
   };
 
+  private readonly onAnyPointerDown = (): void => this.audio.unlock();
+
   private readonly onGlobalKeyDown = (e: KeyboardEvent): void => {
     this.audio.unlock();
     if (
@@ -535,6 +537,8 @@ export class Game {
 
     window.addEventListener('resize', this.onResize);
     window.addEventListener('keydown', this.onGlobalKeyDown);
+    // Chạm bất kỳ đâu (kể cả menu HTML) cũng mở khoá âm thanh → nhạc menu phát ngay lần chạm đầu
+    window.addEventListener('pointerdown', this.onAnyPointerDown, { capture: true, passive: true });
     window.addEventListener('popstate', this.onPopState);
     this.renderer.domElement.addEventListener('pointerdown', this.onPhase3PointerDown);
     this.renderer.domElement.addEventListener('webglcontextlost', this.onContextLost);
@@ -1546,6 +1550,7 @@ export class Game {
     this.loop.stop();
     window.removeEventListener('resize', this.onResize);
     window.removeEventListener('keydown', this.onGlobalKeyDown);
+    window.removeEventListener('pointerdown', this.onAnyPointerDown, { capture: true });
     window.removeEventListener('popstate', this.onPopState);
     this.renderer.domElement.removeEventListener('pointerdown', this.onPhase3PointerDown);
     this.renderer.domElement.removeEventListener('webglcontextlost', this.onContextLost);

@@ -19,6 +19,8 @@ export class AudioSystem {
   // Nhạc nền (phát qua Web Audio để dùng chung nút tắt tiếng)
   private musicPlaying = false;
   private musicVolume = 0.55;
+  /** Bài được yêu cầu trước khi trình duyệt cho phát âm thanh (vd nhạc menu lúc mới mở game) */
+  private pendingTrack: { key: string; loop: boolean; fadeSec: number } | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private skidGain: GainNode | null = null;
   private skidSource: AudioBufferSourceNode | null = null;
@@ -73,6 +75,11 @@ export class AudioSystem {
     filter.connect(this.engineGain);
     this.engineGain.connect(this.masterGain);
     this.engineOsc.start();
+
+    // Lần chạm đầu tiên: phát bài đã được yêu cầu từ trước (nhạc menu)
+    const pending = this.pendingTrack;
+    this.pendingTrack = null;
+    if (pending) this.playTrack(pending.key, pending.loop, pending.fadeSec);
   }
 
   updateEngine(speed: number, active: boolean, dt: number, intensePhase: boolean): void {
@@ -417,7 +424,11 @@ export class AudioSystem {
    * loop = false cho đoạn nhạc ngắn (té xe, thắng, thua).
    */
   playTrack(key: string, loop = true, fadeSec = 1.0): boolean {
-    if (!this.ctx) return false;
+    if (!this.ctx) {
+      // Trình duyệt chưa cho phát (chưa chạm lần nào): nhớ lại, phát ngay khi unlock
+      this.pendingTrack = AudioLibrary.musicUrl(key) ? { key, loop, fadeSec } : null;
+      return false;
+    }
     const next = this.ensureTrack(key);
     const prev = this.current;
     if (next && prev === next && this.musicPlaying) {
@@ -478,6 +489,7 @@ export class AudioSystem {
 
   /** Tắt hẳn nhạc */
   stopMusic(fadeSec = 1.0): void {
+    this.pendingTrack = null;
     const t = this.current;
     if (!t || !this.musicPlaying) return;
     this.musicPlaying = false;
