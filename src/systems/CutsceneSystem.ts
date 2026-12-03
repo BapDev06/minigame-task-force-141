@@ -467,6 +467,11 @@ export class CutsceneSystem {
 
   private enterShot(shot: Shot | undefined): void {
     if (!shot) return;
+    // Cảnh mới bắt đầu: xoá tiêu đề còn sót của cảnh trước (vd. "NGÃ XE!" khi chơi lại)
+    if (shot === this.shots[0] && !shot.title) {
+      this.titleEl.classList.remove('pop');
+      this.titleEl.textContent = '';
+    }
     if (shot.title) {
       this.titleEl.textContent = shot.title;
       this.titleEl.classList.remove('pop');

@@ -334,6 +334,8 @@ export const PLAYER = {
   STEP_UP: 0.9,
   /** Thấp hơn mặt nóc xe tải quá mức này = tông vào thành xe */
   SIDE_HIT_TOLERANCE: 0.45,
+  /** Đang bay mà chạm mép nóc (thấp hơn mặt nóc ≤ mức này) thì bám leo lên chạy tiếp thay vì thua */
+  AIR_CLIMB: 1.0,
   /** Vẫn nhảy được trong khoảng ngắn sau khi rời mép nóc xe */
   COYOTE_SEC: 0.1,
 } as const;
@@ -799,6 +801,16 @@ export const AUTOPILOT = {
   SLIDE_LEAD_SEC: 0.26,
   ACTION_COOLDOWN: 0.13,
   MASH_INTERVAL: 0.15,
+} as const;
+
+/** Màn hướng dẫn lần đầu (không tính điểm, không thua) */
+export const TUTORIAL = {
+  /** Tốc độ chạy cố định (m/s) */
+  SPEED: 15,
+  /** Hệ số thời gian khi chờ người chơi thao tác */
+  SLOW_SCALE: 0.12,
+  /** Độ nhanh chuyển chậm ↔ thường */
+  SLOW_EASE: 10,
 } as const;
 
 /** Hiệu ứng hạt */

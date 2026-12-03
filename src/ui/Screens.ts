@@ -3,7 +3,7 @@ import { Storage, type SaveSettings } from '../save/Storage';
 import { LeaderboardApi } from '../services/LeaderboardApi';
 import type { RunSummary } from '../systems/ScoreSystem';
 import type { GameMode } from '../systems/UpgradeSystem';
-import { el } from './kit';
+import { button, el } from './kit';
 import { drawShareCard } from './ShareCard';
 import { MainMenu } from './MainMenu';
 import { Modal } from './Modal';
@@ -23,6 +23,8 @@ import { ResultScreen, type ResultOptions } from './ResultScreen';
 
 export interface ScreensCallbacks {
   onStart: (mode: GameMode) => void;
+  /** Chơi màn hướng dẫn (không tính điểm) */
+  onTutorial: () => void;
   onRetry: () => void;
   onBackToMenu: () => void;
   onSettingsChanged: (settings: Readonly<SaveSettings>) => void;
@@ -115,10 +117,16 @@ export class Screens {
     ensureName(this.modal, () => {
       this.modal.open(
         'CHỌN CHẾ ĐỘ',
-        playModePanel((mode) => {
-          this.modal.close();
-          this.cb.onStart(mode);
-        }),
+        withTutorialButton(
+          playModePanel((mode) => {
+            this.modal.close();
+            this.cb.onStart(mode);
+          }),
+          () => {
+            this.modal.close();
+            this.cb.onTutorial();
+          },
+        ),
         { wide: true },
       );
     });
@@ -149,15 +157,44 @@ export class Screens {
       onDone();
       return;
     }
-    this.modal.open(
-      'HƯỚNG DẪN',
-      tutorialPanel(() => {
-        Storage.markTutorialSeen();
+    // Lần đầu: mời chơi màn hướng dẫn (học bằng tay, không tính điểm) hoặc xem nhanh cách điều khiển rồi vào luôn
+    const wrap = el('div', 'tut-choice');
+    wrap.append(
+      el('p', 'tut-choice-text', 'Lần đầu ra quân? Chạy thử 1 phút để làm quen đổi làn, nhảy, chui và lướt nóc xe tải — không tính điểm, không thua.'),
+      button('HỌC CHƠI (1 PHÚT)', () => {
         this.modal.close();
-        onDone();
+        this.cb.onTutorial();
       }),
-      { dismissible: false },
+      button('BỎ QUA, VÀO LUÔN', () => {
+        this.modal.open(
+          'HƯỚNG DẪN',
+          tutorialPanel(() => {
+            Storage.markTutorialSeen();
+            this.modal.close();
+            onDone();
+          }),
+          { dismissible: false },
+        );
+      }, 'ghost'),
     );
+    this.modal.open('LẦN ĐẦU RA QUÂN', wrap, { dismissible: false });
+  }
+
+  /** Hoàn thành màn hướng dẫn */
+  showTutorialDone(onPlay: () => void, onMenu: () => void): void {
+    const wrap = el('div', 'tut-choice');
+    wrap.append(
+      el('p', 'tut-choice-text', 'Huấn luyện xong! Nhớ: VẤP LÀ THUA — chỉ khiên CSCĐ và CSGT Dọn đường mới cứu được bạn. Tên cướp đang chờ!'),
+      button('VÀO CHIẾN DỊCH', () => {
+        this.modal.close();
+        onPlay();
+      }),
+      button('VỀ MENU', () => {
+        this.modal.close();
+        onMenu();
+      }, 'ghost'),
+    );
+    this.modal.open('HOÀN THÀNH HUẤN LUYỆN', wrap, { dismissible: false });
   }
 
   /** Màn kết quả + đẩy điểm lên bảng xếp hạng (ngầm, không chặn) */
@@ -214,4 +251,13 @@ export class Screens {
     this.pause.dispose();
     this.modal.dispose();
   }
+}
+
+/** Thêm nút "Hướng dẫn chơi" dưới bảng chọn chế độ */
+function withTutorialButton(panel: HTMLElement, onTutorial: () => void): HTMLElement {
+  const wrap = el('div', 'play-modes-wrap');
+  const b = button('HƯỚNG DẪN CHƠI', onTutorial, 'ghost');
+  b.classList.add('tut-replay');
+  wrap.append(panel, b);
+  return wrap;
 }

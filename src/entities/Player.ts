@@ -418,20 +418,28 @@ export class Player {
     this._y += this.vy * dt;
 
     // Chạm / lên được mặt đỡ (kể cả nhảy lên nóc xe tải từ phía sau nếu đủ cao)
-    // Sâu hơn STEP_UP dưới mặt nóc = đang đâm vào thành xe (CollisionSystem xử lý), chỉ đỡ ở mặt đường
-    const landOn = this._y <= ground && ground - this._y <= PLAYER.STEP_UP ? ground : this._y <= 0 ? 0 : null;
-    if (landOn !== null) {
-      const impact = Math.abs(this.vy);
-      this._y = landOn;
-      this.vy = 0;
-      this._grounded = true;
-      this.coyoteTimer = 0;
-      this.landSquash = Math.min(1, impact / 14);
-      if (this.airTime > 0.12) this.onLand?.(impact);
-      if (this.isFastFalling) {
-        this.isFastFalling = false;
-        this.startSlide();
-      }
+    // Sâu hơn AIR_CLIMB dưới mặt nóc = đang đâm vào thành xe (CollisionSystem xử lý), chỉ đỡ ở mặt đường
+    const landOn = this._y <= ground && ground - this._y <= PLAYER.AIR_CLIMB ? ground : this._y <= 0 ? 0 : null;
+    if (landOn !== null) this.landAt(landOn);
+  }
+
+  /** Đang bay chạm mép nóc xe tải (kể cả lúc đổi làn ngang sang): bám lên chạy tiếp */
+  climbOnto(surface: number): void {
+    if (this._grounded && this._y >= surface - 0.05) return;
+    this.landAt(surface);
+  }
+
+  private landAt(landOn: number): void {
+    const impact = Math.abs(this.vy);
+    this._y = landOn;
+    this.vy = 0;
+    this._grounded = true;
+    this.coyoteTimer = 0;
+    this.landSquash = Math.min(1, impact / 14);
+    if (this.airTime > 0.12) this.onLand?.(impact);
+    if (this.isFastFalling) {
+      this.isFastFalling = false;
+      this.startSlide();
     }
   }
 

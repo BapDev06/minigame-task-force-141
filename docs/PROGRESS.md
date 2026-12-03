@@ -425,3 +425,16 @@ Hai bên cùng làm Phase 7. Nền giữ bản của nhánh này (đã có đủ
   - Khi xe cướp ngã, món đồ văng ra lề đường, rồi có shot trả đồ: chủ chạy tới nhặt lại và cảm ơn.
   - Nếu là chó: cậu Vàng chạy tới tè vào tên cướp đang nằm rồi về với anh Tú.
 - Cần test máy thật: độ khó nhảy nối thùng ở 16 m/s, khung hình shot trả đồ.
+
+### Đợt 16: Màn hướng dẫn, nóc xe tải dễ bám, Phase 2 dồn dập (2026-12-03)
+- **Màn hướng dẫn lần đầu** (`src/systems/TutorialSystem.ts`, `src/ui/TutorialOverlay.ts`, đường riêng `src/data/tutorial/*.json`):
+  - Lần đầu bấm chơi thì hỏi "HỌC CHƠI (1 PHÚT)" hoặc "BỎ QUA". Hộp chọn chế độ có nút "HƯỚNG DẪN CHƠI" để học lại.
+  - 5 bài: đổi làn → nhảy → chui → tiền & buff (khiên CSCĐ) → xe tải (lên dốc, nhảy nối thùng).
+  - Vật cản tới gần mà chưa né thì game chạy chậm (x0,12) và hiện gợi ý thao tác; làm đúng thì hiện "CHUẨN!" rồi chạy tiếp.
+  - Tốc độ cố định 15 m/s, đồng hồ đứng, bất tử, cướp không phá đường, không lưu điểm, tiền, nhiệm vụ hay xếp hạng.
+  - Xong thì chọn "VÀO CHIẾN DỊCH" hoặc "VỀ MENU".
+  - `npm run validate:segments` kiểm tra cả thư mục tutorial.
+- **Nóc xe tải:** đang bay mà chạm mép nóc (thấp hơn mặt nóc ≤ `PLAYER.AIR_CLIMB` 1,0 m, kể cả lúc đổi làn ngang sang) thì bám lên chạy tiếp thay vì thua. Đứng dưới đất tông hông xe vẫn thua.
+- **Phase 2 dồn dập hơn:** nhịp ném 1,35s → 0,85s, Endless gốc 1,9s, tối thiểu 0,95s. Làn còn đồ ném đang bay xa (> 18 m) hoặc chờ rời tay cũng tính là kẹt khi lên đợt mới, để luôn chừa đường thoát.
+- Sửa lỗi chơi lại vẫn hiện chữ "NGÃ XE!" ở cảnh mở đầu: cảnh mới bắt đầu thì xoá tiêu đề cũ.
+- Cần test máy thật: cảm giác chạy chậm chờ thao tác, độ dài 5 bài (~40s), bám nóc xe tải có quá dễ không.

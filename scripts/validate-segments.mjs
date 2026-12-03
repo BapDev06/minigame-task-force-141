@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const SEGMENTS_DIR = path.resolve(__dirname, '../src/data/segments');
+/** Đoạn đường màn hướng dẫn (không vào danh sách chọn ngẫu nhiên, vẫn phải hợp lệ) */
+const TUTORIAL_DIR = path.resolve(__dirname, '../src/data/tutorial');
 
 const SEGMENT_LENGTH = 120;
 const SAFE_MARGIN = 10;
@@ -268,10 +270,9 @@ function main() {
     process.exit(1);
   }
 
-  const files = fs
-    .readdirSync(SEGMENTS_DIR)
-    .filter((f) => f.endsWith('.json'))
-    .sort();
+  const files = [SEGMENTS_DIR, TUTORIAL_DIR]
+    .filter((d) => fs.existsSync(d))
+    .flatMap((d) => fs.readdirSync(d).filter((f) => f.endsWith('.json')).sort().map((f) => path.join(d, f)));
 
   if (files.length === 0) {
     console.error('Không có file segment JSON nào để kiểm tra.');
@@ -283,9 +284,9 @@ function main() {
   const all = [];
   for (const file of files) {
     try {
-      all.push({ file, data: JSON.parse(fs.readFileSync(path.join(SEGMENTS_DIR, file), 'utf8')) });
+      all.push({ file: path.basename(file), data: JSON.parse(fs.readFileSync(file, 'utf8')) });
     } catch (err) {
-      console.error(`✗ ${file}: JSON lỗi cú pháp — ${err.message}`);
+      console.error(`✗ ${path.basename(file)}: JSON lỗi cú pháp — ${err.message}`);
       totalErrors += 1;
     }
   }

@@ -1,0 +1,44 @@
+{
+  "id": "tutorial-1-lane",
+  "biome": "city",
+  "difficulty": 1,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "taxi",
+      "lane": 1,
+      "z": 45
+    },
+    {
+      "type": "sedan",
+      "lane": 0,
+      "z": 90
+    },
+    {
+      "type": "sedan",
+      "lane": 2,
+      "z": 90
+    }
+  ],
+  "money": [
+    {
+      "lane": 0,
+      "z": 30,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 2,
+      "z": 30,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 1,
+      "z": 100,
+      "kind": "trail",
+      "count": 4
+    }
+  ],
+  "buffSlots": []
+}

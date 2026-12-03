@@ -189,6 +189,12 @@ export class SegmentManager {
     return this.currentBiome;
   }
 
+  /** Id segment đang chứa vị trí z (null nếu ngoài mọi segment) */
+  segmentIdAt(z: number): string | null {
+    for (const s of this.activeSegments) if (z <= s.startZ && z > s.endZ) return s.id;
+    return null;
+  }
+
   get loadedSegmentCount(): number {
     return this.catalog.length;
   }

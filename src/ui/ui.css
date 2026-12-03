@@ -1045,3 +1045,92 @@
 .auto-badge.hidden {
   display: none;
 }
+
+/* Màn hướng dẫn */
+.tut-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 30;
+}
+.tut-card {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 64px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92vw, 420px);
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: rgba(11, 16, 32, 0.82);
+  border: 2px solid #facc15;
+  text-align: center;
+  color: #fff;
+}
+.tut-card-kicker {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: #93c5fd;
+}
+.tut-card-title {
+  font: 24px var(--display);
+  color: #facc15;
+}
+.tut-card-text {
+  font-size: 14px;
+  line-height: 1.35;
+}
+.tut-prompt {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  color: #fff;
+  text-shadow: 0 3px 0 #000, 0 0 18px rgba(0, 0, 0, 0.6);
+}
+.tut-arrow {
+  font-size: 96px;
+  line-height: 1;
+  color: #facc15;
+  animation: tut-bounce 0.7s ease-in-out infinite alternate;
+}
+.tut-prompt-text {
+  font: 26px var(--display);
+  letter-spacing: 0.04em;
+}
+.tut-praise {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  transform: translate(-50%, -50%);
+  font: 44px var(--display);
+  color: #22c55e;
+  text-shadow: 0 3px 0 #000;
+}
+@keyframes tut-bounce {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.18);
+  }
+}
+.tut-overlay.hidden,
+.tut-prompt.hidden,
+.tut-praise.hidden {
+  display: none;
+}
+.tut-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  text-align: center;
+}
+.tut-choice-text {
+  font-size: 15px;
+  line-height: 1.4;
+}
+.tut-replay {
+  display: block;
+  margin: 12px auto 0;
+}

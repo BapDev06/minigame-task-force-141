@@ -10,8 +10,11 @@ import {
   PHASE_2,
   PLAYER,
   RENDER,
+  TUTORIAL,
   type BuffType,
 } from '../config';
+import { TutorialSystem } from '../systems/TutorialSystem';
+import { TutorialOverlay } from '../ui/TutorialOverlay';
 import { AnimationLibrary } from '../characters/AnimationLibrary';
 import { EventBus } from './EventBus';
 import { GameLoop } from './GameLoop';
@@ -96,6 +99,8 @@ export class Game {
   private slideSparkTimer = 0;
   private csgtSirenTimer = 0;
   private readonly hud: Hud;
+  /** Màn hướng dẫn lần đầu (chạy trên nền Endless, đồng hồ đứng, không tính điểm) */
+  private readonly tutorial: TutorialSystem;
   private readonly reviveOffer: ReviveOffer;
   /** Đã dùng lượt hồi sinh của ván này chưa */
   private reviveUsed = false;
@@ -386,9 +391,10 @@ export class Game {
       this.scene,
       this.rng,
       this.isDebug,
-      (ctx) => this.modeStrategy.segmentPicker(ctx),
+      (ctx) => (this.tutorial.active ? this.tutorial.picker(ctx) : this.modeStrategy.segmentPicker(ctx)),
       {
         pickBuffForSlot: (slotEtaSec) => {
+          if (this.tutorial.active) return 'cscd';
           if (this.mode === 'casual' && this.phase.currentPhase === 3) return null;
           return this.buffs.pickBuffForSlot(slotEtaSec);
         },
@@ -431,6 +437,7 @@ export class Game {
 
     // 8. UI: Screens, HUD, CutsceneSystem (không còn toast giữa màn)
     this.hud = new Hud(this.container);
+    this.tutorial = new TutorialSystem(new TutorialOverlay(this.container));
     this.reviveOffer = new ReviveOffer(this.container);
     this.autoBadge = document.createElement('div');
     this.autoBadge.className = 'auto-badge hidden';
@@ -446,6 +453,7 @@ export class Game {
     UiSound.coin = () => this.audio.playMoney();
     this.screens = new Screens(this.container, {
       onStart: (mode) => this.startRun(mode),
+      onTutorial: () => this.startTutorial(),
       onRetry: () => this.startRun(this.mode),
       onBackToMenu: () => this.showMenu(),
       onSettingsChanged: (settings) => this.applySettings(settings),
@@ -643,6 +651,7 @@ export class Game {
   }
 
   private showMenu(): void {
+    this.tutorial.stop();
     this.reviveOffer.hide();
     this.cutscenes.cancelAll();
     if (this.state.current !== 'Boot' && this.state.current !== 'Menu') this.resetWorldState(this.mode);
@@ -669,7 +678,37 @@ export class Game {
     this.menuScene.setActorsVisible(true);
   }
 
+  /** Màn hướng dẫn: đường bài học riêng, tốc độ cố định, bất tử, không lưu điểm/tiền */
+  private startTutorial(): void {
+    this.audio.unlock();
+    if (history.state?.cd141 !== 'play') history.pushState({ cd141: 'play' }, '');
+    this.mode = 'endless';
+    this.menuScene.stop();
+    this.tutorial.start(); // bật trước khi reset để SegmentManager lấy đoạn bài học
+    this.resetWorldState('endless');
+    this.autoRun = false;
+    this.screens.hideAll();
+    this.hud.setVisible(true);
+    this.phase.pauseClock();
+    this.input.setEnabled(true);
+    this.audio.startMusic();
+    this.state.transition('Playing');
+  }
+
+  private finishTutorial(): void {
+    Storage.markTutorialSeen();
+    this.tutorial.stop();
+    this.state.transition('Cutscene');
+    this.input.setEnabled(false);
+    this.hud.setVisible(false);
+    this.screens.showTutorialDone(
+      () => this.startRun('casual'),
+      () => this.showMenu(),
+    );
+  }
+
   private startRun(mode: GameMode): void {
+    this.tutorial.stop();
     this.audio.unlock();
     if (history.state?.cd141 !== 'play') history.pushState({ cd141: 'play' }, '');
     this.mode = mode;
@@ -1099,6 +1138,7 @@ export class Game {
 
   /** Tên cướp phá công trình khi truy đuổi (Phase 1 / Endless Truy đuổi) */
   private updateSabotage(dt: number): void {
+    if (this.tutorial.active) return; // màn hướng dẫn: cướp không phá đường
     // Phase 1 & 2 (Casual 3 = hạ gục thì thôi). Phase 2: chỉ phá khi không có đồ ném đang bay để không chồng lên nhau
     const p2 = this.phase.currentPhase === 2;
     const canAct =
@@ -1157,6 +1197,20 @@ export class Game {
       this.resumeScale = Math.min(1, this.resumeScale + dt / PAUSE.RESUME_RAMP_SEC);
       dt *= this.resumeScale * this.resumeScale * (3 - 2 * this.resumeScale) * 0.9 + 0.1;
     }
+    if (this.tutorial.active && this.state.is('Playing')) {
+      this.tutorial.update(dt, {
+        player: this.player,
+        obstacles: this.segments.activeObstacles,
+        speed: this.speed,
+        groundAt: (x, z) => this.segments.groundHeightAt(x, z),
+        segmentIdAt: (z) => this.segments.segmentIdAt(z),
+      });
+      if (this.tutorial.done) {
+        this.finishTutorial();
+        return;
+      }
+      dt *= this.tutorial.timeScale;
+    }
     if (this.state.is('Cutscene')) {
       // Trong CSGT_INTRO & CS2, tiếp tục chạy mượt trên đường trống thay vì đứng hình
       if (this.cutscenes.liveWorld) {
@@ -1211,7 +1265,8 @@ export class Game {
     this.phase.update(dt, this.thief.lane, this.buffs.extraGapCloseRate);
     if (!this.state.is('Playing')) return;
 
-    this.speed = this.phase.currentSpeed * this.buffs.speedMultiplier * this.player.stunSpeedFactor;
+    const baseSpeed = this.tutorial.active ? TUTORIAL.SPEED : this.phase.currentSpeed;
+    this.speed = baseSpeed * this.buffs.speedMultiplier * this.player.stunSpeedFactor;
     this.ouchCooldown -= dt;
     this.audio.updateEngine(this.speed, true, dt, this.phase.currentPhase >= 2);
 
@@ -1221,6 +1276,7 @@ export class Game {
       this.input.consume((action) => {
         const ok = this.player.handleAction(action);
         if (ok) {
+          this.tutorial.onAction(action);
           if (action === 'LEFT' || action === 'RIGHT') this.audio.playSwipe();
           else if (action === 'JUMP') this.audio.playJump();
           else if (action === 'SLIDE') this.audio.playSlide();
@@ -1296,7 +1352,7 @@ export class Game {
     );
 
     // 5. Va chạm vật cản, đồ cướp ném, Near-miss, nhặt tiền & buff
-    const isInvincible = this.godMode || this.buffs.isInvincible;
+    const isInvincible = this.godMode || this.buffs.isInvincible || this.tutorial.active;
     let crashed = false;
     const isPhase3 = this.mode === 'casual' && this.phase.currentPhase === 3;
 

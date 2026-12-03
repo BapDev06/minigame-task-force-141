@@ -22,6 +22,7 @@ Bạn là senior game developer, chuyên web game với Vite + TypeScript + Thre
 - Map: làn rộng 2,0 m; segment dài 120/240/360 m; xe NPC chạy (cùng/ngược chiều), đoàn container nhảy nối nóc thùng, cầu vượt (1 cửa qua, trống 28 m sau chân cầu), người sang đường; cướp phá công trình khi truy đuổi (biển NHẢY/CHUI trên làn).
 - Tài nguyên quét thư mục lúc build: biển hiệu `src/assets/signs/{building,wall}`, âm thanh `src/assets/audio/{sfx,voice,music}` (khoá trong `src/data/audio-manifest.json`).
 - Link CLB (`CLUB.URL` / `VITE_CLUB_URL`): lần đầu ngã xe mời mở trang → hồi sinh + quà 1 lần hồi sinh mỗi ván.
+- Màn hướng dẫn lần đầu (`TutorialSystem`, đường `src/data/tutorial`): 5 bài, chạy chậm chờ thao tác, không tính điểm, không thua; hỏi khi bấm chơi lần đầu, học lại ở hộp chọn chế độ.
 - Menu & UI: menu gọn (ví/tên cán bộ/cài đặt ở trên, nút CHƠI + Xếp hạng/Nhiệm vụ/Nâng cấp/Credit ở dưới), mọi thông tin khác là hộp thoại; nhiệm vụ hằng ngày + thành tựu; bảng xếp hạng mockapi (`LEADERBOARD`); tạm dừng giữa ván (chơi tiếp chậm dần 0,1→1); thời tiết ngẫu nhiên mỗi ván.
 - Font: Anton SC (tiêu đề, số lớn HUD) + Playpen Sans (nội dung, UI, thoại). Cả hai có subset vietnamese. Không thêm font thứ ba.
 
