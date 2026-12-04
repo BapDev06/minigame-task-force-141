@@ -37,8 +37,8 @@
 | `cs4_pole.mp3` | — | Tên cướp (kết ngập nước): Trượt nước... ôm luôn cột điện... sao ở đâu mà nhiều thế... | Giọng choáng váng, lè nhè |
 | `cs4_3.mp3` | — | Lao thẳng vào! | Hô lớn |
 | `cs4_4.mp3` | — | Tổ Công Tác 141: Tên cướp nằm gục — chi viện ập tới khống chế, còng tay đưa về đồn! | Giọng nam hào hứng |
-| `cs4_5.mp3` | — | CSHS Tổ 141: Ơ... trong túi nó rơi ra tấm VOUCHER GIẢM 50% gian hàng MPC! | Ngạc nhiên, hài hước |
-| `cs4_6.mp3` | — | Cô bán bánh tráng: Voucher MPC hả? Giảm 50% luôn, bánh tráng trộn nóng hổi đây anh công an ơi! | Giọng cô bán hàng vui vẻ |
+| `cs4_5.mp3` | — | CSHS Tổ 141: Ơ... trong túi nó rơi ra PHIẾU THƯỞNG 4.000Đ của gian hàng MPC! | Ngạc nhiên, hài hước |
+| `cs4_6.mp3` | — | Cô bán bánh tráng: Phiếu thưởng MPC hả? Gửi anh 4.000đ tiền thưởng kèm bánh tráng trộn nóng hổi luôn nha anh công an ơi! | Giọng cô bán hàng vui vẻ |
 | `csgt_intro_1.mp3` | — | CSGT Tổ 141: Để anh em CSGT mở đường cho! Cứ tăng ga bám sát nó! | Giọng CSGT hào sảng, có tiếng còi nền càng tốt |
 | `csgt_intro_2.mp3` | — | CSHS Tổ 141: Nhận rõ! Toàn đội tăng tốc! | Giọng nam dứt khoát |
 | `cs2_1.mp3` | — | Tên cướp: Liều mạng ghê! Thử né bom, phóng lợn với đinh của tao xem! | Giọng cướp thách thức, cười khẩy |

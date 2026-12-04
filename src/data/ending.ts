@@ -1,6 +1,6 @@
 /**
- * Cấu hình cảnh kết khi thắng (sửa trực tiếp file này): voucher rơi ra + toàn bộ thoại.
- * Đổi ưu đãi ở VOUCHER.PERCENT là tấm voucher 3D lẫn câu thoại cùng đổi theo.
+ * Cấu hình cảnh kết khi thắng chế độ Thường (sửa trực tiếp file này):
+ * phiếu thưởng 3D rơi ra + thẻ nhận thưởng ở màn kết quả + toàn bộ thoại.
  */
 
 export interface EndingLine {
@@ -11,27 +11,24 @@ export interface EndingLine {
   title?: string;
 }
 
-/** Voucher gian hàng MPC rơi ra từ túi tên cướp */
+/** Phiếu thưởng gian hàng MPC rơi ra từ túi tên cướp khi thắng chế độ Thường */
 export const VOUCHER = {
-  /** Dòng trên của tấm voucher */
-  BRAND: 'VOUCHER MPC',
-  /** ĐỔI Ở ĐÂY: phần trăm giảm giá (vd 20 → tấm voucher hiện "-20%", thoại nói "giảm 20%") */
-  PERCENT: 50,
-  /**
-   * Ưu đãi không phải phần trăm (vd 'mua 1 tặng 1', 'tặng 1 ly trà đá'): điền vào đây thì
-   * dùng câu này cho cả voucher lẫn thoại, bỏ qua PERCENT. Để '' = dùng PERCENT.
-   */
-  CUSTOM_DEAL: '',
+  /** Dòng trên của phiếu thưởng 3D */
+  BRAND: 'PHIẾU THƯỞNG MPC',
+  /** Số tiền thưởng nhận trực tiếp (hiện trong thoại & màn kết quả) */
+  AMOUNT: '4.000đ',
+  /** Chữ to trên phiếu thưởng 3D */
+  BADGE: '+4.000Đ',
+  /** Tiêu đề trên thẻ nhận quà ở màn kết quả (BẮT GỌN!) */
+  REWARD_TITLE: 'PHẦN THƯỞNG HOÀN THÀNH CHẾ ĐỘ THƯỜNG',
+  /** Ghi chú ngắn trên thẻ nhận quà để đưa BTC / gian hàng xác nhận */
+  REWARD_NOTE: 'Đưa màn hình này cho BTC / gian hàng MPC để nhận thưởng',
   /** Tên gian hàng nhắc trong thoại */
   SHOP: 'gian hàng MPC',
 } as const;
 
-const CUSTOM: string = VOUCHER.CUSTOM_DEAL;
-/** Chữ to trên tấm voucher 3D */
-export const VOUCHER_BADGE = CUSTOM ? CUSTOM.toUpperCase() : `-${VOUCHER.PERCENT}%`;
-const DEAL = CUSTOM || `giảm ${VOUCHER.PERCENT}%`;
-const DEAL_UPPER = DEAL.toUpperCase();
-const DEAL_CAP = DEAL.charAt(0).toUpperCase() + DEAL.slice(1);
+/** Chữ to trên phiếu thưởng 3D */
+export const VOUCHER_BADGE: string = VOUCHER.BADGE;
 
 /** Thoại từng shot cảnh kết, theo thứ tự xuất hiện */
 export const ENDING_LINES = {
@@ -46,10 +43,13 @@ export const ENDING_LINES = {
   arrest: { title: 'BẮT GỌN!', speaker: 'CSHS Tổ 141', text: 'Nằm im! Cảnh sát đây — anh đã bị bắt!' },
   /** Cậu Vàng (chó bị cướp) thoát ra và "trả đũa" tên cướp */
   dogRevenge: { text: 'Cậu Vàng thoát được... và "trả đũa" tên cướp một bãi!' },
-  voucher: { speaker: 'CSHS Tổ 141', text: `Ơ... trong túi nó rơi ra tấm VOUCHER ${DEAL_UPPER} ${VOUCHER.SHOP}!` },
+  voucher: {
+    speaker: 'CSHS Tổ 141',
+    text: `Ơ... trong túi nó rơi ra PHIẾU THƯỞNG ${VOUCHER.AMOUNT.toUpperCase()} của ${VOUCHER.SHOP}!`,
+  },
   booth: {
     title: 'NHIỆM VỤ HOÀN THÀNH',
     speaker: 'Cô bán bánh tráng',
-    text: `Voucher MPC hả? ${DEAL_CAP} luôn, bánh tráng trộn nóng hổi đây anh công an ơi!`,
+    text: `Phiếu thưởng MPC hả? Gửi anh ${VOUCHER.AMOUNT} tiền thưởng kèm bánh tráng trộn nóng hổi luôn nha anh công an ơi!`,
   },
 } as const satisfies Record<string, EndingLine>;

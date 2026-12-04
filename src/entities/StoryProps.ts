@@ -282,22 +282,38 @@ export function makeLaptop(): THREE.Group {
   return g;
 }
 
-/** Voucher giảm giá gian hàng MPC */
+/** Phiếu thưởng 4.000đ gian hàng MPC */
 export function makeVoucher(): THREE.Mesh {
   const tex = canvasTex(256, 128, (c) => {
-    c.fillStyle = '#fff7ed';
+    const bg = c.createLinearGradient(0, 0, 256, 128);
+    bg.addColorStop(0, '#fef9c3');
+    bg.addColorStop(1, '#fde68a');
+    c.fillStyle = bg;
     c.fillRect(0, 0, 256, 128);
-    c.strokeStyle = '#ea580c';
+
+    // Viền đôi kiểu phiếu thưởng nổi bật trên nền đường tối
+    c.strokeStyle = '#b91c1c';
     c.lineWidth = 6;
-    c.setLineDash([10, 6]);
-    c.strokeRect(6, 6, 244, 116);
-    c.fillStyle = '#ea580c';
-    c.font = 'bold 30px "Anton SC", Impact, sans-serif';
+    c.strokeRect(4, 4, 248, 120);
+    c.strokeStyle = '#d97706';
+    c.lineWidth = 3;
+    c.setLineDash([8, 5]);
+    c.strokeRect(12, 12, 232, 104);
+    c.setLineDash([]);
+
+    // Dòng tiêu đề phiếu thưởng
+    c.fillStyle = '#9a3412';
+    c.font = 'bold 24px "Anton SC", Impact, sans-serif';
     c.textAlign = 'center';
-    c.fillText(VOUCHER.BRAND, 128, 48, 232);
-    c.font = 'bold 44px "Anton SC", Impact, sans-serif';
+    c.fillText(`★ ${VOUCHER.BRAND} ★`, 128, 44, 224);
+
+    // Số tiền thưởng to nổi bật
+    c.font = 'bold 48px "Anton SC", Impact, sans-serif';
+    c.lineWidth = 5;
+    c.strokeStyle = '#fffbeb';
+    c.strokeText(VOUCHER_BADGE, 128, 98, 224);
     c.fillStyle = '#dc2626';
-    c.fillText(VOUCHER_BADGE, 128, 98, 232);
+    c.fillText(VOUCHER_BADGE, 128, 98, 224);
   });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.21), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide, toneMapped: false }));
   // Xoay quanh trục đứng TRƯỚC rồi mới lật X: rotation.x = -PI/2 luôn nằm phẳng trên đất dù quay Y bao nhiêu
