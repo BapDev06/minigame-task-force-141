@@ -2,6 +2,7 @@ import { DAY, GRAPHICS_OPTIONS, type BuffType } from '../config';
 import { CREDITS } from '../data/credits';
 import { Storage, type SaveSettings } from '../save/Storage';
 import { Fullscreen } from '../services/Fullscreen';
+import { PerfGovernor } from '../systems/PerfGovernor';
 import { LeaderboardApi, LeaderboardError } from '../services/LeaderboardApi';
 import { MissionSystem, type MissionView } from '../systems/MissionSystem';
 import { UpgradeSystem, type GameMode } from '../systems/UpgradeSystem';
@@ -128,6 +129,9 @@ export function settingsPanel(onChange: (s: Readonly<SaveSettings>) => void): HT
     if (Fullscreen.supported) row('Toàn màn hình', Fullscreen.active ? 'BẬT' : 'TẮT', () => void Fullscreen.toggle().then(render));
     row('Rung phản hồi', s.vibrate ? 'BẬT' : 'TẮT', () => Storage.updateSettings({ vibrate: !s.vibrate }));
     row('Đồ họa', qLabel[s.quality], () => Storage.updateSettings({ quality: order[(order.indexOf(s.quality) + 1) % 3] }));
+    // Máy yếu: game tự hạ đồ hoạ khi FPS tụt (tắt hiệu ứng, độ phân giải 1x, bớt bóng) → cho xem + đặt lại
+    const auto = PerfGovernor.savedLevel();
+    if (auto > 0) row(`Đồ họa tự giảm nấc ${auto}${auto >= 2 ? ' (độ phân giải 1x)' : ''}`, 'ĐẶT LẠI', () => PerfGovernor.requestReset());
     row('Bóng đổ', low ? '—' : s.shadows ? 'BẬT' : 'TẮT', () => Storage.updateSettings({ shadows: !s.shadows }), low);
     const dayOff = s.dayMode && DAY.LIGHTS_OFF;
     row(dayOff ? 'Toả sáng (tắt khi chơi ban ngày)' : 'Toả sáng', low || dayOff ? '—' : s.bloom ? 'BẬT' : 'TẮT', () => Storage.updateSettings({ bloom: !s.bloom }), low || dayOff);

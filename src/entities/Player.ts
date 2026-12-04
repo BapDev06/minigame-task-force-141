@@ -299,6 +299,14 @@ export class Player {
     this.slideTimer = 0;
   }
 
+  /** Vận tốc nhảy trên nóc: giữ quãng bay ≤ ROOF_JUMP_MAX_DIST (bay ngắn lại khi chạy nhanh) */
+  static roofJumpVelocity(speed: number): number {
+    const g = PLAYER.GRAVITY;
+    const fullAir = (2 * PLAYER.ROOF_JUMP_VELOCITY) / g;
+    const air = Math.max(PLAYER.ROOF_JUMP_MIN_AIR, Math.min(fullAir, PLAYER.ROOF_JUMP_MAX_DIST / Math.max(1, speed)));
+    return (g * air) / 2;
+  }
+
   private tryJump(): boolean {
     const canJump = this._grounded || this.coyoteTimer > 0;
     if (!canJump) return false;
@@ -309,7 +317,7 @@ export class Player {
     this.isFastFalling = false;
     this.airTime = 0;
     // Trên nóc xe tải (kể cả vừa rời mép) nhảy cao hơn để nối sang thùng kế
-    this.vy = this._groundHeight > 1.5 ? PLAYER.ROOF_JUMP_VELOCITY : PLAYER.JUMP_VELOCITY;
+    this.vy = this._groundHeight > 1.5 ? Player.roofJumpVelocity(this.lastSpeed) : PLAYER.JUMP_VELOCITY;
     return true;
   }
 

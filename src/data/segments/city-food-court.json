@@ -1,0 +1,193 @@
+{
+  "id": "city-food-court",
+  "biome": "city",
+  "difficulty": 3,
+  "length": 240,
+  "obstacles": [
+    {
+      "type": "barrels",
+      "lane": 0,
+      "z": 12.4,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "type": "coach",
+      "lane": 1,
+      "z": 35.6
+    },
+    {
+      "type": "brokenPole",
+      "lane": 0,
+      "z": 57.8,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "type": "hangingSign",
+      "lane": 1,
+      "z": 76.4,
+      "lanes": [
+        1,
+        2
+      ]
+    },
+    {
+      "type": "bus",
+      "lane": 0,
+      "z": 79.2
+    },
+    {
+      "type": "scaffoldDebris",
+      "lane": 0,
+      "z": 100.3,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "type": "cargoTricycle",
+      "lane": 1,
+      "z": 120.6
+    },
+    {
+      "type": "motorbike",
+      "lane": 0,
+      "z": 120.1
+    },
+    {
+      "type": "bus",
+      "lane": 0,
+      "z": 142.6
+    },
+    {
+      "type": "coach",
+      "lane": 2,
+      "z": 143.7
+    },
+    {
+      "type": "fallenBillboard",
+      "lane": 0,
+      "z": 166.6,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "type": "fallenBillboard",
+      "lane": 1,
+      "z": 184.8,
+      "lanes": [
+        1,
+        2
+      ]
+    },
+    {
+      "type": "bus",
+      "lane": 0,
+      "z": 187.6
+    },
+    {
+      "type": "fallenBillboard",
+      "lane": 0,
+      "z": 209.6,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    }
+  ],
+  "money": [
+    {
+      "lane": 0,
+      "z": 14.9,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 41.8,
+      "kind": "trail",
+      "count": 5
+    },
+    {
+      "lane": 2,
+      "z": 60.1,
+      "kind": "trail",
+      "count": 5
+    },
+    {
+      "lane": 2,
+      "z": 84.3,
+      "kind": "trail",
+      "count": 5
+    },
+    {
+      "lane": 0,
+      "z": 102.9,
+      "kind": "trail",
+      "count": 5
+    },
+    {
+      "lane": 2,
+      "z": 124.2,
+      "kind": "bundle"
+    },
+    {
+      "lane": 1,
+      "z": 149.9,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 2,
+      "z": 168.9,
+      "kind": "bundle"
+    },
+    {
+      "lane": 2,
+      "z": 192.7,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 2,
+      "z": 211.9,
+      "kind": "bundle"
+    },
+    {
+      "lane": 2,
+      "z": 231,
+      "kind": "stack"
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 0,
+      "z": 22.2
+    },
+    {
+      "lane": 0,
+      "z": 110.0
+    },
+    {
+      "lane": 2,
+      "z": 130.8
+    },
+    {
+      "lane": 2,
+      "z": 175.7
+    }
+  ]
+}

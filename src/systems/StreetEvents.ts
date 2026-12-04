@@ -41,7 +41,8 @@ export class StreetEvents {
       // Người bước ra làn sát lề phía mình (ưu tiên làn người chơi đang đứng nếu đó là làn lề)
       const lane: LaneIndex = playerLane === 1 ? (rng.next() < 0.5 ? 0 : 2) : playerLane;
       if (busy.filter((b, l) => !b && l !== lane).length === 0) return null;
-      segments.spawnCrosser(lane, playerZ - lead, lane === 0 ? 'left' : 'right');
+      const count = rng.next() < PHASE_2.CROSSER_PAIR_CHANCE ? 2 : 1;
+      segments.spawnCrosser(lane, playerZ - lead, lane === 0 ? 'left' : 'right', count);
       return { kind: 'crosser', lanes: [lane], z: playerZ - lead };
     }
 

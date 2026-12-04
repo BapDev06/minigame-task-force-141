@@ -173,10 +173,9 @@ export class Game {
     const dpr = window.devicePixelRatio || 1;
     const settings = Storage.getSettings();
     // Tỉ lệ render (Cài đặt) nhân vào mật độ điểm ảnh
+    // 100% = nét theo màn hình (trần theo mức đồ hoạ); máy tự hạ nấc 2+ thì về 1x (hiện trong Cài đặt)
     const scale = settings.renderScale;
-    if (settings.quality === 'low' || this.perf.level >= 2) return Math.max(0.5, scale);
-    const isCoarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
-    const cap = isCoarsePointer ? 1.5 : RENDER.MAX_PIXEL_RATIO;
+    const cap = this.perf.level >= 2 ? 1 : settings.quality === 'low' ? RENDER.LOW_PIXEL_RATIO : RENDER.MAX_PIXEL_RATIO;
     return Math.max(0.5, Math.min(dpr, cap) * scale);
   }
 
@@ -648,6 +647,7 @@ export class Game {
   private applySettings(settings: Readonly<SaveSettings>): void {
     this.audio.setMuted(settings.muted);
     this.audio.setVolumes(settings.sfxVolume, settings.musicVolume);
+    this.perf.consumeReset();
     this.renderer.setPixelRatio(this.getTargetPixelRatio());
     this.graphics.apply(this.perf.adjust(settings));
     this.dayNight.apply(settings.dayMode, settings.brightness);
@@ -707,6 +707,11 @@ export class Game {
     void AnimationLibrary.getInstance()
       .load((ratio) => this.screens.setLoadingProgress(ratio))
       .then(() => {
+        // Tạo sẵn vật cản + biên dịch shader trong lúc còn màn tải (hết tụt FPS khi gặp vật cản lần đầu)
+        const endPrewarm = this.segments.prewarm();
+        this.renderer.compile(this.scene, this.camera);
+        this.graphics.render();
+        endPrewarm();
         this.player.attachCharacter();
         this.thief.attachCharacter();
         this.buffs.attachModels();

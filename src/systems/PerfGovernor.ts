@@ -69,4 +69,26 @@ export class PerfGovernor {
     }
     return true;
   }
+
+  /** Nấc tự hạ hiện tại (đọc từ máy) để hiện trong Cài đặt */
+  static savedLevel(): number {
+    return readSaved();
+  }
+
+  /** Người chơi bấm "đặt lại" trong Cài đặt: về nấc 0, Game áp ở lần applySettings kế tiếp */
+  private static resetPending = false;
+  static requestReset(): void {
+    PerfGovernor.resetPending = true;
+    try {
+      localStorage.setItem(KEY, '0');
+    } catch {
+      /* bỏ qua */
+    }
+  }
+  consumeReset(): void {
+    if (!PerfGovernor.resetPending) return;
+    PerfGovernor.resetPending = false;
+    this.level = 0;
+    this.settle = SETTLE_SEC;
+  }
 }

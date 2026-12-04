@@ -1,0 +1,82 @@
+{
+  "id": "city-flyover-approach",
+  "biome": "city",
+  "difficulty": 2,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "cargoTricycle",
+      "lane": 2,
+      "z": 13.6
+    },
+    {
+      "type": "barrels",
+      "lane": 2,
+      "z": 35.9
+    },
+    {
+      "type": "brokenPole",
+      "lane": 1,
+      "z": 35.7
+    },
+    {
+      "type": "coach",
+      "lane": 0,
+      "z": 39.6
+    },
+    {
+      "type": "coach",
+      "lane": 0,
+      "z": 67.8
+    },
+    {
+      "type": "fallenBillboard",
+      "lane": 0,
+      "z": 92.2,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    }
+  ],
+  "money": [
+    {
+      "lane": 0,
+      "z": 17.1,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 2,
+      "z": 45.8,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 74.0,
+      "kind": "bundle"
+    },
+    {
+      "lane": 2,
+      "z": 94.4,
+      "kind": "bundle"
+    },
+    {
+      "lane": 2,
+      "z": 111,
+      "kind": "stack"
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 0,
+      "z": 25.3
+    },
+    {
+      "lane": 2,
+      "z": 53.7
+    }
+  ]
+}

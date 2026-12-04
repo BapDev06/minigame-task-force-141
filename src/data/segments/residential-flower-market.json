@@ -1,0 +1,87 @@
+{
+  "id": "residential-flower-market",
+  "biome": "residential",
+  "difficulty": 3,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "barrels",
+      "lane": 1,
+      "z": 12.4
+    },
+    {
+      "type": "fallenBillboard",
+      "lane": 2,
+      "z": 12.2
+    },
+    {
+      "type": "sedan",
+      "lane": 0,
+      "z": 14.1
+    },
+    {
+      "type": "bus",
+      "lane": 1,
+      "z": 37.3
+    },
+    {
+      "type": "bus",
+      "lane": 2,
+      "z": 37.3
+    },
+    {
+      "type": "hangingSign",
+      "lane": 0,
+      "z": 58.9,
+      "lanes": [
+        0,
+        1
+      ]
+    },
+    {
+      "type": "sedan",
+      "lane": 2,
+      "z": 60.7
+    },
+    {
+      "type": "coach",
+      "lane": 2,
+      "z": 85.2
+    },
+    {
+      "type": "cargoTricycle",
+      "lane": 0,
+      "z": 82.5
+    }
+  ],
+  "money": [
+    {
+      "lane": 1,
+      "z": 18.2,
+      "kind": "bundle"
+    },
+    {
+      "lane": 0,
+      "z": 42.4,
+      "kind": "bundle"
+    },
+    {
+      "lane": 1,
+      "z": 64.8,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 1,
+      "z": 91.4,
+      "kind": "trail",
+      "count": 3
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 0,
+      "z": 49.5
+    }
+  ]
+}

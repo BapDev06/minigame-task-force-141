@@ -1,0 +1,96 @@
+{
+  "id": "residential-temple-road",
+  "biome": "residential",
+  "difficulty": 2,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "boomGate",
+      "lane": 0,
+      "z": 12.2,
+      "lanes": [
+        0,
+        1
+      ]
+    },
+    {
+      "type": "bus",
+      "lane": 2,
+      "z": 15.1
+    },
+    {
+      "type": "clothesline",
+      "lane": 0,
+      "z": 37.1,
+      "lanes": [
+        0,
+        1
+      ]
+    },
+    {
+      "type": "motorbike",
+      "lane": 2,
+      "z": 37.9
+    },
+    {
+      "type": "clothesline",
+      "lane": 1,
+      "z": 60.9,
+      "lanes": [
+        1,
+        2
+      ]
+    },
+    {
+      "type": "bus",
+      "lane": 0,
+      "z": 63.8
+    },
+    {
+      "type": "taxi",
+      "lane": 0,
+      "z": 90.5
+    },
+    {
+      "type": "sedan",
+      "lane": 2,
+      "z": 90.6
+    }
+  ],
+  "money": [
+    {
+      "lane": 1,
+      "z": 20.2,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 1,
+      "z": 40.9,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 2,
+      "z": 68.9,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 1,
+      "z": 94.7,
+      "kind": "bundle"
+    },
+    {
+      "lane": 1,
+      "z": 111,
+      "kind": "stack"
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 2,
+      "z": 77.7
+    }
+  ]
+}

@@ -1,0 +1,120 @@
+{
+  "id": "residential-water-pipe",
+  "biome": "residential",
+  "difficulty": 3,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "fallenPole",
+      "lane": 1,
+      "z": 12.3,
+      "lanes": [
+        1,
+        2
+      ]
+    },
+    {
+      "type": "motorbike",
+      "lane": 0,
+      "z": 13.0
+    },
+    {
+      "type": "clothesline",
+      "lane": 0,
+      "z": 32.4,
+      "lanes": [
+        0,
+        1
+      ]
+    },
+    {
+      "type": "taxi",
+      "lane": 2,
+      "z": 34.2
+    },
+    {
+      "type": "scaffoldDebris",
+      "lane": 0,
+      "z": 54.6,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "type": "lowBarrier",
+      "lane": 2,
+      "z": 74.9
+    },
+    {
+      "type": "clothesline",
+      "lane": 1,
+      "z": 74.8
+    },
+    {
+      "type": "cargoTricycle",
+      "lane": 0,
+      "z": 76.2
+    },
+    {
+      "type": "pothole",
+      "lane": 2,
+      "z": 97.0
+    },
+    {
+      "type": "clothesline",
+      "lane": 1,
+      "z": 96.3
+    },
+    {
+      "type": "cargoTricycle",
+      "lane": 0,
+      "z": 97.7
+    }
+  ],
+  "money": [
+    {
+      "lane": 1,
+      "z": 16.0,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 1,
+      "z": 38.2,
+      "kind": "bundle"
+    },
+    {
+      "lane": 0,
+      "z": 57.2,
+      "kind": "bundle"
+    },
+    {
+      "lane": 2,
+      "z": 79.8,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 2,
+      "z": 101.2,
+      "kind": "bundle"
+    },
+    {
+      "lane": 2,
+      "z": 111,
+      "kind": "stack"
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 1,
+      "z": 23.1
+    },
+    {
+      "lane": 0,
+      "z": 64.9
+    }
+  ]
+}
