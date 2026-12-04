@@ -1,3 +1,4 @@
+import { VOUCHER } from '../data/ending';
 import type { RunSummary } from '../systems/ScoreSystem';
 import type { GameMode } from '../systems/UpgradeSystem';
 import { countUp, el, num, UiSound, vnd, wait } from './kit';
@@ -33,6 +34,7 @@ export class ResultScreen {
   private readonly recordEl: HTMLDivElement;
   private readonly scoreEl: HTMLDivElement;
   private readonly statsEl: HTMLDivElement;
+  private readonly rewardEl: HTMLDivElement;
   private readonly treasuryEl: HTMLDivElement;
   private readonly walletEl: HTMLSpanElement;
   private readonly stampEl: HTMLDivElement;
@@ -50,6 +52,13 @@ export class ResultScreen {
     this.scoreEl = el('div', 'rs-score', '0');
     scoreWrap.appendChild(this.scoreEl);
     this.statsEl = el('div', 'rs-stats');
+
+    // Thẻ nhận thưởng 4.000đ (chỉ hiện khi hoàn thành trọn vẹn chế độ Thường)
+    this.rewardEl = el('div', 'rs-reward hidden');
+    this.rewardEl.innerHTML =
+      `<div class="rs-rw-head">★ ${VOUCHER.REWARD_TITLE} ★</div>` +
+      `<div class="rs-rw-val">NHẬN NGAY ${VOUCHER.AMOUNT.toUpperCase()}</div>` +
+      `<div class="rs-rw-note">${VOUCHER.REWARD_NOTE}</div>`;
 
     this.treasuryEl = el('div', 'rs-treasury');
     this.treasuryEl.innerHTML = '<div class="rs-tr-head">KHO BẠC NHÀ NƯỚC</div>';
@@ -80,7 +89,7 @@ export class ResultScreen {
     small.append(mk('home', 'Menu', a.onMenu), mk('trophy', 'Xếp hạng', a.onLeaderboard), mk('share', 'Chia sẻ', a.onShare));
     this.actionsEl.append(retry, small);
 
-    card.append(this.titleEl, this.starsEl, this.recordEl, scoreWrap, this.statsEl, this.treasuryEl, this.rankEl, this.actionsEl);
+    card.append(this.titleEl, this.starsEl, this.recordEl, scoreWrap, this.statsEl, this.rewardEl, this.treasuryEl, this.rankEl, this.actionsEl);
     this.root.appendChild(card);
     container.appendChild(this.root);
   }
@@ -101,6 +110,8 @@ export class ResultScreen {
       ? Array.from({ length: 3 }, (_, i) => `<span class="${i < s.stars ? 'on' : ''}" style="animation-delay:${0.3 + i * 0.2}s">★</span>`).join('')
       : '';
     this.recordEl.classList.add('hidden');
+    this.rewardEl.classList.add('hidden');
+    this.rewardEl.classList.remove('pop');
     this.scoreEl.textContent = '0';
     this.rankEl.textContent = '';
     this.walletEl.textContent = vnd(o.walletBefore);
@@ -121,6 +132,11 @@ export class ResultScreen {
     if (o.isNewRecord) {
       this.recordEl.classList.remove('hidden');
       UiSound.stamp();
+    }
+    if (o.mode === 'casual' && s.won && !o.autoPlay) {
+      this.rewardEl.classList.remove('hidden');
+      this.rewardEl.classList.add('pop');
+      UiSound.coin();
     }
     await wait(250);
     if (!alive()) return;
