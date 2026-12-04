@@ -197,19 +197,33 @@ function migrateLegacy(): SaveData {
 }
 
 let cache: SaveData | null = null;
+/** Chuỗi JSON gần nhất đã đồng bộ với localStorage (phát hiện khi người dùng xóa/sửa từ bên ngoài) */
+let lastRaw: string | null = null;
 
 function load(): SaveData {
-  if (cache) return cache;
   const raw = readRaw(STORAGE_KEYS.SAVE);
+  if (cache && raw === lastRaw) return cache;
+
+  // Người dùng vừa xóa localStorage từ bên ngoài (không cần F5): reset sạch về mặc định, không ghi đè ngược cache cũ
+  if (raw === null && lastRaw !== null) {
+    lastRaw = null;
+    cache = defaultSave();
+    return cache;
+  }
+
   if (raw) {
     try {
       const parsed = JSON.parse(raw) as Partial<SaveData>;
       cache = sanitize(parsed);
+      lastRaw = raw;
       return cache;
     } catch {
       // JSON hỏng → thử migrate key cũ bên dưới
     }
   }
+
+  // Trường hợp trình duyệt chặn localStorage: vẫn giữ cache trong phiên chơi
+  if (cache) return cache;
   cache = migrateLegacy();
   persist();
   return cache;
@@ -218,7 +232,9 @@ function load(): SaveData {
 function persist(): void {
   if (!cache) return;
   try {
-    window.localStorage.setItem(STORAGE_KEYS.SAVE, JSON.stringify(cache));
+    const json = JSON.stringify(cache);
+    window.localStorage.setItem(STORAGE_KEYS.SAVE, json);
+    lastRaw = json;
   } catch {
     // Bỏ qua nếu không thể ghi (ẩn danh / đầy bộ nhớ)
   }
@@ -232,6 +248,7 @@ export const Storage = {
   /** Đọc lại từ localStorage (gọi khi nghi dữ liệu bị xóa từ bên ngoài) */
   reload(): void {
     cache = null;
+    lastRaw = null;
     load();
   },
 
@@ -312,6 +329,14 @@ export const Storage = {
     const s = load();
     s.clubPerk = true;
     s.clubPromptShown = true;
+    persist();
+  },
+
+  /** Đặt lại trạng thái lời mời CLB (dùng khi test trong MENU DEV) */
+  resetClubPerk(): void {
+    const s = load();
+    s.clubPerk = false;
+    s.clubPromptShown = false;
     persist();
   },
 

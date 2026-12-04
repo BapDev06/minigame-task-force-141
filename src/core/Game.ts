@@ -1837,7 +1837,19 @@ export class Game {
           { label: 'Bỏ qua mọi cảnh', on: () => this.cutscenes.debugSkipAny, run: () => (this.cutscenes.debugSkipAny = !this.cutscenes.debugSkipAny) },
         ],
       },
-      { title: 'Ví', items: [{ label: '+5.000.000đ', run: () => Storage.addWallet(5_000_000) }] },
+      {
+        title: 'Ví & Save',
+        items: [
+          { label: '+5.000.000đ', run: () => Storage.addWallet(5_000_000) },
+          {
+            label: 'Reset lời mời CLB',
+            run: () => {
+              Storage.resetClubPerk();
+              this.reviveUsed = false;
+            },
+          },
+        ],
+      },
     ];
     this.screens.modal.open('MENU DEV', buildDevMenu(sections, () => this.resumeGame()), { onClose: () => this.updateDebugOverlay() });
   }
