@@ -1208,5 +1208,7 @@ export const COLORS = {
   BUFF_CSCD: 0x4f6b3a,
   BUFF_VACUUM: 0xff4fd8,
   DEBUG_HITBOX: 0x29e3f0,
+  /** Lớp (layer) riêng của khung hitbox debug: camera bật / tắt lớp này để hiện / ẩn */
+  DEBUG_LAYER: 5,
   DEBUG_OBSTACLE_HITBOX: 0xe23b2e,
 } as const;

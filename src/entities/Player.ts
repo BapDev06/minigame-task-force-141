@@ -96,6 +96,7 @@ export class Player {
 
     this.updateHitbox();
     this.debugHelper = debug ? new THREE.Box3Helper(this.hitbox, new THREE.Color(COLORS.DEBUG_HITBOX)) : null;
+    this.debugHelper?.layers.set(COLORS.DEBUG_LAYER);
     this.syncVisual(1);
   }
 

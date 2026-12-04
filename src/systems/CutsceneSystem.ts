@@ -151,6 +151,8 @@ export class CutsceneSystem {
   private shotIndex = 0;
   private shotTime = 0;
   private canSkip = false;
+  /** Debug: cho bỏ qua mọi cutscene ngay lập tức */
+  debugSkipAny = false;
   private onComplete: (() => void) | null = null;
   private finalize: (() => void) | null = null;
   private ctx: CutsceneContext | null = null;
@@ -222,7 +224,8 @@ export class CutsceneSystem {
   };
 
   private trySkip(): boolean {
-    if (!this.activeId || !this.canSkip || this.elapsedTotal < CUTSCENE.SKIP_ARM_SEC) return false;
+    if (!this.activeId) return false;
+    if (!this.debugSkipAny && (!this.canSkip || this.elapsedTotal < CUTSCENE.SKIP_ARM_SEC)) return false;
     this.finishCurrent();
     return true;
   }
@@ -523,7 +526,7 @@ export class CutsceneSystem {
     this.shotTime = 0;
     this.elapsedTotal = 0;
 
-    this.skipHintEl.classList.toggle('hidden', !this.canSkip);
+    this.skipHintEl.classList.toggle('hidden', !this.canSkip && !this.debugSkipAny);
     this.skipHintEl.classList.remove('armed');
     this.overlay.classList.remove('hidden');
     // Kích hoạt animation letterbox trượt vào

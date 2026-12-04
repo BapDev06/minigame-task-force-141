@@ -1382,3 +1382,47 @@
   0%, 30% { transform: rotate(-90deg); }
   60%, 100% { transform: rotate(0deg); }
 }
+
+/* ===== Menu DEV (chỉ ?debug=1) ===== */
+.dev-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 62vh;
+  overflow-y: auto;
+}
+.dev-sec-title {
+  margin-top: 4px;
+  font-family: 'Anton SC', Impact, sans-serif;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  color: #b91c1c;
+}
+.dev-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.dev-btn {
+  padding: 8px 6px;
+  border: 2px solid #1e293b;
+  border-radius: 10px;
+  background: #fff;
+  color: #0f172a;
+  font-family: 'Playpen Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.dev-btn:active {
+  transform: scale(0.96);
+}
+.dev-btn.on {
+  background: #16a34a;
+  border-color: #166534;
+  color: #fff;
+}
+.dev-btn.off {
+  background: #e2e8f0;
+  color: #475569;
+}

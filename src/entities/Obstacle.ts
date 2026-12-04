@@ -106,6 +106,7 @@ export class Obstacle {
     this.group.visible = false;
 
     this.debugHelper = debug ? new THREE.Box3Helper(this.hitbox, new THREE.Color(COLORS.DEBUG_OBSTACLE_HITBOX)) : null;
+    this.debugHelper?.layers.set(COLORS.DEBUG_LAYER);
     if (this.debugHelper) this.debugHelper.visible = false;
   }
 

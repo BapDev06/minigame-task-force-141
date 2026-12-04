@@ -31,6 +31,8 @@ export interface ScreensCallbacks {
   onPause: () => void;
   onResume: () => void;
   onQuitFromPause: () => void;
+  /** Debug: nút MENU DEV trong màn tạm dừng */
+  onDevFromPause?: () => void;
   /** Render 1 khung hình cảnh 3D rồi trả canvas WebGL (cho ảnh chia sẻ) */
   captureScene?: () => HTMLCanvasElement | null;
 }
@@ -85,6 +87,7 @@ export class Screens {
       onResume: cb.onResume,
       onSettings: () => this.openSettings(),
       onQuit: cb.onQuitFromPause,
+      onDev: cb.onDevFromPause,
     });
     this.modal = new Modal(container);
   }

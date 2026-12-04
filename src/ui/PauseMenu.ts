@@ -7,6 +7,8 @@ export interface PauseActions {
   onResume: () => void;
   onSettings: () => void;
   onQuit: () => void;
+  /** Chỉ có ở chế độ debug: mở menu DEV */
+  onDev?: () => void;
 }
 
 /**
@@ -36,6 +38,7 @@ export class PauseMenu {
       ...(Fullscreen.supported ? [button('Toàn màn hình', () => void Fullscreen.toggle(), 'ghost', 'expand')] : []),
       button('Về menu', a.onQuit, 'ghost', 'home'),
     );
+    if (a.onDev) card.appendChild(button('MENU DEV', a.onDev, 'danger', 'settings'));
     this.overlay.appendChild(card);
     container.append(this.btn, this.overlay);
   }
