@@ -1443,6 +1443,10 @@ export class Game {
           playerZ: this.player.z,
           speed: cruise,
         });
+        // Trong cutscene CSGT lần đầu: tiền đang được Máy hút bụi kéo về vẫn được nhặt bình thường
+        if (!isCs2 && this.buffs.isVacuumActive) {
+          this.collision.checkPickups(this.player, this.segments.activePickups);
+        }
         if (isCs2) this.audio.updateEngine(cruise, true, dt, true);
       }
       this.fx.update(dt * this.cutscenes.timeScale);

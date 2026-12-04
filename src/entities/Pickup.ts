@@ -197,6 +197,8 @@ export class Pickup {
   /** Hút tờ tiền bay về phía xe người chơi khi đang bật buff Máy hút bụi */
   pullTowards(targetX: number, targetY: number, targetZ: number, dt: number, speed: number): void {
     if (!this.active) return;
+    // Gỡ bám nóc xe tải để tiền bay tự do về phía xe (nhất là khi CSGT đẩy xe tải dạt lề)
+    this.follow = null;
     const dx = targetX - this.worldX;
     const dy = targetY - this.baseY;
     const dz = targetZ - this.worldZ;
