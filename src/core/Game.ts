@@ -673,6 +673,7 @@ export class Game {
       menu: this.menuScene,
       player: this.player,
       thief: this.thief,
+      weather: this.weather.current,
       sfx: (name) => {
         if (name === 'whoosh') this.audio.playWhoosh();
         else if (name === 'crash') this.audio.playCrash();

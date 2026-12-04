@@ -1,28 +1,47 @@
 import * as THREE from 'three';
 import { DAY, RENDER } from '../config';
 import { Storage } from '../save/Storage';
-import type { WeatherSystem } from './WeatherSystem';
+import type { WeatherKind, WeatherSystem } from './WeatherSystem';
 
 /** Thoại / phụ đề đổi theo ngày – đêm (đọc từ Cài đặt) */
 export function dayNightText(night: string, day: string): string {
   return Storage.getSettings().dayMode ? day : night;
 }
 
+const INTRO_LINE = '23 giờ. Phố đêm vẫn tấp nập xe cộ...';
+
+/** Câu mở đầu khớp cả ngày/đêm lẫn thời tiết thực tế (không bao giờ nói "nắng" khi đang mưa/sương mù) */
+function introLineFor(day: boolean, weather: WeatherKind): string {
+  if (day) {
+    if (weather === 'rain') return '4 giờ chiều. Trời đổ mưa chiều, phố xá vẫn tấp nập xe cộ...';
+    if (weather === 'storm' || weather === 'flood') return '4 giờ chiều. Mưa giông tầm tã, phố xá vẫn tấp nập xe cộ...';
+    if (weather === 'fog') return '4 giờ chiều. Trời chiều âm u sương mù, xe cộ vẫn tấp nập...';
+    return '4 giờ chiều. Phố xá nắng chang chang, xe cộ tấp nập...';
+  }
+  if (weather === 'rain') return '23 giờ. Phố đêm lất phất mưa, xe cộ vẫn tấp nập...';
+  if (weather === 'storm' || weather === 'flood') return '23 giờ. Đêm mưa giông tầm tã, phố xá vẫn tấp nập xe cộ...';
+  if (weather === 'fog') return '23 giờ. Phố đêm bảng lảng sương mù, xe cộ vẫn tấp nập...';
+  return INTRO_LINE;
+}
+
 /** Cặp câu đêm → ngày cho phụ đề cutscene */
 const DAY_LINES: ReadonlyArray<readonly [string, string]> = [
   ['Tan lớp đêm ở Trường ĐH Mở', 'Tan lớp chiều ở Trường ĐH Mở'],
   ['giữa phố đêm', 'giữa phố đông người'],
-  ['23 giờ. Phố đêm vẫn tấp nập xe cộ...', '4 giờ chiều. Phố xá nắng chang chang, xe cộ tấp nập...'],
   ['phố đêm', 'phố phường'],
   ['đêm nay', 'hôm nay'],
   ['Đêm nay', 'Hôm nay'],
 ];
 
-/** Phụ đề: chơi ban ngày thì đổi các cụm chỉ ban đêm sang ban ngày */
-export function adaptLineForTime(text: string): string {
-  if (!Storage.getSettings().dayMode) return text;
+/** Phụ đề: đổi theo ngày/đêm và thời tiết thực tế đang hiển thị */
+export function adaptLineForTime(text: string, weather: WeatherKind = 'clear'): string {
+  const day = Storage.getSettings().dayMode;
   let out = text;
-  for (const [night, day] of DAY_LINES) out = out.split(night).join(day);
+  if (out.includes(INTRO_LINE)) {
+    out = out.split(INTRO_LINE).join(introLineFor(day, weather));
+  }
+  if (!day) return out;
+  for (const [night, dayText] of DAY_LINES) out = out.split(night).join(dayText);
   return out;
 }
 
