@@ -20,7 +20,7 @@ export const CREDITS: readonly CreditGroup[] = [
       { label: 'Mã nguồn GitHub', url: PROJECT.GITHUB_URL },
     ],
   },
-  { title: 'Phát triển', lines: ['Nguyễn Thanh Triều', 'Ngô Nhật Tuấn', 'Dư Đặng Thanh Ngân', 'Anh Lao đe và chị Gehihi'] },
+  { title: 'Phát triển', lines: ['Nhật Tuấn', 'Thành Long', 'Thanh Triều', 'Thanh Ngân', 'Anh Lao đe và chị Gehihi'] },
   { title: 'Nhân vật & mô hình 3D', lines: ['Đội ngũ Tổ 141'] },
   {
     title: 'Mã nguồn mở',
