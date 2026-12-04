@@ -43,13 +43,18 @@ export class Modal {
     return !this.backdrop.classList.contains('hidden');
   }
 
-  open(title: string, body: HTMLElement, opts: { onClose?: () => void; dismissible?: boolean; wide?: boolean } = {}): void {
+  open(
+    title: string,
+    body: HTMLElement,
+    opts: { onClose?: () => void; dismissible?: boolean; wide?: boolean; extraWide?: boolean } = {},
+  ): void {
     window.clearTimeout(this.hideTimer);
     this.titleEl.textContent = title;
     this.bodyEl.replaceChildren(body);
     this.onClose = opts.onClose ?? null;
     this.dismissible = opts.dismissible !== false;
     this.card.classList.toggle('wide', opts.wide === true);
+    this.card.classList.toggle('extra-wide', opts.extraWide === true);
     (this.card.querySelector('.ui-modal-close') as HTMLElement).style.display = this.dismissible ? '' : 'none';
     this.backdrop.classList.remove('hidden', 'closing');
     this.card.classList.remove('pop');
