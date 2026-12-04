@@ -1,0 +1,268 @@
+{
+  "id": "city-parking-exit",
+  "biome": "city",
+  "difficulty": 3,
+  "length": 240,
+  "obstacles": [
+    {
+      "type": "rampTruck",
+      "lane": 0,
+      "z": 18.8
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 34.3
+    },
+    {
+      "type": "rampTruck",
+      "lane": 1,
+      "z": 25.2
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 39.9
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 54.3
+    },
+    {
+      "type": "boomGate",
+      "lane": 2,
+      "z": 20.6
+    },
+    {
+      "type": "pothole",
+      "lane": 2,
+      "z": 38.7
+    },
+    {
+      "type": "barrels",
+      "lane": 2,
+      "z": 52.5
+    },
+    {
+      "type": "rampTruck",
+      "lane": 0,
+      "z": 84.6
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 98.8
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 112.0
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 126.2
+    },
+    {
+      "type": "rampTruck",
+      "lane": 2,
+      "z": 91.6
+    },
+    {
+      "type": "containerTruck",
+      "lane": 2,
+      "z": 105.7
+    },
+    {
+      "type": "containerTruck",
+      "lane": 2,
+      "z": 119.7
+    },
+    {
+      "type": "containerTruck",
+      "lane": 2,
+      "z": 133.1
+    },
+    {
+      "type": "boomGate",
+      "lane": 1,
+      "z": 84.9
+    },
+    {
+      "type": "lowBarrier",
+      "lane": 1,
+      "z": 102.8
+    },
+    {
+      "type": "pothole",
+      "lane": 1,
+      "z": 120.4
+    },
+    {
+      "type": "pothole",
+      "lane": 1,
+      "z": 134.9
+    },
+    {
+      "type": "lowBarrier",
+      "lane": 0,
+      "z": 156.4,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "type": "rampTruck",
+      "lane": 1,
+      "z": 182.1
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 196.5
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 209.4
+    },
+    {
+      "type": "rampTruck",
+      "lane": 2,
+      "z": 189.7
+    },
+    {
+      "type": "containerTruck",
+      "lane": 2,
+      "z": 204.6
+    },
+    {
+      "type": "containerTruck",
+      "lane": 2,
+      "z": 217.5
+    },
+    {
+      "type": "boomGate",
+      "lane": 0,
+      "z": 182.7
+    },
+    {
+      "type": "barrels",
+      "lane": 0,
+      "z": 198.6
+    },
+    {
+      "type": "barrels",
+      "lane": 0,
+      "z": 212.8
+    }
+  ],
+  "money": [
+    {
+      "lane": 0,
+      "z": 15.0,
+      "kind": "trail",
+      "count": 6
+    },
+    {
+      "lane": 1,
+      "z": 21.4,
+      "kind": "trail",
+      "count": 6
+    },
+    {
+      "lane": 1,
+      "z": 40.0,
+      "kind": "bundle"
+    },
+    {
+      "lane": 2,
+      "z": 6.0,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 0,
+      "z": 80.8,
+      "kind": "trail",
+      "count": 6
+    },
+    {
+      "lane": 0,
+      "z": 99.4,
+      "kind": "bundle"
+    },
+    {
+      "lane": 2,
+      "z": 87.8,
+      "kind": "trail",
+      "count": 6
+    },
+    {
+      "lane": 2,
+      "z": 106.4,
+      "kind": "bundle"
+    },
+    {
+      "lane": 1,
+      "z": 71.8,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 0,
+      "z": 158.7,
+      "kind": "bundle"
+    },
+    {
+      "lane": 1,
+      "z": 178.3,
+      "kind": "trail",
+      "count": 6
+    },
+    {
+      "lane": 1,
+      "z": 196.9,
+      "kind": "bundle"
+    },
+    {
+      "lane": 2,
+      "z": 185.9,
+      "kind": "trail",
+      "count": 6
+    },
+    {
+      "lane": 2,
+      "z": 204.5,
+      "kind": "bundle"
+    },
+    {
+      "lane": 0,
+      "z": 169.3,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 0,
+      "z": 231,
+      "kind": "stack"
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 2,
+      "z": 68.9
+    },
+    {
+      "lane": 1,
+      "z": 147.5
+    },
+    {
+      "lane": 0,
+      "z": 166.0
+    }
+  ]
+}

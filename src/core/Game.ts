@@ -3,6 +3,7 @@ import {
   CAMERA,
   CLUB,
   COLLISION,
+  COLORS,
   PAUSE,
   FX,
   SFX_TIMING,
@@ -53,6 +54,7 @@ import type { GameMode } from '../systems/UpgradeSystem';
 import { Hud } from '../ui/Hud';
 import { Screens } from '../ui/Screens';
 import { UiSound } from '../ui/kit';
+import { buildDevMenu, type DevSection } from '../ui/DevMenu';
 import { MissionSystem } from '../systems/MissionSystem';
 import { ReviveOffer, clubUrl } from '../ui/ReviveOffer';
 import { PhotoCamera } from '../systems/PhotoCamera';
@@ -158,6 +160,8 @@ export class Game {
   // Debug (?debug=1)
   private readonly isDebug: boolean;
   private godMode = false;
+  /** Menu DEV: tốc độ cutscene (tua nhanh) */
+  private devCutsceneSpeed = 1;
   private debugEl: HTMLDivElement | null = null;
   private debugTimer = 0;
 
@@ -169,10 +173,9 @@ export class Game {
     const dpr = window.devicePixelRatio || 1;
     const settings = Storage.getSettings();
     // Tỉ lệ render (Cài đặt) nhân vào mật độ điểm ảnh
+    // 100% = nét theo màn hình (trần theo mức đồ hoạ); máy tự hạ nấc 2+ thì về 1x (hiện trong Cài đặt)
     const scale = settings.renderScale;
-    if (settings.quality === 'low' || this.perf.level >= 2) return Math.max(0.5, scale);
-    const isCoarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
-    const cap = isCoarsePointer ? 1.5 : RENDER.MAX_PIXEL_RATIO;
+    const cap = this.perf.level >= 2 ? 1 : settings.quality === 'low' ? RENDER.LOW_PIXEL_RATIO : RENDER.MAX_PIXEL_RATIO;
     return Math.max(0.5, Math.min(dpr, cap) * scale);
   }
 
@@ -514,6 +517,7 @@ export class Game {
         this.loop.resume();
         this.showMenu();
       },
+      onDevFromPause: this.isDebug ? () => this.openDevMenu() : undefined,
       captureScene: () => {
         // Thắng: cảnh kết đã dàn dựng sẵn → chụp đúng khung đó; còn lại dùng máy ảnh riêng nhìn vào CSHS
         if (this.state.is('Win')) {
@@ -527,6 +531,7 @@ export class Game {
     if (this.isDebug) {
       this.debugEl = this.createDebugOverlay();
       this.container.appendChild(this.debugEl);
+      this.camera.layers.enable(COLORS.DEBUG_LAYER);
     }
 
     // 9. Sự kiện gameplay (KHÔNG hiện toast giữa màn khi nhặt buff / né đòn / vỡ khiên)
@@ -642,6 +647,7 @@ export class Game {
   private applySettings(settings: Readonly<SaveSettings>): void {
     this.audio.setMuted(settings.muted);
     this.audio.setVolumes(settings.sfxVolume, settings.musicVolume);
+    this.perf.consumeReset();
     this.renderer.setPixelRatio(this.getTargetPixelRatio());
     this.graphics.apply(this.perf.adjust(settings));
     this.dayNight.apply(settings.dayMode, settings.brightness);
@@ -701,6 +707,11 @@ export class Game {
     void AnimationLibrary.getInstance()
       .load((ratio) => this.screens.setLoadingProgress(ratio))
       .then(() => {
+        // Tạo sẵn vật cản + biên dịch shader trong lúc còn màn tải (hết tụt FPS khi gặp vật cản lần đầu)
+        const endPrewarm = this.segments.prewarm();
+        this.renderer.compile(this.scene, this.camera);
+        this.graphics.render();
+        endPrewarm();
         this.player.attachCharacter();
         this.thief.attachCharacter();
         this.buffs.attachModels();
@@ -1414,6 +1425,7 @@ export class Game {
       dt *= this.tutorial.timeScale;
     }
     if (this.state.is('Cutscene')) {
+      dt *= this.devCutsceneSpeed;
       // Trong CSGT_INTRO & CS2, tiếp tục chạy mượt trên đường trống thay vì đứng hình
       if (this.cutscenes.liveWorld) {
         const isCs2 = this.cutscenes.currentId === 'CS2' || this.cutscenes.currentId === 'CS3';
@@ -1768,11 +1780,64 @@ export class Game {
     if (!this.debugEl) return;
     const { geometries, textures } = this.renderer.info.memory;
     const { calls, triangles } = this.renderer.info.render;
+    const tags = [this.godMode ? 'GOD' : '', this.devCutsceneSpeed > 1 ? `CS x${this.devCutsceneSpeed}` : ''].filter(Boolean).join(' ');
+    // Gọn 3 dòng; phím tắt + công cụ nằm trong MENU DEV (màn Tạm dừng)
     this.debugEl.textContent =
-      `FPS: ${this.loop.fps} | Calls: ${calls} | Tris: ${triangles} | ${this.mode.toUpperCase()} L${this.phase.loop} P${this.phase.currentPhase}${this.godMode ? ' [GOD]' : ''}\n` +
-      `PhaseTime: ${this.phase.elapsed.toFixed(1)}/${this.phase.duration}s | Speed: ${this.speed.toFixed(1)} m/s | Gap: ${this.phase.gap.toFixed(1)}m\n` +
-      `Y: ${this.player.y.toFixed(2)}m | Proj: ${this.projectiles.activeCount} | Mem: ${geometries}g/${textures}t\n` +
-      `[1/2/3]Phase [G]God [T]+15s [C/X/V]Buff [M]+5tr [N]Vòng13`;
+      `${this.loop.fps} fps · ${calls} dc · ${(triangles / 1000).toFixed(0)}k tri · ${geometries}g/${textures}t\n` +
+      `${this.mode === 'casual' ? 'THƯỜNG' : 'ENDLESS'} V${this.phase.loop} P${this.phase.currentPhase} · ${this.phase.elapsed.toFixed(1)}/${this.phase.duration}s · ${this.speed.toFixed(0)} m/s\n` +
+      `gap ${this.phase.gap.toFixed(1)}m · y ${this.player.y.toFixed(2)} · đạn ${this.projectiles.activeCount}${tags ? ' · ' + tags : ''}`;
+  }
+
+  /** Menu DEV (chỉ ?debug=1), mở từ màn Tạm dừng: hiển thị, nhảy phase, buff, cutscene, ví */
+  private openDevMenu(): void {
+    const casual = this.mode === 'casual';
+    const endless = this.mode === 'endless';
+    type Item = DevSection['items'][number];
+    const buff = (label: string, type: BuffType): Item => ({ label, run: () => this.handleBuffCollect(type), resume: true });
+    const flood = (): void => {
+      this.weather.set('flood', Storage.getSettings().quality === 'low');
+      this.weather.startFlood();
+    };
+    const toEndlessLoop13 = (): void => {
+      this.phase.debugSetLoop(13);
+      this.endlessMode.syncPlan();
+    };
+    const stage: Item[] = casual
+      ? [
+          { label: 'Phase 1', run: () => this.debugJumpToPhase(1), resume: true },
+          { label: 'Phase 2', run: () => this.debugJumpToPhase(2), resume: true },
+          { label: 'Phase 3', run: () => this.debugJumpToPhase(3), resume: true },
+          { label: 'Thắng ngay (cảnh kết)', run: () => this.handleWin(10), resume: true },
+          { label: 'Mưa ngập (kết Nhà Bè)', run: flood, resume: true },
+        ]
+      : [{ label: 'Lên vòng 13', run: toEndlessLoop13, resume: true }];
+    const sections: DevSection[] = [
+      {
+        title: 'Hiển thị',
+        items: [
+          { label: 'Bảng thông số', on: () => !!this.debugEl && !this.debugEl.classList.contains('hidden'), run: () => this.debugEl?.classList.toggle('hidden') },
+          { label: 'Khung hitbox', on: () => this.camera.layers.isEnabled(COLORS.DEBUG_LAYER), run: () => this.camera.layers.toggle(COLORS.DEBUG_LAYER) },
+          { label: 'Bất tử (G)', on: () => this.godMode, run: () => (this.godMode = !this.godMode) },
+        ],
+      },
+      {
+        title: 'Màn chơi',
+        items: [...stage, { label: '+15 giây', run: () => this.phase.debugSkipTime(15), resume: true }, { label: 'Ngã ngay', run: () => this.handleCrash(), resume: true }],
+      },
+      {
+        title: 'Buff',
+        items: [buff('CSGT', 'csgt'), buff('CSCĐ khiên', 'cscd'), buff('Nam châm', 'vacuum'), buff('x2 tiền', 'double'), ...(endless ? [buff('x2 EXP', 'exp')] : [])],
+      },
+      {
+        title: 'Cutscene',
+        items: [
+          { label: 'Tua x4', on: () => this.devCutsceneSpeed > 1, run: () => (this.devCutsceneSpeed = this.devCutsceneSpeed > 1 ? 1 : 4) },
+          { label: 'Bỏ qua mọi cảnh', on: () => this.cutscenes.debugSkipAny, run: () => (this.cutscenes.debugSkipAny = !this.cutscenes.debugSkipAny) },
+        ],
+      },
+      { title: 'Ví', items: [{ label: '+5.000.000đ', run: () => Storage.addWallet(5_000_000) }] },
+    ];
+    this.screens.modal.open('MENU DEV', buildDevMenu(sections, () => this.resumeGame()), { onClose: () => this.updateDebugOverlay() });
   }
 
   dispose(): void {

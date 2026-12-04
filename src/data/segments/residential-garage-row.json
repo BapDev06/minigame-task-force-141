@@ -1,0 +1,210 @@
+{
+  "id": "residential-garage-row",
+  "biome": "residential",
+  "difficulty": 2,
+  "length": 240,
+  "obstacles": [
+    {
+      "type": "coach",
+      "lane": 1,
+      "z": 16.2
+    },
+    {
+      "type": "bus",
+      "lane": 2,
+      "z": 15.1
+    },
+    {
+      "type": "taxi",
+      "lane": 2,
+      "z": 41.4
+    },
+    {
+      "type": "rampTruck",
+      "lane": 0,
+      "z": 71.5
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 86.1
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 100.3
+    },
+    {
+      "type": "containerTruck",
+      "lane": 0,
+      "z": 114.5
+    },
+    {
+      "type": "rampTruck",
+      "lane": 2,
+      "z": 78.0
+    },
+    {
+      "type": "containerTruck",
+      "lane": 2,
+      "z": 92.9
+    },
+    {
+      "type": "containerTruck",
+      "lane": 2,
+      "z": 106.3
+    },
+    {
+      "type": "streetVendor",
+      "lane": 1,
+      "z": 74.0
+    },
+    {
+      "type": "hangingSign",
+      "lane": 1,
+      "z": 90.3
+    },
+    {
+      "type": "streetVendor",
+      "lane": 1,
+      "z": 108.0
+    },
+    {
+      "type": "bus",
+      "lane": 2,
+      "z": 145.1
+    },
+    {
+      "type": "motorbike",
+      "lane": 2,
+      "z": 167.8
+    },
+    {
+      "type": "motorbike",
+      "lane": 0,
+      "z": 167.8
+    },
+    {
+      "type": "lowBarrier",
+      "lane": 1,
+      "z": 167.1
+    },
+    {
+      "type": "rampTruck",
+      "lane": 1,
+      "z": 195.4
+    },
+    {
+      "type": "containerTruck",
+      "lane": 1,
+      "z": 210.6
+    },
+    {
+      "type": "rampTruck",
+      "lane": 2,
+      "z": 201.1
+    },
+    {
+      "type": "containerTruck",
+      "lane": 2,
+      "z": 216.1
+    },
+    {
+      "type": "boomGate",
+      "lane": 0,
+      "z": 197.4
+    },
+    {
+      "type": "boomGate",
+      "lane": 0,
+      "z": 212.7
+    }
+  ],
+  "money": [
+    {
+      "lane": 0,
+      "z": 22.4,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 45.4,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 67.7,
+      "kind": "trail",
+      "count": 6
+    },
+    {
+      "lane": 0,
+      "z": 86.3,
+      "kind": "bundle"
+    },
+    {
+      "lane": 2,
+      "z": 74.2,
+      "kind": "trail",
+      "count": 6
+    },
+    {
+      "lane": 2,
+      "z": 92.8,
+      "kind": "bundle"
+    },
+    {
+      "lane": 1,
+      "z": 58.7,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 0,
+      "z": 150.2,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 170.8,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 191.6,
+      "kind": "trail",
+      "count": 6
+    },
+    {
+      "lane": 2,
+      "z": 197.3,
+      "kind": "trail",
+      "count": 6
+    },
+    {
+      "lane": 0,
+      "z": 182.6,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 0,
+      "z": 231,
+      "kind": "stack"
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 0,
+      "z": 54.1
+    },
+    {
+      "lane": 1,
+      "z": 131.1
+    }
+  ]
+}

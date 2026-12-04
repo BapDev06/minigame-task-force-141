@@ -1,0 +1,101 @@
+{
+  "id": "city-station-road",
+  "biome": "city",
+  "difficulty": 2,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "streetVendor",
+      "lane": 0,
+      "z": 12.7
+    },
+    {
+      "type": "hangingSign",
+      "lane": 2,
+      "z": 12.2
+    },
+    {
+      "type": "cargoTricycle",
+      "lane": 1,
+      "z": 13.6
+    },
+    {
+      "type": "lowBarrier",
+      "lane": 1,
+      "z": 36.1,
+      "lanes": [
+        1,
+        2
+      ]
+    },
+    {
+      "type": "motorbike",
+      "lane": 0,
+      "z": 36.8
+    },
+    {
+      "type": "bus",
+      "lane": 2,
+      "z": 61.8
+    },
+    {
+      "type": "motorbike",
+      "lane": 0,
+      "z": 59.7
+    },
+    {
+      "type": "lowBarrier",
+      "lane": 1,
+      "z": 59.0
+    },
+    {
+      "type": "pothole",
+      "lane": 2,
+      "z": 86.2
+    },
+    {
+      "type": "boomGate",
+      "lane": 0,
+      "z": 85.5
+    },
+    {
+      "type": "coach",
+      "lane": 1,
+      "z": 89.5
+    }
+  ],
+  "money": [
+    {
+      "lane": 0,
+      "z": 17.1,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 1,
+      "z": 39.8,
+      "kind": "bundle"
+    },
+    {
+      "lane": 1,
+      "z": 66.9,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 2,
+      "z": 95.7,
+      "kind": "bundle"
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 1,
+      "z": 48.3
+    },
+    {
+      "lane": 1,
+      "z": 75.1
+    }
+  ]
+}

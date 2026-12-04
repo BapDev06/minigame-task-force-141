@@ -522,3 +522,10 @@ Còn lại / cần test máy thật:
 - Bàn phím PC: bộ gõ tiếng Việt (Unikey/EVKey Telex) làm mất `e.code` và đổi 'w' → 'ư' nên WASD không ăn khi tắt CapsLock. Thêm dự phòng đọc theo ký tự `e.key` (kể cả dấu Telex ghép: sắc ← s, trăng/móc ← w, â ← aa, đ ← dd).
 - Cú drift cảnh kết: khói lốp thưa / nhỏ / sát đất (trước dày đặc che hết người do máy quay thấp ngay sau xe); bọt nước kết ngập cũng giảm.
 - Voucher cảnh kết: máy quay trước đặt sát CSHS nên thân người che kín khung → giờ hạ dần từ trên đầu tờ voucher. Shot drift: điểm nhìn bám theo xe đang trượt (luôn ở giữa). Cutscene trên màn dọc nới FOV hơn (`CUTSCENE.FOV_REF_ASPECT` 1,0, `FOV_MAX` 88) cho cảnh nhỏ lại, thấy đủ người.
+- Menu DEV (`src/ui/DevMenu.ts`, nút đỏ trong màn Tạm dừng khi ?debug=1): bật/tắt bảng thông số, khung hitbox (layer `COLORS.DEBUG_LAYER`), bất tử; nhảy phase, thắng ngay, mưa ngập, vòng 13, +15 s, ngã ngay; nhận từng buff (cả x2 EXP ở Endless); cutscene tua x4 / bỏ qua mọi cảnh; +5 triệu. Bảng thông số gọn 3 dòng ở góc dưới trái.
+- Tỉ lệ render: đồ hoạ THẤP trước đây cứng 1x điểm ảnh nên 100% vẫn mờ trên màn nét cao; giờ 100% = theo màn hình, trần `RENDER.LOW_PIXEL_RATIO` 1,5 (VỪA/CAO 2). Máy tự hạ đồ hoạ (PerfGovernor) nấc 2+ mới về 1x — hiện dòng "Đồ họa tự giảm nấc N" + nút ĐẶT LẠI trong Cài đặt.
+- Tụt FPS lúc gặp vật cản lần đầu: lúc tải game tạo sẵn vật cản mọi loại có trong map (`SegmentManager.prewarm`, tối đa `SEGMENT.PREWARM_MAX` mỗi loại), render 1 lần để biên dịch shader + đẩy lưới lên GPU rồi trả về pool.
+- Nhảy từ nóc xe tải: quãng bay tối đa `PLAYER.ROOF_JUMP_MAX_DIST` 15,5 m (chạy nhanh thì bay ngắn/thấp hơn, tối thiểu `ROOF_JUMP_MIN_AIR`) → mỗi cú đáp đúng thùng kế, không vượt 2 thùng. Giả định: chọn giới hạn quãng nhảy thay vì giãn khoảng thùng (đoàn xe so le 2 làn, giãn 1 làn sẽ lệch làn kia).
+- Người sang đường: 50% đi thành cặp nối đuôi cùng làn (`PHASE_2.CROSSER_PAIR_*`).
+- +24 segment (12 city, 12 residential; sinh bằng script như đợt trước) → 99 segment chơi được.
+- Cần test máy thật: độ nét / FPS với tỉ lệ render mới, cảm giác nhảy nóc xe tải ở tốc độ cao, còn khựng lúc đầu ván không.

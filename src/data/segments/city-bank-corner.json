@@ -1,0 +1,91 @@
+{
+  "id": "city-bank-corner",
+  "biome": "city",
+  "difficulty": 1,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "hangingSign",
+      "lane": 0,
+      "z": 12.2,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "type": "hangingSign",
+      "lane": 1,
+      "z": 34.0,
+      "lanes": [
+        1,
+        2
+      ]
+    },
+    {
+      "type": "bus",
+      "lane": 0,
+      "z": 36.9
+    },
+    {
+      "type": "lowBarrier",
+      "lane": 1,
+      "z": 64.5,
+      "lanes": [
+        1,
+        2
+      ]
+    },
+    {
+      "type": "taxi",
+      "lane": 0,
+      "z": 66.2
+    },
+    {
+      "type": "boomGate",
+      "lane": 1,
+      "z": 90.7,
+      "lanes": [
+        1,
+        2
+      ]
+    },
+    {
+      "type": "cargoTricycle",
+      "lane": 0,
+      "z": 92.1
+    }
+  ],
+  "money": [
+    {
+      "lane": 2,
+      "z": 14.4,
+      "kind": "bundle"
+    },
+    {
+      "lane": 2,
+      "z": 42.0,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 70.2,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 2,
+      "z": 95.6,
+      "kind": "trail",
+      "count": 4
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 1,
+      "z": 79.4
+    }
+  ]
+}

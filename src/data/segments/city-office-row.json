@@ -1,0 +1,92 @@
+{
+  "id": "city-office-row",
+  "biome": "city",
+  "difficulty": 1,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "taxi",
+      "lane": 0,
+      "z": 14.0
+    },
+    {
+      "type": "motorbike",
+      "lane": 1,
+      "z": 13.0
+    },
+    {
+      "type": "fallenBillboard",
+      "lane": 0,
+      "z": 39.4,
+      "lanes": [
+        0,
+        1
+      ]
+    },
+    {
+      "type": "sedan",
+      "lane": 2,
+      "z": 41.2
+    },
+    {
+      "type": "lowBarrier",
+      "lane": 0,
+      "z": 64.8,
+      "lanes": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "type": "pothole",
+      "lane": 1,
+      "z": 88.8
+    },
+    {
+      "type": "hangingSign",
+      "lane": 0,
+      "z": 88.2
+    },
+    {
+      "type": "taxi",
+      "lane": 2,
+      "z": 90.0
+    }
+  ],
+  "money": [
+    {
+      "lane": 2,
+      "z": 18.0,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 1,
+      "z": 45.3,
+      "kind": "trail",
+      "count": 3
+    },
+    {
+      "lane": 0,
+      "z": 67.1,
+      "kind": "bundle"
+    },
+    {
+      "lane": 1,
+      "z": 94.0,
+      "kind": "bundle"
+    },
+    {
+      "lane": 1,
+      "z": 111,
+      "kind": "stack"
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 2,
+      "z": 27.6
+    }
+  ]
+}

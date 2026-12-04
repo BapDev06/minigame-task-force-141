@@ -114,6 +114,9 @@ export const PHASE_2 = {
   WRECK_HOLD_SEC: 2.2,
   /** Sự kiện đường phố: tỉ lệ là người sang đường (còn lại là xe ngược chiều mất lái) */
   STREET_CROSSER_CHANCE: 0.4,
+  /** Người sang đường đi thành cặp nối đuôi (2 người cùng làn, cách CROSSER_PAIR_GAP m) */
+  CROSSER_PAIR_CHANCE: 0.5,
+  CROSSER_PAIR_GAP: 1.3,
   /** Thùng phi cướp hất xuống lăn về phía người chơi (m/s) */
   BARREL_ROLL_SPEED: 6,
   DOUBLE_THROW_DELAY: 0.45,
@@ -362,6 +365,13 @@ export const PLAYER = {
   },
   /** Nhảy từ nóc xe tải cao & xa hơn (bay ~0,9s) để vượt khoảng trống 8,5–11 m giữa 2 thùng hoặc sang nóc làn bên */
   ROOF_JUMP_HEIGHT: 2.6,
+  /**
+   * Nhảy từ nóc thùng bay tối đa bấy nhiêu mét (chạy nhanh thì thời gian bay ngắn lại, nhảy thấp hơn)
+   * → mỗi cú nhảy đáp đúng thùng kế (khoảng trống 8,5–11 m + bấm sớm ≤4,5 m), không bay vượt 2 thùng.
+   */
+  ROOF_JUMP_MAX_DIST: 15.5,
+  /** Thời gian bay tối thiểu của cú nhảy trên nóc (giây) để vẫn thấy rõ động tác */
+  ROOF_JUMP_MIN_AIR: 0.38,
   get ROOF_JUMP_VELOCITY(): number {
     return Math.sqrt(2 * this.GRAVITY * this.ROOF_JUMP_HEIGHT);
   },
@@ -1060,6 +1070,8 @@ export const SEGMENT = {
   SAFE_MARGIN: 10,
   /** Luôn giữ 3 segment hoạt động phía trước người chơi */
   ACTIVE_AHEAD_COUNT: 3,
+  /** Tạo sẵn tối đa bấy nhiêu vật cản mỗi loại lúc tải game (đỡ khựng khi gặp lần đầu) */
+  PREWARM_MAX: 6,
   /** Khoảng đệm sau lưng trước khi dọn segment cũ */
   DESPAWN_BEHIND_PLAYER: 20,
   /** Thời gian phản xạ tối thiểu giữa 2 hàng vật cản (giây) */
@@ -1136,6 +1148,8 @@ export const CAMERA = {
 
 export const RENDER = {
   MAX_PIXEL_RATIO: 2,
+  /** Trần mật độ điểm ảnh ở đồ hoạ THẤP (trước đây cứng 1x nên màn nét cao bị mờ dù để 100%) */
+  LOW_PIXEL_RATIO: 1.5,
   /** Màu nền đêm xanh than theo tokens.css */
   SKY_COLOR: 0x111a33,
   FOG_COLOR: 0x18223f,
@@ -1208,5 +1222,7 @@ export const COLORS = {
   BUFF_CSCD: 0x4f6b3a,
   BUFF_VACUUM: 0xff4fd8,
   DEBUG_HITBOX: 0x29e3f0,
+  /** Lớp (layer) riêng của khung hitbox debug: camera bật / tắt lớp này để hiện / ẩn */
+  DEBUG_LAYER: 5,
   DEBUG_OBSTACLE_HITBOX: 0xe23b2e,
 } as const;

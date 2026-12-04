@@ -1,0 +1,83 @@
+{
+  "id": "residential-cafe-street",
+  "biome": "residential",
+  "difficulty": 1,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "cargoTricycle",
+      "lane": 2,
+      "z": 13.6
+    },
+    {
+      "type": "coach",
+      "lane": 0,
+      "z": 16.2
+    },
+    {
+      "type": "coach",
+      "lane": 2,
+      "z": 46.4
+    },
+    {
+      "type": "motorbike",
+      "lane": 0,
+      "z": 43.2
+    },
+    {
+      "type": "motorbike",
+      "lane": 2,
+      "z": 74.0
+    },
+    {
+      "type": "fallenBillboard",
+      "lane": 1,
+      "z": 98.4,
+      "lanes": [
+        1,
+        2
+      ]
+    },
+    {
+      "type": "coach",
+      "lane": 0,
+      "z": 102.3
+    }
+  ],
+  "money": [
+    {
+      "lane": 1,
+      "z": 22.4,
+      "kind": "trail",
+      "count": 5
+    },
+    {
+      "lane": 1,
+      "z": 52.6,
+      "kind": "trail",
+      "count": 5
+    },
+    {
+      "lane": 0,
+      "z": 77.0,
+      "kind": "bundle"
+    },
+    {
+      "lane": 2,
+      "z": 108.5,
+      "kind": "trail",
+      "count": 4
+    },
+    {
+      "lane": 2,
+      "z": 111,
+      "kind": "stack"
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 1,
+      "z": 61.8
+    }
+  ]
+}

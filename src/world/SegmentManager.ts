@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BUFF, COLORS, MONEY, OUTLINE, OBSTACLES, PHASE_1, PLAYER, ROAD, SEGMENT, TRAFFIC, TRUCK, type Biome, type BuffType, type ObstacleType } from '../config';
+import { BUFF, COLORS, MONEY, PHASE_2, OUTLINE, OBSTACLES, PHASE_1, PLAYER, ROAD, SEGMENT, TRAFFIC, TRUCK, type Biome, type BuffType, type ObstacleType } from '../config';
 import type { Rng } from '../core/Rng';
 import { BuffPickup, BuffPickupAssets } from '../entities/BuffPickup';
 import { Obstacle } from '../entities/Obstacle';
@@ -293,6 +293,41 @@ export class SegmentManager {
     this.group.add(created.group);
     if (created.debugHelper) this.scene.add(created.debugHelper);
     return created;
+  }
+
+  /**
+   * Tạo sẵn vật cản cho mọi loại có trong map (mỗi loại đủ dùng cho 1 segment, tối đa SEGMENT.PREWARM_MAX),
+   * đặt hiện trước camera để biên dịch shader + đẩy lưới lên GPU lúc đang tải → hết khựng khi gặp lần đầu.
+   * Trả hàm dọn (ẩn và trả về pool) để gọi sau khi đã render/biên dịch.
+   */
+  prewarm(): () => void {
+    const need = new Map<string, { type: ObstacleType; span: number; count: number }>();
+    for (const data of this.catalog) {
+      const local = new Map<string, number>();
+      for (const p of data.obstacles) {
+        const span = OBSTACLES[p.type].avoid === 'none' || p.type === 'overpass' ? 3 : resolveObstacleLanes(p).length;
+        const key = Obstacle.poolKey(p.type, span);
+        const n = (local.get(key) ?? 0) + 1;
+        local.set(key, n);
+        const cur = need.get(key);
+        if (!cur || cur.count < n) need.set(key, { type: p.type, span, count: Math.min(n, SEGMENT.PREWARM_MAX) });
+      }
+    }
+    const made: Obstacle[] = [];
+    let i = 0;
+    for (const { type, span, count } of need.values()) {
+      for (let k = 0; k < count; k++) {
+        const obs = this.acquireObstacle(type, span);
+        // Xếp dọc phía trước camera (trong tầm nhìn) để render biên dịch được
+        obs.activate(span === 3 ? [0, 1, 2] : span === 2 ? [0, 1] : [((i % 3) as LaneIndex)], -20 - (i % 40) * 4);
+        obs.group.visible = true;
+        made.push(obs);
+        i++;
+      }
+    }
+    return () => {
+      for (const obs of made) this.releaseObstacle(obs);
+    };
   }
 
   private releaseObstacle(obs: Obstacle): void {
@@ -671,10 +706,13 @@ export class SegmentManager {
   }
 
   /** Người đi bộ sang đường (từ lề `enter` bước vào làn `lane` khi người chơi tới gần) */
-  spawnCrosser(lane: LaneIndex, worldZ: number, enter: 'left' | 'right'): void {
-    const obs = this.acquireObstacle('pedestrian', 1);
-    obs.activate([lane], worldZ, { enter });
-    this.looseObstacles.push(obs);
+  spawnCrosser(lane: LaneIndex, worldZ: number, enter: 'left' | 'right', count = 1): void {
+    // Nhiều người thì nối đuôi nhau dọc làn (người sau cách PHASE_2.CROSSER_PAIR_GAP m)
+    for (let i = 0; i < count; i++) {
+      const obs = this.acquireObstacle('pedestrian', 1);
+      obs.activate([lane], worldZ - i * PHASE_2.CROSSER_PAIR_GAP, { enter });
+      this.looseObstacles.push(obs);
+    }
   }
 
   /** Cảnh thua: ẩn vật cản quanh chỗ ngã (không để vật đè lên chiến sĩ đứng trong cảnh nền) */

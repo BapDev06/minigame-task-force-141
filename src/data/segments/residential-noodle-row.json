@@ -1,0 +1,95 @@
+{
+  "id": "residential-noodle-row",
+  "biome": "residential",
+  "difficulty": 2,
+  "length": 120,
+  "obstacles": [
+    {
+      "type": "lowBarrier",
+      "lane": 1,
+      "z": 12.3
+    },
+    {
+      "type": "clothesline",
+      "lane": 0,
+      "z": 12.1
+    },
+    {
+      "type": "cargoTricycle",
+      "lane": 2,
+      "z": 13.6
+    },
+    {
+      "type": "streetVendor",
+      "lane": 0,
+      "z": 35.6
+    },
+    {
+      "type": "boomGate",
+      "lane": 1,
+      "z": 35.0
+    },
+    {
+      "type": "motorbike",
+      "lane": 2,
+      "z": 35.9
+    },
+    {
+      "type": "sedan",
+      "lane": 2,
+      "z": 58.0
+    },
+    {
+      "type": "motorbike",
+      "lane": 1,
+      "z": 56.9
+    },
+    {
+      "type": "barrels",
+      "lane": 0,
+      "z": 56.4
+    },
+    {
+      "type": "taxi",
+      "lane": 2,
+      "z": 81.0
+    },
+    {
+      "type": "cargoTricycle",
+      "lane": 0,
+      "z": 80.5
+    }
+  ],
+  "money": [
+    {
+      "lane": 1,
+      "z": 17.1,
+      "kind": "bundle"
+    },
+    {
+      "lane": 0,
+      "z": 38.9,
+      "kind": "bundle"
+    },
+    {
+      "lane": 0,
+      "z": 62.1,
+      "kind": "bundle"
+    },
+    {
+      "lane": 1,
+      "z": 85.0,
+      "kind": "bundle"
+    }
+  ],
+  "buffSlots": [
+    {
+      "lane": 1,
+      "z": 25.0
+    },
+    {
+      "lane": 0,
+      "z": 46.4
+    }
+  ]
+}
