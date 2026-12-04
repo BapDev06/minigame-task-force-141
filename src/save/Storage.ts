@@ -55,7 +55,7 @@ export interface SaveData {
   floodEnding: boolean;
   /** Đã mở trang CLB → mỗi ván được 1 lần hồi sinh miễn phí */
   clubPerk: boolean;
-  /** Đã hiện lời mời CLB (chỉ mời 1 lần) */
+  /** Trường cũ giữ lại cho tương thích save; từ chối không còn ẩn lời mời CLB */
   clubPromptShown: boolean;
   playCount: number;
   settings: SaveSettings;
@@ -312,15 +312,6 @@ export const Storage = {
     const s = load();
     s.clubPerk = true;
     s.clubPromptShown = true;
-    persist();
-  },
-
-  hasShownClubPrompt(): boolean {
-    return load().clubPromptShown;
-  },
-
-  markClubPromptShown(): void {
-    load().clubPromptShown = true;
     persist();
   },
 

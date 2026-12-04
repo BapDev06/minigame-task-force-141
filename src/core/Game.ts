@@ -931,6 +931,8 @@ export class Game {
 
   private debugJumpToPhase(targetPhase: CasualPhase): void {
     this.screens.hideAll();
+    this.reviveOffer.hide();
+    this.reviveUsed = false;
     this.cutscenes.cancelAll();
     this.projectiles.reset();
     this.buffs.reset();
@@ -1252,7 +1254,7 @@ export class Game {
         this.revive();
       },
       onDecline: () => {
-        Storage.markClubPromptShown();
+        // Từ chối không khóa lời mời CLB: các ván thua sau vẫn hiện lại cho tới khi bấm mở trang CLB
         this.audio.playLose();
         this.finishRun('crash', 0);
       },
