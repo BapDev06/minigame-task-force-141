@@ -137,7 +137,7 @@ export class CollisionSystem {
   checkPickups(player: Player, pickups: readonly Pickup[]): void {
     for (const pickup of pickups) {
       if (!pickup.active) continue;
-      if (Math.abs(player.z - pickup.worldZ) > 3.5) continue;
+      if (Math.abs(player.z - pickup.worldZ) > 6) continue;
 
       if (player.hitbox.intersectsBox(pickup.hitbox)) {
         pickup.deactivate();

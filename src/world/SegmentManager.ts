@@ -836,14 +836,16 @@ export class SegmentManager {
     }
 
     // 4. Máy hút bụi hút tiền 3 làn bán kính 15m + xoay tiền
+    // Tốc độ kéo thích ứng theo tốc độ xe để khi CSGT tăng tốc x1,5 (lên tới 60 m/s) tiền vẫn kịp bay về xe
     const vacuumRadiusSq = BUFF.VACUUM_RADIUS * BUFF.VACUUM_RADIUS;
+    const vacuumPullSpeed = Math.max(BUFF.VACUUM_PULL_SPEED, speed * 2.2 + 16);
     const handlePickup = (p: Pickup): void => {
       if (!p.active) return;
       p.syncFollow();
       if (vacuumActive) {
         const dx = p.worldX - playerX;
         const dz = p.worldZ - playerZ;
-        if (dx * dx + dz * dz <= vacuumRadiusSq) p.pullTowards(playerX, playerY + 0.85, playerZ, dt, BUFF.VACUUM_PULL_SPEED);
+        if (dx * dx + dz * dz <= vacuumRadiusSq) p.pullTowards(playerX, playerY + 0.85, playerZ, dt, vacuumPullSpeed);
       }
       p.animate(this.animTime, effects.doubleActive === true, dt);
     };

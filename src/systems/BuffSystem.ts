@@ -359,14 +359,12 @@ export class BuffSystem {
   pickBuffForSlot(slotEtaSec: number): BuffType | null {
     const candidates: Array<{ type: BuffType; overdue: number }> = [];
     const csgtCap = this.mode === 'endless' ? Infinity : BUFF.CSGT_MAX_PER_PHASE;
-    // Không xếp CSGT (bất tử) sát ngay sau Máy hút bụi và ngược lại, để 2 buff không chồng nhau
-    const vacuumBusyUntil = this.lastVacuumSlotSec + BUFF.VACUUM_BASE_DURATION;
-    if (this.csgtScheduledCount < csgtCap && slotEtaSec > vacuumBusyUntil) {
+    if (this.csgtScheduledCount < csgtCap) {
       const dueAt = this.csgtScheduledCount === 0 ? BUFF.PITY.CSGT_FIRST_SEC : this.lastCsgtSlotSec + BUFF.PITY.CSGT_INTERVAL_SEC;
       if (slotEtaSec >= dueAt) candidates.push({ type: 'csgt', overdue: slotEtaSec - dueAt + 6 });
     }
     const vacuumDueAt = this.vacuumScheduledCount === 0 ? BUFF.PITY.VACUUM_FIRST_SEC : this.lastVacuumSlotSec + BUFF.PITY.VACUUM_INTERVAL_SEC;
-    if (slotEtaSec >= vacuumDueAt && slotEtaSec > this.lastCsgtSlotSec + 12) candidates.push({ type: 'vacuum', overdue: slotEtaSec - vacuumDueAt + 3 });
+    if (slotEtaSec >= vacuumDueAt) candidates.push({ type: 'vacuum', overdue: slotEtaSec - vacuumDueAt + 3 });
     const cscdDueAt = this.cscdScheduledCount === 0 ? BUFF.PITY.CSCD_FIRST_SEC : this.lastCscdSlotSec + BUFF.PITY.CSCD_INTERVAL_SEC;
     if (slotEtaSec >= cscdDueAt) candidates.push({ type: 'cscd', overdue: slotEtaSec - cscdDueAt });
     const doubleDueAt = this.doubleScheduledCount === 0 ? BUFF.PITY.DOUBLE_FIRST_SEC : this.lastDoubleSlotSec + BUFF.PITY.DOUBLE_INTERVAL_SEC;
