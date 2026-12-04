@@ -862,9 +862,10 @@ export const WEATHER = {
 export const LEADERBOARD = {
   BASE_URL: 'https://6b102056c997849d0c516db2.mockapi.io/:endpoint',
   ENDPOINT: 'taskforce141',
-  /** Số bản ghi tối đa trên mockapi; đầy thì ghi đè bản ghi điểm thấp nhất (nếu điểm mới cao hơn) */
+  /** Số bản ghi tối đa trên mockapi (100), chia 50/50: tối đa 50 Casual + 50 Endless */
   MAX_RECORDS: 100,
-  TOP_LIMIT: 30,
+  MAX_PER_MODE: 50,
+  TOP_LIMIT: 50,
   TIMEOUT_MS: 8000,
 } as const;
 

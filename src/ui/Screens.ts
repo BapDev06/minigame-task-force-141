@@ -149,9 +149,10 @@ export class Screens {
     );
   }
 
-  openLeaderboard(): void {
+  openLeaderboard(initialTab?: 'casual' | 'endless'): void {
+    const tab = initialTab ?? this.lastOpts?.mode ?? 'casual';
     ensureName(this.modal, () => {
-      this.modal.open('BẢNG XẾP HẠNG', leaderboardPanel(() => this.openRename()), { wide: true });
+      this.modal.open('BẢNG XẾP HẠNG', leaderboardPanel(() => this.openRename(), tab), { extraWide: true });
     });
   }
 
@@ -207,9 +208,10 @@ export class Screens {
     this.lastOpts = opts;
     void this.result.show(summary, opts);
     if (Storage.getProfile().name && !opts.autoPlay) {
-      LeaderboardApi.submitBest()
+      const modeLabel = opts.mode === 'endless' ? 'Endless' : 'Thường';
+      LeaderboardApi.submitBest(opts.mode)
         .then((rank) => {
-          if (rank !== null) this.result.setRank(`Hạng #${rank} toàn quốc`);
+          if (rank !== null) this.result.setRank(`Hạng #${rank} (${modeLabel})`);
         })
         .catch(() => this.result.setRank(''));
     }

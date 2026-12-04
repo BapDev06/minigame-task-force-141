@@ -1293,9 +1293,12 @@ export class Game {
       : this.mode === 'endless'
         ? Storage.submitEndlessDistance(summary.distance)
         : Storage.submitCasualScore(summary.finalScore);
-    // Điểm cao nhất mọi chế độ (cờ mode) cho bảng xếp hạng
+    // Điểm cao nhất theo từng chế độ cho bảng xếp hạng tách riêng Casual / Endless
     // Debug (?debug=1): không ghi kỷ lục → không bao giờ đẩy điểm debug lên bảng xếp hạng
-    if (!auto && !this.isDebug) Storage.submitOverall(summary.finalScore, this.mode);
+    if (!auto && !this.isDebug) {
+      if (this.mode === 'endless') Storage.submitEndlessScore(summary.finalScore);
+      Storage.submitOverall(summary.finalScore, this.mode);
+    }
     if (!auto) MissionSystem.recordRun({
       runs: 1,
       distance: summary.distance,

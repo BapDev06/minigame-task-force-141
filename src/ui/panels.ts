@@ -3,7 +3,8 @@ import { CREDITS } from '../data/credits';
 import { Storage, type SaveSettings } from '../save/Storage';
 import { Fullscreen } from '../services/Fullscreen';
 import { PerfGovernor } from '../systems/PerfGovernor';
-import { LeaderboardApi, LeaderboardError } from '../services/LeaderboardApi';
+import { LEADERBOARD } from '../config';
+import { LeaderboardApi, LeaderboardError, type LeaderboardEntry } from '../services/LeaderboardApi';
 import { MissionSystem, type MissionView } from '../systems/MissionSystem';
 import { UpgradeSystem, type GameMode } from '../systems/UpgradeSystem';
 import { BUFF_COLORS, iconSvg } from './icons';
@@ -236,40 +237,96 @@ export function missionsPanel(onWalletChange: () => void): HTMLElement {
   return wrap;
 }
 
-// ===== Bảng xếp hạng =====
-export function leaderboardPanel(onRename: () => void): HTMLElement {
+// ===== Bảng xếp hạng (tách riêng Thường & Endless, chia 50/50) =====
+export function leaderboardPanel(onRename: () => void, initialTab: 'casual' | 'endless' = 'casual'): HTMLElement {
   const wrap = el('div', 'lb-wrap');
   const me = Storage.getProfile();
-  const best = Storage.data.bestOverall;
+  const bestCasual = Storage.data.bestScoreCasual;
+  const bestEndless = Storage.data.bestScoreEndless;
+
+  // Thanh thông tin cán bộ + kỷ lục riêng từng chế độ
   const mine = el('div', 'lb-me');
-  mine.innerHTML =
-    `<div>${uiIcon('user', 18)} <b>${me.name || 'Chưa đặt tên'}</b></div>` +
-    `<div>Kỷ lục: <b>${num(best.score)}</b> ${best.mode ? `<span class="lb-mode ${best.mode}">${best.mode === 'endless' ? 'ENDLESS' : 'THƯỜNG'}</span>` : ''}</div>`;
+  const info = el('div', 'lb-me-info');
+  info.innerHTML =
+    `<div class="lb-me-user">${uiIcon('user', 18)} <b>${escapeHtml(me.name || 'Chưa đặt tên')}</b></div>` +
+    `<div class="lb-me-scores">` +
+    `<span><span class="lb-mode casual">THƯỜNG</span> <b>${num(bestCasual)}</b></span>` +
+    `<span><span class="lb-mode endless">ENDLESS</span> <b>${num(bestEndless)}</b></span>` +
+    `</div>`;
   const rename = button('Đổi tên', onRename, 'ghost', 'pencil');
-  mine.appendChild(rename);
-  const list = el('div', 'lb-list', '<div class="lb-loading">Đang tải bảng xếp hạng...</div>');
-  wrap.append(mine, list);
+  mine.append(info, rename);
+
+  // Tab chuyển đổi 50/50 trên màn dọc điện thoại (PC hiện cả 2 cột 50/50 song song)
+  const tabs = el('div', 'lb-tabs');
+  const tabCasual = el('button', `lb-tab casual${initialTab === 'casual' ? ' active' : ''}`, 'THƯỜNG');
+  tabCasual.type = 'button';
+  const tabEndless = el('button', `lb-tab endless${initialTab === 'endless' ? ' active' : ''}`, 'ENDLESS');
+  tabEndless.type = 'button';
+  tabs.append(tabCasual, tabEndless);
+
+  // 2 cột bảng xếp hạng chia 50/50
+  const cols = el('div', 'lb-columns');
+
+  const makeCol = (mode: 'casual' | 'endless', title: string) => {
+    const col = el('div', `lb-col ${mode}${initialTab === mode ? ' active' : ''}`);
+    const head = el('div', `lb-col-head ${mode}`);
+    const titleEl = el('span', 'lb-col-title', title);
+    const countEl = el('span', 'lb-col-count', `0/${LEADERBOARD.MAX_PER_MODE}`);
+    head.append(titleEl, countEl);
+    const list = el('div', 'lb-list', '<div class="lb-loading">Đang tải...</div>');
+    col.append(head, list);
+    return { col, countEl, list };
+  };
+
+  const casualCol = makeCol('casual', 'THƯỜNG (CASUAL)');
+  const endlessCol = makeCol('endless', 'ENDLESS');
+  cols.append(casualCol.col, endlessCol.col);
+
+  const selectTab = (mode: 'casual' | 'endless'): void => {
+    UiSound.click();
+    tabCasual.classList.toggle('active', mode === 'casual');
+    tabEndless.classList.toggle('active', mode === 'endless');
+    casualCol.col.classList.toggle('active', mode === 'casual');
+    endlessCol.col.classList.toggle('active', mode === 'endless');
+  };
+  tabCasual.addEventListener('click', () => selectTab('casual'));
+  tabEndless.addEventListener('click', () => selectTab('endless'));
+
+  wrap.append(mine, tabs, cols);
+
+  const renderList = (target: HTMLElement, entries: LeaderboardEntry[], emptyText: string): void => {
+    if (entries.length === 0) {
+      target.innerHTML = `<div class="lb-loading">${emptyText}</div>`;
+      return;
+    }
+    target.replaceChildren(
+      ...entries.map((e, i) => {
+        const r = el('div', `lb-row${e.playerId === me.playerId ? ' me' : ''}${i < 3 ? ` top${i + 1}` : ''}`);
+        r.innerHTML =
+          `<span class="lb-rank">${i + 1}</span>` +
+          `<span class="lb-name">${escapeHtml(e.name)}</span>` +
+          `<span class="lb-score">${num(e.score)}</span>`;
+        return r;
+      }),
+    );
+  };
 
   void (async () => {
     try {
-      // Đẩy điểm mới nhất (nếu có) trước khi tải danh sách
-      if (me.name && best.score > 0) await LeaderboardApi.submitBest().catch(() => null);
-      const top = await LeaderboardApi.top();
-      if (top.length === 0) {
-        list.innerHTML = '<div class="lb-loading">Chưa có ai trên bảng. Hãy là người đầu tiên!</div>';
-        return;
+      if (me.name && (bestCasual > 0 || bestEndless > 0)) {
+        await LeaderboardApi.submitBest().catch(() => null);
       }
-      list.replaceChildren(
-        ...top.map((e, i) => {
-          const r = el('div', `lb-row${e.playerId === me.playerId ? ' me' : ''}${i < 3 ? ` top${i + 1}` : ''}`);
-          r.innerHTML =
-            `<span class="lb-rank">${i + 1}</span><span class="lb-name">${escapeHtml(e.name)}</span>` +
-            `<span class="lb-mode ${e.mode}">${e.mode === 'endless' ? 'E' : 'T'}</span><span class="lb-score">${num(e.score)}</span>`;
-          return r;
-        }),
-      );
+      const { casual, endless } = await LeaderboardApi.topSplit();
+      casualCol.countEl.textContent = `${casual.length}/${LEADERBOARD.MAX_PER_MODE}`;
+      endlessCol.countEl.textContent = `${endless.length}/${LEADERBOARD.MAX_PER_MODE}`;
+      tabCasual.textContent = `THƯỜNG (${casual.length})`;
+      tabEndless.textContent = `ENDLESS (${endless.length})`;
+      renderList(casualCol.list, casual, 'Chưa có kỷ lục Thường. Hãy là người đầu tiên!');
+      renderList(endlessCol.list, endless, 'Chưa có kỷ lục Endless. Hãy là người đầu tiên!');
     } catch (err) {
-      list.innerHTML = `<div class="lb-loading">${err instanceof LeaderboardError ? err.message : 'Không tải được bảng xếp hạng'}</div>`;
+      const msg = err instanceof LeaderboardError ? err.message : 'Không tải được bảng xếp hạng';
+      casualCol.list.innerHTML = `<div class="lb-loading">${msg}</div>`;
+      endlessCol.list.innerHTML = `<div class="lb-loading">${msg}</div>`;
     }
   })();
   return wrap;

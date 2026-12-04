@@ -46,6 +46,7 @@ export interface SaveData {
   wallet: number;
   upgrades: Record<BuffType, number>;
   bestScoreCasual: number;
+  bestScoreEndless: number;
   bestDistance: number;
   csgtIntroSeen: boolean;
   tutorialSeen: boolean;
@@ -74,6 +75,7 @@ function defaultSave(): SaveData {
     wallet: 0,
     upgrades: { csgt: 0, cscd: 0, vacuum: 0, double: 0, exp: 0 },
     bestScoreCasual: 0,
+    bestScoreEndless: 0,
     bestDistance: 0,
     csgtIntroSeen: false,
     tutorialSeen: false,
@@ -130,6 +132,8 @@ function sanitize(raw: Partial<SaveData>): SaveData {
   const up = (raw.upgrades ?? {}) as Partial<Record<BuffType, number>>;
   const st = (raw.settings ?? {}) as Partial<SaveSettings>;
   const legacy = typeof st.sfxVolume !== 'number';
+  const overallScore = safeInt(raw.bestOverall?.score);
+  const overallMode = typeof raw.bestOverall?.mode === 'string' ? raw.bestOverall.mode : '';
   return {
     version: STORAGE_KEYS.SAVE_VERSION,
     wallet: safeInt(raw.wallet),
@@ -140,7 +144,8 @@ function sanitize(raw: Partial<SaveData>): SaveData {
       double: safeInt(up.double, 0, UPGRADE.MAX_LEVEL),
       exp: safeInt(up.exp, 0, UPGRADE.MAX_LEVEL),
     },
-    bestScoreCasual: safeInt(raw.bestScoreCasual),
+    bestScoreCasual: Math.max(safeInt(raw.bestScoreCasual), overallMode === 'casual' ? overallScore : 0),
+    bestScoreEndless: Math.max(safeInt(raw.bestScoreEndless), overallMode === 'endless' ? overallScore : 0),
     bestDistance: safeInt(raw.bestDistance),
     csgtIntroSeen: raw.csgtIntroSeen === true,
     tutorialSeen: raw.tutorialSeen === true,
@@ -363,6 +368,14 @@ export const Storage = {
     const s = load();
     if (score <= s.bestScoreCasual) return false;
     s.bestScoreCasual = Math.floor(score);
+    persist();
+    return true;
+  },
+
+  submitEndlessScore(score: number): boolean {
+    const s = load();
+    if (score <= s.bestScoreEndless) return false;
+    s.bestScoreEndless = Math.floor(score);
     persist();
     return true;
   },
