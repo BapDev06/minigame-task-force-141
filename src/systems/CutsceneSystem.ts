@@ -13,6 +13,7 @@ import type { MenuScene } from './MenuScene';
 import type { Player } from '../entities/Player';
 import type { Thief } from '../entities/Thief';
 import type { FxSystem } from './FxSystem';
+import type { WeatherKind } from './WeatherSystem';
 import { Storage } from '../save/Storage';
 
 export type CutsceneId = 'CS0' | 'CSGT_INTRO' | 'CS2' | 'CS3' | 'CS4' | 'CS5a' | 'CS5b';
@@ -41,6 +42,8 @@ export interface CutsceneContext {
   crashTall?: boolean;
   /** Đổi cảnh hai bên đường từ `fromZ` trở về phía trước (cảnh kết thường: công viên, không nhà) */
   setRoadBiome?: (biome: 'park', fromZ: number) => void;
+  /** Thời tiết hiện tại để phụ đề intro khớp trời nắng / mưa / giông / sương mù */
+  weather?: WeatherKind;
 }
 
 interface Shot {
@@ -517,7 +520,7 @@ export class CutsceneSystem {
     this.origin.set(ctx.player.x, 0, ctx.player.z);
     this.stopTableau();
     // Chậm lại cho kịp đọc: mỗi shot tối thiểu đủ thời gian đọc phụ đề (shot slow-motion giữ nguyên)
-    this.shots = this.buildShots(id, ctx).map((raw) => ({ ...raw, subtitle: adaptLineForTime(raw.subtitle) })).map((sh) =>
+    this.shots = this.buildShots(id, ctx).map((raw) => ({ ...raw, subtitle: adaptLineForTime(raw.subtitle, ctx.weather) })).map((sh) =>
       sh.slowmo
         ? sh
         : { ...sh, duration: Math.max(sh.duration * CUTSCENE.PACE, sh.subtitle.length / CUTSCENE.READ_CHARS_PER_SEC + CUTSCENE.READ_PAD_SEC) },

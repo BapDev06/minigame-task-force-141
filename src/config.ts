@@ -257,7 +257,7 @@ export const BUFF = {
    * Khi có khiên: xe CSCĐ chiếm đúng vị trí xe chính (cầm khiên đỡ đòn),
    * xe chính lùi lại phía sau bấy nhiêu mét (chỉ là hình ảnh, hitbox giữ nguyên).
    */
-  CSCD_PLAYER_BACK_Z: 5.2,
+  CSCD_PLAYER_BACK_Z: 3.2,
   /** Khiên CSCĐ: thu nhỏ & kéo sát vào xe CSCĐ (m, + = về phía sau) cho đỡ che tầm nhìn */
   CSCD_SHIELD_SCALE: 0.7,
   CSCD_SHIELD_PULL_Z: 0.45,
@@ -270,7 +270,7 @@ export const BUFF = {
   CSCD_DUPLICATE_BONUS: 100_000,
 
   /** Máy hút bụi */
-  VACUUM_BASE_DURATION: 30,
+  VACUUM_BASE_DURATION: 15,
   VACUUM_RADIUS: 15,
   VACUUM_PULL_SPEED: 34,
 
