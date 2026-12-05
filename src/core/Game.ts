@@ -207,6 +207,18 @@ export class Game {
   private readonly onContextRestored = (): void => {
     this.contextLostBanner?.remove();
     this.contextLostBanner = null;
+    AnimationLibrary.getInstance().markTexturesNeedsUpdate();
+    this.scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material;
+      if (!m) return;
+      for (const mat of Array.isArray(m) ? m : [m]) {
+        const rec = mat as unknown as Record<string, unknown>;
+        for (const k of ['map', 'emissiveMap', 'roughnessMap', 'metalnessMap', 'normalMap', 'aoMap', 'alphaMap']) {
+          if (rec[k] instanceof THREE.Texture) (rec[k] as THREE.Texture).needsUpdate = true;
+        }
+        mat.needsUpdate = true;
+      }
+    });
     this.onResize();
     this.loop.start();
     if (this.state.is('Playing')) {
