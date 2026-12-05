@@ -85,8 +85,8 @@ function defaultSave(): SaveData {
     clubPromptShown: false,
     playCount: 0,
     // Điện thoại (cảm ứng): mặc định tắt bóng đổ để giữ 60fps; máy tính bật sẵn
-    // Mặc định đồ họa THẤP cho mọi máy (mượt trước, ai máy khoẻ tự nâng trong Cài đặt)
-    settings: { muted: false, sfxVolume: 0.8, musicVolume: 0.7, vibrate: true, quality: 'low', shadows: false, bloom: false, dof: false, autoPlay: false, dayMode: false, renderScale: 1, antialias: true, brightness: 1 },
+    // Mặc định đồ họa THẤP và chơi BAN NGÀY cho mọi máy (mượt & sáng rõ, tự đổi trong Cài đặt)
+    settings: { muted: false, sfxVolume: 0.8, musicVolume: 0.7, vibrate: true, quality: 'low', shadows: false, bloom: false, dof: false, autoPlay: false, dayMode: true, renderScale: 1, antialias: true, brightness: 1 },
     profile: { playerId: '', name: '' },
     bestOverall: { score: 0, mode: '' },
     stats: {},
@@ -132,6 +132,7 @@ function sanitize(raw: Partial<SaveData>): SaveData {
   const up = (raw.upgrades ?? {}) as Partial<Record<BuffType, number>>;
   const st = (raw.settings ?? {}) as Partial<SaveSettings>;
   const legacy = typeof st.sfxVolume !== 'number';
+  const legacyDay = safeInt(raw.version) < 3;
   const overallScore = safeInt(raw.bestOverall?.score);
   const overallMode = typeof raw.bestOverall?.mode === 'string' ? raw.bestOverall.mode : '';
   return {
@@ -165,7 +166,8 @@ function sanitize(raw: Partial<SaveData>): SaveData {
       bloom: !legacy && typeof st.bloom === 'boolean' ? st.bloom : d.settings.bloom,
       dof: typeof st.dof === 'boolean' ? st.dof : d.settings.dof,
       autoPlay: st.autoPlay === true,
-      dayMode: st.dayMode === true,
+      // Bản lưu v2 trở về trước (khi mặc định là đêm): chuyển 1 lần sang mặc định BAN NGÀY
+      dayMode: !legacyDay && typeof st.dayMode === 'boolean' ? st.dayMode : d.settings.dayMode,
       renderScale: typeof st.renderScale === 'number' && st.renderScale >= 0.5 && st.renderScale <= 1 ? st.renderScale : 1,
       antialias: st.antialias !== false,
       brightness: typeof st.brightness === 'number' && st.brightness >= 0.5 && st.brightness <= 2 ? st.brightness : 1,
@@ -221,6 +223,7 @@ function load(): SaveData {
       const parsed = JSON.parse(raw) as Partial<SaveData>;
       cache = sanitize(parsed);
       lastRaw = raw;
+      if (parsed.version !== STORAGE_KEYS.SAVE_VERSION) persist();
       return cache;
     } catch {
       // JSON hỏng → thử migrate key cũ bên dưới
