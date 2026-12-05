@@ -93,10 +93,10 @@ export class CasualMode implements ModeStrategy {
       return { kind: 'transitionGate', toBiome: 'residential' };
     }
     if (!this.gateSpawned) {
-      const diffs = earliestArrivalSec < 30 ? [1] : [1, 2];
+      const diffs = earliestArrivalSec < 15 ? [1] : [1, 2];
       return { kind: 'segment', data: pickSegment(ctx.allSegments, 'city', diffs, ctx.recentIds, ctx.rng) };
     }
-    const diffs = earliestArrivalSec < 90 ? [2] : [2, 3];
+    const diffs = earliestArrivalSec < 45 ? [2] : [2, 3];
     return { kind: 'segment', data: pickSegment(ctx.allSegments, 'residential', diffs, ctx.recentIds, ctx.rng) };
   };
 }

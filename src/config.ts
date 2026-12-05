@@ -43,10 +43,9 @@ export const SPEED = {
 } as const;
 
 export const PHASE_1 = {
-  /** Tổng thời lượng Phase 1 (giây) */
-  /** Rút còn 90s (bản gốc 120s) cho đỡ dài */
-  DURATION: 90,
-  /** Tốc độ tăng theo bậc mỗi 15s: 14 -> 26 m/s */
+  /** Tổng thời lượng Phase 1 (giây): 1 phút */
+  DURATION: 60,
+  /** Tốc độ tăng theo bậc mỗi 15s: 16 -> 30 m/s */
   /** Cường hóa: nhanh hơn GDD gốc (14→26) */
   START_SPEED: 16,
   END_SPEED: 30,
@@ -58,13 +57,13 @@ export const PHASE_1 = {
   /** Tốc độ thu hẹp gap tự nhiên trong lúc truy đuổi bình thường (m/s) */
   GAP_NATURAL_CLOSE_RATE: 0.55,
   /** Mốc thời gian cướp dừng nghỉ mệt (giây) và thời gian nghỉ tối đa */
-  REST_TIMES: [35, 70] as readonly number[],
+  REST_TIMES: [22, 46] as readonly number[],
   REST_MAX_DURATION: 6,
   /** Sau khi nghỉ mệt, cướp rồ ga giãn nhẹ trong thời gian ngắn để không bị dính chặt 30m */
   POST_REST_BOOST_DURATION: 2.2,
   POST_REST_BOOST_RATE: 14,
   /** Mốc chuyển khu vực Thành thị -> Khu dân cư (giây) */
-  BIOME_SWITCH_TIME: 45,
+  BIOME_SWITCH_TIME: 30,
   /** Chiều dài segment cổng chào chuyển khu vực (mét) */
   TRANSITION_GATE_LENGTH: 40,
 } as const;
@@ -239,7 +238,7 @@ export const DATA_RESET = {
 export const STORAGE_KEYS = {
   /** Object save gộp có version (Phase 7). Các key lẻ bên dưới chỉ dùng để migrate */
   SAVE: 'cd141.save',
-  SAVE_VERSION: 2,
+  SAVE_VERSION: 3,
   WALLET: 'cd141.wallet',
   PLAY_COUNT: 'cd141.playCount',
   CSGT_INTRO_SEEN: 'cd141.csgtIntroSeen',
