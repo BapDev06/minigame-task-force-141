@@ -2,6 +2,10 @@ import '@fontsource/anton-sc';
 import '@fontsource-variable/playpen-sans';
 import './style.css';
 import { Game } from './core/Game';
+import { resetOldDataOnce } from './save/DataReset';
+
+// Trước mọi thứ đọc localStorage: dọn dữ liệu cũ của đợt reset bảng xếp hạng
+resetOldDataOnce();
 
 const app = document.getElementById('app');
 if (!app) {

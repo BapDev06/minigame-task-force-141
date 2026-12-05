@@ -225,6 +225,17 @@ export const SCORE = {
   STAR_2_MIN_REMAINING_SEC: 10,
 } as const;
 
+/**
+ * Đợt reset bảng xếp hạng: máy còn dữ liệu cũ sẽ bị xoá sạch localStorage đúng 1 lần kể từ mốc CUTOFF_MS.
+ * Muốn reset đợt sau: đổi ID và CUTOFF_MS.
+ */
+export const DATA_RESET = {
+  ID: '2026-12-05',
+  CUTOFF_MS: Date.parse('2026-12-05T08:15:00+07:00'),
+  /** Cờ đánh dấu máy đã reset đợt này */
+  FLAG_KEY: 'cd141.dataReset',
+} as const;
+
 export const STORAGE_KEYS = {
   /** Object save gộp có version (Phase 7). Các key lẻ bên dưới chỉ dùng để migrate */
   SAVE: 'cd141.save',

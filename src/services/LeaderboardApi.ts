@@ -1,4 +1,5 @@
-import { LEADERBOARD } from '../config';
+import { DATA_RESET, LEADERBOARD } from '../config';
+import { resetOldDataOnce } from '../save/DataReset';
 import { Storage } from '../save/Storage';
 import type { GameMode } from '../systems/UpgradeSystem';
 
@@ -50,10 +51,16 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
   }
 }
 
+/** Sau mốc reset: không hiện thành tích ghi trước mốc (phòng bản ghi cũ còn sót trên máy chủ) */
+function sinceReset(list: LeaderboardEntry[]): LeaderboardEntry[] {
+  if (Date.now() < DATA_RESET.CUTOFF_MS) return [...list];
+  return list.filter((e) => (e.updatedAt ?? 0) >= DATA_RESET.CUTOFF_MS);
+}
+
 function splitAndSort(list: LeaderboardEntry[], limitPerMode: number): SplitLeaderboard {
   const casual: LeaderboardEntry[] = [];
   const endless: LeaderboardEntry[] = [];
-  for (const e of list) {
+  for (const e of sinceReset(list)) {
     if (normalizeLeaderboardMode(e.mode) === 'endless') endless.push(e);
     else casual.push(e);
   }
@@ -95,7 +102,7 @@ export const LeaderboardApi = {
   /** Lấy riêng top 1 chế độ */
   async top(mode?: GameMode, limit: number = LEADERBOARD.TOP_LIMIT): Promise<LeaderboardEntry[]> {
     const all = await this.fetchAll();
-    if (!mode) return all.sort((a, b) => b.score - a.score).slice(0, limit);
+    if (!mode) return sinceReset(all).sort((a, b) => b.score - a.score).slice(0, limit);
     const split = splitAndSort(all, limit);
     return split[mode];
   },
@@ -136,6 +143,7 @@ export const LeaderboardApi = {
    */
   async submitBest(mode?: GameMode): Promise<number | null> {
     if (new URLSearchParams(window.location.search).get('debug') === '1') return null;
+    resetOldDataOnce();
     const profile = Storage.getProfile();
     if (!profile.name) return null;
 

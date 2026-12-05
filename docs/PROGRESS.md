@@ -529,3 +529,8 @@ Còn lại / cần test máy thật:
 - Người sang đường: 50% đi thành cặp nối đuôi cùng làn (`PHASE_2.CROSSER_PAIR_*`).
 - +24 segment (12 city, 12 residential; sinh bằng script như đợt trước) → 99 segment chơi được.
 - Cần test máy thật: độ nét / FPS với tỉ lệ render mới, cảm giác nhảy nóc xe tải ở tốc độ cao, còn khựng lúc đầu ván không.
+
+### Reset bảng xếp hạng (05/12/2026)
+- `DATA_RESET` + `src/save/DataReset.ts`: từ 08:15 ngày 05/12/2026 (giờ VN), máy mở game lần đầu bị xoá sạch localStorage 1 lần (ví, nâng cấp, kỷ lục, cài đặt, tên), xoá trước rồi đánh cờ `cd141.dataReset`. Kiểm cả trước khi gửi điểm.
+- Bảng xếp hạng ẩn bản ghi có `updatedAt` trước mốc. Dữ liệu trên mockapi do chủ dự án tự xoá.
+- Giả định: mốc tính theo đồng hồ máy người chơi.
