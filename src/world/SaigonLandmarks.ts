@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { ROAD, type SaigonZone } from '../config';
 import {
+  buildBitexcoEntry,
   buildBitexcoTower,
   buildBuuDienPostOffice,
   buildDucBaCathedral,
+  buildLandmark81Entry,
   buildLandmark81Tower,
   buildNguyenHueBoulevard,
   type LandmarkBuildTools,
@@ -17,7 +19,9 @@ type LandmarkKind =
   | 'benthanh'
   | 'ducba'
   | 'buudien'
+  | 'landmark81Entry'
   | 'landmark81'
+  | 'bitexcoEntry'
   | 'bitexco'
   | 'nguyenhue';
 
@@ -49,10 +53,14 @@ export class SaigonLandmarks {
     benthanh: [],
     ducba: [],
     buudien: [],
+    landmark81Entry: [],
     landmark81: [],
+    bitexcoEntry: [],
     bitexco: [],
     nguyenhue: [],
   };
+  /** Giữ tham chiếu tháp Landmark 81 / Bitexco đặt ở cuối khu vực để căn khớp chính xác khi hết khu vực */
+  private pendingEndTower: PlacedLandmark | null = null;
 
   constructor(scene: THREE.Scene) {
     this.group.name = 'SaigonLandmarks';
@@ -105,14 +113,25 @@ export class SaigonLandmarks {
     return built;
   }
 
-  private place(kind: PlacedLandmark['kind'], z: number): void {
+  private place(kind: LandmarkKind, z: number): PlacedLandmark {
     const root = this.acquire(kind);
     root.position.set(0, 0, z);
-    this.active.push({ root, z, kind });
+    const entry: PlacedLandmark = { root, z, kind };
+    this.active.push(entry);
+    return entry;
   }
 
-  /** Đặt công trình đầu địa danh (có thể trả vùng cần dọn trống lề đường cho Road) */
-  spawnZoneEntry(zone: SaigonZone, startZ: number, clearRoadside?: (zNear: number, zFar: number, side: -1 | 0 | 1) => void): void {
+  /**
+   * Đặt công trình đầu địa danh:
+   * - Riêng 2 tháp cao tầng (Landmark 81 & Bitexco): biển chào đặt ở đầu khu, còn bản thân tòa tháp đặt
+   *   ở CUỐI khu vực (~430m phía trước), sát mép đường để nhìn trực diện từ phía xa và chạy ngang qua lúc kết thúc!
+   */
+  spawnZoneEntry(
+    zone: SaigonZone,
+    startZ: number,
+    clearRoadside?: (zNear: number, zFar: number, side: -1 | 0 | 1) => void,
+    estimatedZoneLen = 460,
+  ): void {
     switch (zone) {
       case 'bason':
         this.place('basonEntry', startZ - 4);
@@ -133,18 +152,43 @@ export class SaigonLandmarks {
         clearRoadside?.(startZ - 20, startZ - 110, 1);
         this.place('buudien', startZ - 64);
         return;
-      case 'landmark81':
-        clearRoadside?.(startZ - 25, startZ - 135, 1);
-        this.place('landmark81', startZ - 78);
+      case 'landmark81': {
+        this.place('landmark81Entry', startZ - 6);
+        const towerZ = startZ - Math.max(240, estimatedZoneLen) + 22;
+        clearRoadside?.(towerZ + 28, towerZ - 28, 1);
+        this.pendingEndTower = this.place('landmark81', towerZ);
         return;
-      case 'bitexco':
-        clearRoadside?.(startZ - 22, startZ - 115, 1);
-        this.place('bitexco', startZ - 68);
+      }
+      case 'bitexco': {
+        this.place('bitexcoEntry', startZ - 6);
+        const towerZ = startZ - Math.max(240, estimatedZoneLen) + 22;
+        clearRoadside?.(towerZ + 28, towerZ - 28, 1);
+        this.pendingEndTower = this.place('bitexco', towerZ);
         return;
+      }
       case 'nguyenhue':
         clearRoadside?.(startZ - 15, startZ - 130, 0);
         this.place('nguyenhue', startZ - 62);
         return;
+    }
+  }
+
+  /** Khi khu vực Landmark 81 / Bitexco thật sự kết thúc tại `endZ`: khớp tọa độ tháp đúng điểm cuối nếu xe chưa tới */
+  snapEndTower(
+    zone: 'landmark81' | 'bitexco',
+    endZ: number,
+    playerZ: number,
+    clearRoadside?: (zNear: number, zFar: number, side: -1 | 0 | 1) => void,
+  ): void {
+    const t = this.pendingEndTower;
+    if (!t || t.kind !== zone) return;
+    this.pendingEndTower = null;
+    const targetZ = endZ + 18;
+    // Chỉ dịch khớp khi vị trí mới vẫn còn ở khá xa phía trước người chơi (không nhảy đột ngột trước mũi xe)
+    if (playerZ - targetZ > 90 && playerZ - t.z > 90) {
+      t.z = targetZ;
+      t.root.position.z = targetZ;
+      clearRoadside?.(targetZ + 28, targetZ - 28, 1);
     }
   }
 
@@ -163,6 +207,7 @@ export class SaigonLandmarks {
       const it = this.active[i];
       if (it.z > playerZ + 75) {
         it.root.visible = false;
+        if (this.pendingEndTower === it) this.pendingEndTower = null;
         this.pools[it.kind].push(it.root);
         this.active.splice(i, 1);
       }
@@ -175,6 +220,7 @@ export class SaigonLandmarks {
       this.pools[it.kind].push(it.root);
     }
     this.active.length = 0;
+    this.pendingEndTower = null;
   }
 
   dispose(): void {
@@ -203,8 +249,12 @@ export class SaigonLandmarks {
         return buildDucBaCathedral(this.tools);
       case 'buudien':
         return buildBuuDienPostOffice(this.tools);
+      case 'landmark81Entry':
+        return buildLandmark81Entry(this.tools);
       case 'landmark81':
         return buildLandmark81Tower(this.tools);
+      case 'bitexcoEntry':
+        return buildBitexcoEntry(this.tools);
       case 'bitexco':
         return buildBitexcoTower(this.tools);
       case 'nguyenhue':

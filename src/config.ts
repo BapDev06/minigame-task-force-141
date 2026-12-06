@@ -1163,7 +1163,8 @@ export const COLLISION = {
 export const CAMERA = {
   FOV: 60,
   NEAR: 0.1,
-  FAR: 230,
+  /** Nới tầm nhìn xa để thấy Landmark 81 & Tháp Bitexco sừng sững trực diện ngay từ đầu khu vực (~450–770m) */
+  FAR: 900,
   /** Vị trí camera tương đối so với người chơi (sau lưng, hơi cao) */
   OFFSET_X: 0,
   OFFSET_Y: 4.4,

@@ -12,6 +12,7 @@ import {
   PLAYER,
   RENDER,
   SAIGON,
+  SEGMENT,
   TUTORIAL,
   EMERGENCY,
   type BuffType,
@@ -485,8 +486,13 @@ export class Game {
           if (prev === 'thuthiem' && next !== 'thuthiem') {
             this.landmarks.spawnTunnelExit(fromZ);
           }
+          if ((prev === 'landmark81' || prev === 'bitexco') && next !== prev) {
+            this.landmarks.snapEndTower(prev, fromZ, this.player.z, (zn, zf, side) => this.road.addClearZone(zn, zf, side));
+          }
           if (isSaigonZone(next)) {
-            this.landmarks.spawnZoneEntry(next, fromZ, (zn, zf, side) => this.road.addClearZone(zn, zf, side));
+            const stretch = Math.min(SEGMENT.STRETCH_MAX, Math.max(1, this.phase.currentSpeed / SEGMENT.STRETCH_REF_SPEED));
+            const estimatedLen = SAIGON.ZONE_SEGMENTS * SEGMENT.LENGTH * stretch;
+            this.landmarks.spawnZoneEntry(next, fromZ, (zn, zf, side) => this.road.addClearZone(zn, zf, side), estimatedLen);
             if (next === 'bason') this.lastBaSonPylonZ = fromZ - 85;
           }
         },

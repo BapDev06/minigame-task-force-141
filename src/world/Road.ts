@@ -608,12 +608,17 @@ export class Road {
         // Công viên Phù Đổng / Công viên 30-4 quanh Nhà thờ Đức Bà: vỉa hè + thảm cỏ xanh rợp bóng cây
         this.put(this.sidewalk, k, side * (halfRoad + ROAD.CURB_WIDTH + swW / 2), ROAD.SIDEWALK_HEIGHT / 2, centerZ);
         this.put(this.grass, k, side * (halfRoad + ROAD.CURB_WIDTH + swW + 13), ROAD.SIDEWALK_HEIGHT - 0.01, centerZ);
-      } else if (biome === 'landmark81') {
-        // Đại lộ Vinhomes Central Park: lề phải là công viên ven sông Sài Gòn + tháp Landmark 81, lề trái là khu cao ốc
+      } else if (biome === 'landmark81' || biome === 'bitexco') {
+        // Đại lộ Vinhomes / Bến Bạch Đằng: lề phải thoáng hướng sông Sài Gòn để nhìn trực diện Landmark 81 & Bitexco từ xa
         this.put(this.sidewalk, k, side * (halfRoad + ROAD.CURB_WIDTH + swW / 2), ROAD.SIDEWALK_HEIGHT / 2, centerZ);
         if (side > 0) {
-          this.put(this.grass, k, side * (halfRoad + ROAD.CURB_WIDTH + swW + 10), ROAD.SIDEWALK_HEIGHT - 0.01, centerZ);
-          this.put(this.river, k, side * (halfRoad + ROAD.CURB_WIDTH + swW + 34), -1.6, centerZ);
+          if (biome === 'landmark81') {
+            this.put(this.grass, k, side * (halfRoad + ROAD.CURB_WIDTH + swW + 10), ROAD.SIDEWALK_HEIGHT - 0.01, centerZ);
+            this.put(this.river, k, side * (halfRoad + ROAD.CURB_WIDTH + swW + 34), -1.6, centerZ);
+          } else {
+            this.put(this.promenade, k, side * (halfRoad + ROAD.CURB_WIDTH + swW + 8), ROAD.SIDEWALK_HEIGHT - 0.005, centerZ);
+            this.put(this.river, k, side * (halfRoad + ROAD.CURB_WIDTH + swW + 32), -1.6, centerZ);
+          }
         }
       } else if (biome === 'nguyenhue') {
         // Phố đi bộ Nguyễn Huệ: quảng trường lát đá hoa cương sọc rộng thoáng hai bên
@@ -739,7 +744,7 @@ export class Road {
           biome === 'thuthiem' ||
           biome === 'ducba' ||
           biome === 'nguyenhue' ||
-          (biome === 'landmark81' && side > 0);
+          ((biome === 'landmark81' || biome === 'bitexco') && side > 0);
         const hidden = noHouse || this.inClearZone(z, SLOT_LEN / 2, side);
         const faceX = side * (halfRoad + ROAD.CURB_WIDTH + swW + 0.02);
         const ry = side < 0 ? Math.PI / 2 : -Math.PI / 2;
