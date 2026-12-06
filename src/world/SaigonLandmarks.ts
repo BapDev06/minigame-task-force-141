@@ -32,6 +32,25 @@ interface PlacedLandmark {
 }
 
 /**
+ * 7 sắc cầu vồng chuẩn cho hệ thống đèn LED mỹ thuật Cầu Ba Son ban đêm:
+ * Đỏ · Cam · Vàng · Lục · Lam · Chàm · Tím
+ */
+const BASON_RAINBOW: readonly number[] = [
+  0xff2438, // Đỏ
+  0xff7b00, // Cam
+  0xffe100, // Vàng
+  0x16f065, // Lục
+  0x00d8ff, // Lam
+  0x3b52ff, // Chàm
+  0xb52bff, // Tím
+];
+
+/** Thời gian giữ mỗi màu & thời gian chuyển sắc mượt trên Cầu Ba Son (tổng ~4,7s/màu) */
+const BASON_HOLD_SEC = 3.5;
+const BASON_FADE_SEC = 1.2;
+const COLOR_WHITE = new THREE.Color(0xffffff);
+
+/**
  * Công trình 3D biểu tượng TP.HCM dựng bằng code Three.js + CanvasTexture (low-poly, nhẹ GPU):
  * - Cầu Ba Son: cổng biển đầu cầu + trụ tháp dây văng nghiêng biểu tượng với 16 cặp dây cáp.
  * - Hầm Thủ Thiêm: cửa vào & cửa ra hầm sông Sài Gòn có biển báo + mũi tên làn xanh.
@@ -62,9 +81,60 @@ export class SaigonLandmarks {
   /** Giữ tham chiếu tháp Landmark 81 / Bitexco đặt ở cuối khu vực để căn khớp chính xác khi hết khu vực */
   private pendingEndTower: PlacedLandmark | null = null;
 
+  /** Trạng thái đèn đêm & chu kỳ 7 màu cầu vồng ngẫu nhiên cho Cầu Ba Son */
+  private nightMode = false;
+  private animClock = 0;
+  private readonly nightUpdaters: Array<(timeSec: number, night: boolean) => void> = [];
+  private baSonBag: number[] = [];
+  private baSonLastIdx = -1;
+  private readonly baSonFrom = new THREE.Color(BASON_RAINBOW[4]);
+  private readonly baSonTo = new THREE.Color(BASON_RAINBOW[4]);
+  private readonly baSonCurrent = new THREE.Color(BASON_RAINBOW[4]);
+  private readonly baSonCableCol = new THREE.Color();
+  private baSonPhaseTimer = 0;
+  private baSonFading = false;
+
   constructor(scene: THREE.Scene) {
     this.group.name = 'SaigonLandmarks';
     scene.add(this.group);
+    const first = this.pickNextRainbowHex();
+    this.baSonFrom.setHex(first);
+    this.baSonTo.setHex(first);
+    this.baSonCurrent.setHex(first);
+  }
+
+  /** Màu đèn LED cầu vồng hiện tại của Cầu Ba Son (để Road đồng bộ lên lan can & ánh nước) */
+  get baSonGlowColor(): THREE.Color {
+    return this.baSonCurrent;
+  }
+
+  /** Rút ngẫu nhiên đủ 7 màu cầu vồng theo túi xáo Fisher-Yates (không lặp liền kề 2 lần cùng màu) */
+  private pickNextRainbowHex(): number {
+    if (this.baSonBag.length === 0) {
+      const idx = [0, 1, 2, 3, 4, 5, 6];
+      for (let i = idx.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const t = idx[i];
+        idx[i] = idx[j];
+        idx[j] = t;
+      }
+      // Tránh màu đầu túi mới trùng màu cuối túi cũ
+      if (idx[idx.length - 1] === this.baSonLastIdx && idx.length > 1) {
+        const t = idx[idx.length - 1];
+        idx[idx.length - 1] = idx[0];
+        idx[0] = t;
+      }
+      this.baSonBag = idx;
+    }
+    const nextIdx = this.baSonBag.pop() ?? 0;
+    this.baSonLastIdx = nextIdx;
+    return BASON_RAINBOW[nextIdx];
+  }
+
+  /** Chuyển tức thì trạng thái đèn đêm / ban ngày cho tất cả công trình đã dựng */
+  setNightMode(night: boolean): void {
+    this.nightMode = night;
+    for (const fn of this.nightUpdaters) fn(this.animClock, night);
   }
 
   private g<T extends THREE.BufferGeometry>(geo: T): T {
@@ -98,7 +168,16 @@ export class SaigonLandmarks {
       g: (geo) => this.g(geo),
       m: (mat) => this.m(mat),
       canvasTex: (w, h, draw, repeat) => this.canvasTex(w, h, draw, repeat),
+      onNightUpdate: (fn) => {
+        this.nightUpdaters.push(fn);
+        fn(this.animClock, this.nightMode);
+      },
     };
+  }
+
+  private registerNightUpdater(fn: (timeSec: number, night: boolean) => void): void {
+    this.nightUpdaters.push(fn);
+    fn(this.animClock, this.nightMode);
   }
 
   private acquire(kind: PlacedLandmark['kind']): THREE.Group {
@@ -133,10 +212,18 @@ export class SaigonLandmarks {
     estimatedZoneLen = 460,
   ): void {
     switch (zone) {
-      case 'bason':
+      case 'bason': {
+        // Khi vừa vào Cầu Ba Son: chọn ngay 1 màu cầu vồng ngẫu nhiên mới để người chơi thấy tươi mới
+        const hex = this.pickNextRainbowHex();
+        this.baSonFrom.setHex(hex);
+        this.baSonTo.setHex(hex);
+        this.baSonCurrent.setHex(hex);
+        this.baSonPhaseTimer = 0;
+        this.baSonFading = false;
         this.place('basonEntry', startZ - 4);
         this.place('basonPylon', startZ - 85);
         return;
+      }
       case 'thuthiem':
         this.place('thuthiemEntry', startZ - 2);
         return;
@@ -202,7 +289,38 @@ export class SaigonLandmarks {
     this.place('thuthiemExit', z);
   }
 
-  update(playerZ: number): void {
+  update(playerZ: number, dt = 0, night = this.nightMode): void {
+    const modeChanged = night !== this.nightMode;
+    this.nightMode = night;
+    if (dt > 0) {
+      this.animClock += dt;
+      if (night) {
+        this.baSonPhaseTimer += dt;
+        if (!this.baSonFading) {
+          if (this.baSonPhaseTimer >= BASON_HOLD_SEC) {
+            this.baSonPhaseTimer = 0;
+            this.baSonFading = true;
+            this.baSonFrom.copy(this.baSonCurrent);
+            this.baSonTo.setHex(this.pickNextRainbowHex());
+          }
+        } else {
+          const p = Math.min(1, this.baSonPhaseTimer / BASON_FADE_SEC);
+          // Smoothstep để sắc màu cầu vồng chảy chuyển mềm mại trên dây văng & trụ tháp
+          const s = p * p * (3 - 2 * p);
+          this.baSonCurrent.copy(this.baSonFrom).lerp(this.baSonTo, s);
+          if (p >= 1) {
+            this.baSonPhaseTimer = 0;
+            this.baSonFading = false;
+            this.baSonFrom.copy(this.baSonTo);
+            this.baSonCurrent.copy(this.baSonTo);
+          }
+        }
+      }
+    }
+    if (night || modeChanged) {
+      for (const fn of this.nightUpdaters) fn(this.animClock, night);
+    }
+
     for (let i = this.active.length - 1; i >= 0; i--) {
       const it = this.active[i];
       if (it.z > playerZ + 75) {
@@ -262,20 +380,33 @@ export class SaigonLandmarks {
     }
   }
 
-  /** Biển cổng đầu Cầu Ba Son */
+  /** Biển cổng đầu Cầu Ba Son (kèm dải LED cầu vồng đồng bộ ở chế độ Ban đêm) */
   private buildBaSonEntry(): THREE.Group {
     const g = new THREE.Group();
     const span = ROAD.WIDTH + 2.6;
     const steel = this.m(new THREE.MeshLambertMaterial({ color: 0xe2e8f0 }));
+    const ledMat = this.m(new THREE.MeshBasicMaterial({ color: 0x00d8ff, toneMapped: false }));
     const postGeo = this.g(new THREE.CylinderGeometry(0.18, 0.22, 7.6, 8));
+    const sideLedGeo = this.g(new THREE.BoxGeometry(0.12, 6.4, 0.12));
+    const nightMeshes: THREE.Mesh[] = [];
     for (const side of [-1, 1]) {
       const post = new THREE.Mesh(postGeo, steel);
       post.position.set(side * (span / 2), 3.8, 0);
       g.add(post);
+      const led = new THREE.Mesh(sideLedGeo, ledMat);
+      led.position.set(side * (span / 2 - 0.18), 3.6, 0.18);
+      led.visible = false;
+      g.add(led);
+      nightMeshes.push(led);
     }
     const beam = new THREE.Mesh(this.g(new THREE.BoxGeometry(span + 0.6, 0.28, 0.28)), steel);
     beam.position.set(0, 7.45, 0);
     g.add(beam);
+    const topLed = new THREE.Mesh(this.g(new THREE.BoxGeometry(span + 0.5, 0.16, 0.34)), ledMat);
+    topLed.position.set(0, 7.72, 0);
+    topLed.visible = false;
+    g.add(topLed);
+    nightMeshes.push(topLed);
 
     const signTex = this.canvasTex(512, 128, (c) => {
       c.fillStyle = '#0369a1';
@@ -304,22 +435,30 @@ export class SaigonLandmarks {
     );
     board.position.set(0, 6.75, 0);
     g.add(board);
+
+    this.registerNightUpdater((_t, night) => {
+      for (const m of nightMeshes) m.visible = night;
+      if (night) ledMat.color.copy(this.baSonCurrent);
+    });
     return g;
   }
 
-  /** Trụ tháp dây văng nghiêng biểu tượng Cầu Ba Son + 16 cặp dây cáp vươn dọc cầu */
+  /** Trụ tháp dây văng nghiêng biểu tượng Cầu Ba Son + 16 cặp dây cáp (lên đèn 7 sắc cầu vồng ở Ban đêm!) */
   private buildBaSonPylon(): THREE.Group {
     const g = new THREE.Group();
-    const white = this.m(new THREE.MeshLambertMaterial({ color: 0xf8fafc, emissive: 0x1e293b, emissiveIntensity: 0.2 }));
-    const accent = this.m(new THREE.MeshBasicMaterial({ color: 0x38bdf8, toneMapped: false }));
-    const gold = this.m(new THREE.MeshBasicMaterial({ color: 0xfacc15, toneMapped: false }));
-    const cableMat = this.m(new THREE.MeshBasicMaterial({ color: 0xe2e8f0 }));
+    const white = this.m(new THREE.MeshLambertMaterial({ color: 0xf8fafc, emissive: 0x00d8ff, emissiveIntensity: 0.04 }));
+    white.userData.skipDaySweep = true;
+    const accent = this.m(new THREE.MeshBasicMaterial({ color: 0x00d8ff, toneMapped: false }));
+    const crownMat = this.m(new THREE.MeshBasicMaterial({ color: 0xffe100, toneMapped: false }));
+    const cableMat = this.m(new THREE.MeshBasicMaterial({ color: 0xcbd5e1, toneMapped: false }));
+    const nightMeshes: THREE.Mesh[] = [];
 
     // Cụm trụ tháp nghiêng về phía trước (-Z) đặc trưng cầu Ba Son
     const pylon = new THREE.Group();
     pylon.rotation.x = -0.24; // nghiêng ~14 độ
     const legH = 30;
     const legGeo = this.g(new THREE.BoxGeometry(0.95, legH, 1.35));
+    const stripGeo = this.g(new THREE.BoxGeometry(0.22, legH * 0.82, 0.2));
     const railX = ROAD.WIDTH / 2 + 1.35;
 
     for (const side of [-1, 1]) {
@@ -329,25 +468,41 @@ export class SaigonLandmarks {
       leg.rotation.z = side * 0.1;
       pylon.add(leg);
 
-      // Vạch LED xanh dương mảnh dọc thân tháp
-      const strip = new THREE.Mesh(this.g(new THREE.BoxGeometry(0.14, legH * 0.72, 0.16)), accent);
-      strip.position.set(side * (railX * 0.72), legH * 0.52, 0.68);
-      strip.rotation.z = side * 0.1;
-      pylon.add(strip);
+      // Dải LED cầu vồng chạy dọc mặt trước + mặt trong 2 chân tháp (bật sáng rực vào Ban đêm)
+      for (const zOff of [0.7, -0.7]) {
+        const strip = new THREE.Mesh(stripGeo, accent);
+        strip.position.set(side * (railX * 0.72), legH * 0.52, zOff);
+        strip.rotation.z = side * 0.1;
+        strip.visible = false;
+        pylon.add(strip);
+        nightMeshes.push(strip);
+      }
     }
 
-    // Dầm ngang liên kết 2 thân tháp (trên cao 11m & đỉnh 26m)
+    // Dầm ngang liên kết 2 thân tháp (trên cao 11m & đỉnh 26m) + dải LED ngang
     const lowerCross = new THREE.Mesh(this.g(new THREE.BoxGeometry(railX * 1.65, 1.1, 1.25)), white);
     lowerCross.position.set(0, 11.5, 0);
+    const lowerLed = new THREE.Mesh(this.g(new THREE.BoxGeometry(railX * 1.68, 0.24, 1.38)), accent);
+    lowerLed.position.set(0, 11.5, 0);
+    lowerLed.visible = false;
+    nightMeshes.push(lowerLed);
+
     const upperCross = new THREE.Mesh(this.g(new THREE.BoxGeometry(railX * 1.1, 2.2, 1.45)), white);
     upperCross.position.set(0, 26.2, 0);
-    const crownGlow = new THREE.Mesh(this.g(new THREE.BoxGeometry(railX * 1.15, 0.28, 1.55)), gold);
-    crownGlow.position.set(0, 27.4, 0);
-    pylon.add(lowerCross, upperCross, crownGlow);
+    const upperLed = new THREE.Mesh(this.g(new THREE.BoxGeometry(railX * 1.14, 0.3, 1.58)), accent);
+    upperLed.position.set(0, 26.2, 0);
+    upperLed.visible = false;
+    nightMeshes.push(upperLed);
+
+    const crownGlow = new THREE.Mesh(this.g(new THREE.BoxGeometry(railX * 1.18, 0.36, 1.62)), crownMat);
+    crownGlow.position.set(0, 27.45, 0);
+    crownGlow.visible = false;
+    nightMeshes.push(crownGlow);
+    pylon.add(lowerCross, lowerLed, upperCross, upperLed, crownGlow);
     g.add(pylon);
 
     // 8 cặp dây văng phía trước + 8 cặp dây văng phía sau (tổng 32 sợi) nối đỉnh tháp xuống lan can cầu
-    const cableUnitGeo = this.g(new THREE.CylinderGeometry(0.032, 0.032, 1, 4));
+    const cableUnitGeo = this.g(new THREE.CylinderGeometry(0.036, 0.036, 1, 4));
     const up = new THREE.Vector3(0, 1, 0);
     const dir = new THREE.Vector3();
     for (const side of [-1, 1]) {
@@ -372,10 +527,28 @@ export class SaigonLandmarks {
       }
     }
 
+    // Đồng bộ 7 sắc cầu vồng mượt mà ở Night Mode (Ban ngày trả về cầu thép trắng bạc tự nhiên)
+    this.registerNightUpdater((_t, night) => {
+      for (const m of nightMeshes) m.visible = night;
+      if (night) {
+        accent.color.copy(this.baSonCurrent);
+        crownMat.color.copy(this.baSonCurrent).lerp(COLOR_WHITE, 0.35);
+        white.emissive.copy(this.baSonCurrent);
+        white.emissiveIntensity = 0.56;
+        // Dây cáp hắt sáng cầu vồng pha 25% trắng giống đèn rọi cáp Cầu Ba Son thật
+        this.baSonCableCol.copy(this.baSonCurrent).lerp(COLOR_WHITE, 0.25);
+        cableMat.color.copy(this.baSonCableCol);
+      } else {
+        white.emissive.setHex(0x1e293b);
+        white.emissiveIntensity = 0.04;
+        cableMat.color.setHex(0xcbd5e1);
+      }
+    });
+
     return g;
   }
 
-  /** Cửa vào / cửa ra Hầm Thủ Thiêm (Hầm Sông Sài Gòn) */
+  /** Cửa vào / cửa ra Hầm Thủ Thiêm (Hầm Sông Sài Gòn — sáng rực dàn đèn cửa hầm ở Ban đêm) */
   private buildThuThiemPortal(isEntry: boolean): THREE.Group {
     const g = new THREE.Group();
     const innerW = ROAD.WIDTH + 2.4;
@@ -383,9 +556,12 @@ export class SaigonLandmarks {
     const clearH = 7.4;
     const topH = 3.2;
 
-    const concrete = this.m(new THREE.MeshLambertMaterial({ color: 0xcbd5e1 }));
+    const concrete = this.m(new THREE.MeshLambertMaterial({ color: 0xcbd5e1, emissive: 0xffd7a1, emissiveIntensity: 0.04 }));
+    concrete.userData.skipDaySweep = true;
     const trim = this.m(new THREE.MeshLambertMaterial({ color: 0x334155 }));
-    const orange = this.m(new THREE.MeshBasicMaterial({ color: 0xf97316, toneMapped: false }));
+    const orange = this.m(new THREE.MeshBasicMaterial({ color: 0xc2410c, toneMapped: false }));
+    const floodMat = this.m(new THREE.MeshBasicMaterial({ color: 0xfff5d6, toneMapped: false }));
+    const nightFloods: THREE.Mesh[] = [];
 
     // Hai trụ cổng bê tông lớn 2 bên
     const pillarW = (outerW - innerW) / 2;
@@ -394,8 +570,8 @@ export class SaigonLandmarks {
       const p = new THREE.Mesh(pillarGeo, concrete);
       p.position.set(side * (innerW / 2 + pillarW / 2), (clearH + topH) / 2, 0);
       g.add(p);
-      // Vạch phản quang cam dọc cửa hầm
-      const stripe = new THREE.Mesh(this.g(new THREE.BoxGeometry(0.22, clearH * 0.85, 0.12)), orange);
+      // Vạch phản quang / LED cam dọc cửa hầm (bật sáng rực ở Ban đêm)
+      const stripe = new THREE.Mesh(this.g(new THREE.BoxGeometry(0.26, clearH * 0.88, 0.14)), orange);
       stripe.position.set(side * (innerW / 2 + 0.14), clearH * 0.45, 1.64);
       g.add(stripe);
     }
@@ -408,6 +584,22 @@ export class SaigonLandmarks {
     const visor = new THREE.Mesh(this.g(new THREE.BoxGeometry(outerW + 0.5, 0.35, 3.6)), trim);
     visor.position.set(0, clearH + topH + 0.15, 0);
     g.add(visor);
+
+    // Dàn 5 đèn LED rọi sáng vòm trần cửa hầm (bật rực ở chế độ Ban đêm)
+    const lampGeo = this.g(new THREE.BoxGeometry(1.15, 0.2, 0.42));
+    for (let i = -2; i <= 2; i++) {
+      const lamp = new THREE.Mesh(lampGeo, floodMat);
+      lamp.position.set(i * 1.9, clearH - 0.12, 1.48);
+      lamp.visible = false;
+      g.add(lamp);
+      nightFloods.push(lamp);
+    }
+    // Dải đèn hắt viền trên biển tên cửa hầm ban đêm
+    const headerBar = new THREE.Mesh(this.g(new THREE.BoxGeometry(innerW + 1.0, 0.16, 0.18)), floodMat);
+    headerBar.position.set(0, clearH + topH - 0.15, 1.68);
+    headerBar.visible = false;
+    g.add(headerBar);
+    nightFloods.push(headerBar);
 
     // Biển tên Hầm Sông Sài Gòn màu xanh lá chuẩn giao thông Việt Nam
     const signTex = this.canvasTex(512, 128, (c) => {
@@ -456,6 +648,17 @@ export class SaigonLandmarks {
         g.add(a);
       }
     }
+
+    this.registerNightUpdater((_t, night) => {
+      for (const m of nightFloods) m.visible = night;
+      if (night) {
+        concrete.emissiveIntensity = 0.36;
+        orange.color.setHex(0xff7a00);
+      } else {
+        concrete.emissiveIntensity = 0.04;
+        orange.color.setHex(0xc2410c);
+      }
+    });
 
     return g;
   }

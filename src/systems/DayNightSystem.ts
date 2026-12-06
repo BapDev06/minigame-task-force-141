@@ -122,7 +122,8 @@ export class DayNightSystem {
       for (const mat of Array.isArray(m) ? m : [m]) {
         const e = mat as THREE.MeshStandardMaterial;
         if (typeof e.emissiveIntensity !== 'number') continue;
-        const ud = e.userData as { baseEmissive?: number };
+        const ud = e.userData as { baseEmissive?: number; skipDaySweep?: boolean };
+        if (ud.skipDaySweep) continue;
         if (ud.baseEmissive === undefined) ud.baseEmissive = e.emissiveIntensity;
         e.emissiveIntensity = ud.baseEmissive * k;
       }

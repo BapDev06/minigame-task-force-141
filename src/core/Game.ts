@@ -433,7 +433,11 @@ export class Game {
       { hemi: this.hemiLight, ambient: this.ambientLight, sun: moonLight, headlight: this.headlight },
       this.weather,
     );
-    this.dayNight.apply(Storage.getSettings().dayMode, Storage.getSettings().brightness);
+    const initSettings = Storage.getSettings();
+    this.dayNight.apply(initSettings.dayMode, initSettings.brightness);
+    this.road.setNightMode(!initSettings.dayMode);
+    this.landmarks.setNightMode(!initSettings.dayMode);
+    if (!initSettings.dayMode) this.road.setBaSonGlowColor(this.landmarks.baSonGlowColor);
 
     this.player = new Player(this.isDebug);
     this.player.onLand = (impact) => {
@@ -694,6 +698,9 @@ export class Game {
     this.renderer.setPixelRatio(this.getTargetPixelRatio());
     this.graphics.apply(this.perf.adjust(settings));
     this.dayNight.apply(settings.dayMode, settings.brightness);
+    this.road.setNightMode(!settings.dayMode);
+    this.landmarks.setNightMode(!settings.dayMode);
+    if (!settings.dayMode) this.road.setBaSonGlowColor(this.landmarks.baSonGlowColor);
     this.applyQualityProfile(settings);
     this.onResize();
   }
@@ -1659,7 +1666,8 @@ export class Game {
     this.score.setScoreMultiplier(this.buffs.scoreMultiplier);
     this.score.addDistance(this.speed * dt);
     this.road.update(this.player.z);
-    this.landmarks.update(this.player.z);
+    this.landmarks.update(this.player.z, dt, !this.dayNight.isDay);
+    if (!this.dayNight.isDay) this.road.setBaSonGlowColor(this.landmarks.baSonGlowColor);
     this.crowd.update(dt, this.player.z, this.road, this.rng);
     this.segments.update(dt, {
       csgtActive: this.buffs.isCsgtActive,

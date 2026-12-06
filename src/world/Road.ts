@@ -83,15 +83,25 @@ export class Road {
   private readonly rail: THREE.InstancedMesh;
   private readonly bush: THREE.InstancedMesh;
   private readonly rock: THREE.InstancedMesh;
-  // Địa danh TP.HCM: Cầu Ba Son (sông Sài Gòn + lan can cầu) & Hầm Thủ Thiêm (tường + trần + đèn + quạt)
+  // Địa danh TP.HCM: Cầu Ba Son (sông Sài Gòn + lan can cầu + dải LED cầu vồng) & Hầm Thủ Thiêm (tường + trần + đèn + quạt)
   private readonly river: THREE.InstancedMesh;
+  private readonly riverMat: THREE.MeshPhongMaterial;
   private readonly bridgeRail: THREE.InstancedMesh;
+  private readonly bridgeRailMat: THREE.MeshLambertMaterial;
+  private readonly bridgeRailLed: THREE.InstancedMesh;
+  private readonly bridgeRailLedMat: THREE.MeshBasicMaterial;
   private readonly tunnelWall: THREE.InstancedMesh;
+  private readonly tunnelWallMat: THREE.MeshLambertMaterial;
   private readonly tunnelCeiling: THREE.InstancedMesh;
+  private readonly tunnelCeilingMat: THREE.MeshLambertMaterial;
   private readonly tunnelLight: THREE.InstancedMesh;
+  private readonly tunnelLightMat: THREE.MeshBasicMaterial;
+  private readonly tunnelGuideLed: THREE.InstancedMesh;
+  private readonly tunnelGuideLedMat: THREE.MeshBasicMaterial;
   private readonly tunnelFan: THREE.InstancedMesh;
   private readonly promenade: THREE.InstancedMesh;
   private readonly moon: THREE.Mesh;
+  private nightMode = false;
 
   /** Mốc đổi biome theo Z (Z giảm dần về phía trước) */
   private biomeMarkers: Array<{ z: number; biome: RoadBiome }> = [];
@@ -256,14 +266,12 @@ export class Road {
     rockGeo.translate(0, 0.2, 0);
     this.rock = this.im(rockGeo, this.m(new THREE.MeshLambertMaterial({ color: 0x8b8f97, emissive: 0x1a1c20, flatShading: true })), P);
 
-    // ===== Cầu Ba Son: mặt nước sông Sài Gòn + lan can cầu thép trắng–xanh =====
+    // ===== Cầu Ba Son: mặt nước sông Sài Gòn + lan can cầu thép trắng–xanh + dải LED cầu vồng ban đêm =====
     const riverGeo = this.g(new THREE.PlaneGeometry(42, L));
     riverGeo.rotateX(-Math.PI / 2);
-    this.river = this.im(
-      riverGeo,
-      this.m(new THREE.MeshPhongMaterial({ color: 0x0e4f6e, emissive: 0x062033, specular: 0x7dd3fc, shininess: 85 })),
-      T * 2,
-    );
+    this.riverMat = this.m(new THREE.MeshPhongMaterial({ color: 0x0e4f6e, emissive: 0x062033, emissiveIntensity: 0.25, specular: 0x7dd3fc, shininess: 85 }));
+    this.riverMat.userData.skipDaySweep = true;
+    this.river = this.im(riverGeo, this.riverMat, T * 2);
     const bWall = new THREE.BoxGeometry(0.32, 0.95, L);
     bWall.translate(0, 0.48, 0);
     const bTop = new THREE.BoxGeometry(0.14, 0.14, L);
@@ -271,9 +279,15 @@ export class Road {
     const bRailGeo = this.g(mergeGeometries([bWall, bTop]) ?? bWall);
     bWall.dispose();
     bTop.dispose();
-    this.bridgeRail = this.im(bRailGeo, this.m(new THREE.MeshLambertMaterial({ color: 0xe2e8f0, emissive: 0x1e3a5f, emissiveIntensity: 0.2 })), T * 2);
+    this.bridgeRailMat = this.m(new THREE.MeshLambertMaterial({ color: 0xe2e8f0, emissive: 0x1e3a5f, emissiveIntensity: 0.05 }));
+    this.bridgeRailMat.userData.skipDaySweep = true;
+    this.bridgeRail = this.im(bRailGeo, this.bridgeRailMat, T * 2);
+    const bLedGeo = this.g(new THREE.BoxGeometry(0.16, 0.12, L));
+    this.bridgeRailLedMat = this.m(new THREE.MeshBasicMaterial({ color: 0x38bdf8, toneMapped: false }));
+    this.bridgeRailLed = this.im(bLedGeo, this.bridgeRailLedMat, T * 2);
+    this.bridgeRailLed.visible = false;
 
-    // ===== Hầm Thủ Thiêm: tường ốp gạch trắng sọc cam, trần kín 7,4m, dải đèn trần, quạt thông gió =====
+    // ===== Hầm Thủ Thiêm: tường ốp gạch trắng sọc cam, trần kín 7,4m, dải đèn trần + đèn dẫn hướng, quạt thông gió =====
     const tWallGeo = this.g(new THREE.BoxGeometry(0.55, 7.4, L));
     tWallGeo.translate(0, 3.7, 0);
     const tWallTex = this.canvasTex(128, 256, (c) => {
@@ -289,15 +303,20 @@ export class Road {
       c.fillStyle = '#cbd5e1';
       for (let y = 16; y < 180; y += 22) c.fillRect(0, y, 128, 2);
     });
-    this.tunnelWall = this.im(
-      tWallGeo,
-      this.m(new THREE.MeshLambertMaterial({ map: tWallTex, emissive: 0xffffff, emissiveMap: tWallTex, emissiveIntensity: 0.22 })),
-      T * 2,
-    );
+    this.tunnelWallMat = this.m(new THREE.MeshLambertMaterial({ map: tWallTex, emissive: 0xfff0d4, emissiveMap: tWallTex, emissiveIntensity: 0.24 }));
+    this.tunnelWallMat.userData.skipDaySweep = true;
+    this.tunnelWall = this.im(tWallGeo, this.tunnelWallMat, T * 2);
     const tCeilGeo = this.g(new THREE.BoxGeometry(ROAD.WIDTH + 3.4, 0.45, L));
-    this.tunnelCeiling = this.im(tCeilGeo, this.m(new THREE.MeshLambertMaterial({ color: 0x1e293b, emissive: 0x0f172a })), T);
-    const tLightGeo = this.g(new THREE.BoxGeometry(0.28, 0.14, L * 0.62));
-    this.tunnelLight = this.im(tLightGeo, this.m(new THREE.MeshBasicMaterial({ color: 0xffedd5, toneMapped: false })), T * 2);
+    this.tunnelCeilingMat = this.m(new THREE.MeshLambertMaterial({ color: 0x1e293b, emissive: 0x1e293b, emissiveIntensity: 0.12 }));
+    this.tunnelCeilingMat.userData.skipDaySweep = true;
+    this.tunnelCeiling = this.im(tCeilGeo, this.tunnelCeilingMat, T);
+    const tLightGeo = this.g(new THREE.BoxGeometry(0.36, 0.16, L * 0.72));
+    this.tunnelLightMat = this.m(new THREE.MeshBasicMaterial({ color: 0xfff3d1, toneMapped: false }));
+    this.tunnelLight = this.im(tLightGeo, this.tunnelLightMat, T * 2);
+    const tGuideGeo = this.g(new THREE.BoxGeometry(0.08, 0.14, L * 0.85));
+    this.tunnelGuideLedMat = this.m(new THREE.MeshBasicMaterial({ color: 0xff8c1a, toneMapped: false }));
+    this.tunnelGuideLed = this.im(tGuideGeo, this.tunnelGuideLedMat, T * 2);
+    this.tunnelGuideLed.visible = false;
     const tFanGeo = this.g(new THREE.CylinderGeometry(0.42, 0.42, 1.5, 10));
     tFanGeo.rotateX(Math.PI / 2);
     this.tunnelFan = this.im(tFanGeo, this.m(new THREE.MeshLambertMaterial({ color: 0x334155 })), T * 2);
@@ -539,6 +558,42 @@ export class Road {
     this.rewriteAll();
   }
 
+  /** Bật / tắt hệ thống đèn đêm cho Cầu Ba Son & Hầm Thủ Thiêm */
+  setNightMode(night: boolean): void {
+    this.nightMode = night;
+    this.bridgeRailLed.visible = night;
+    this.tunnelGuideLed.visible = night;
+    if (night) {
+      // Hầm Thủ Thiêm ban đêm: dải đèn trần trắng ấm + hắt sáng mạnh lên 2 vách hầm + dải đèn cam dẫn hướng
+      this.tunnelLightMat.color.setHex(0xfff5d6);
+      this.tunnelWallMat.emissive.setHex(0xffe8c2);
+      this.tunnelWallMat.emissiveIntensity = 0.64;
+      this.tunnelCeilingMat.emissive.setHex(0x475569);
+      this.tunnelCeilingMat.emissiveIntensity = 0.34;
+    } else {
+      // Ban ngày: cầu trắng thanh lịch không bật LED, hầm sáng vừa phải tự nhiên
+      this.bridgeRailMat.emissive.setHex(0x1e3a5f);
+      this.bridgeRailMat.emissiveIntensity = 0.04;
+      this.riverMat.emissive.setHex(0x062033);
+      this.riverMat.emissiveIntensity = 0.16;
+      this.tunnelLightMat.color.setHex(0xe2e8f0);
+      this.tunnelWallMat.emissive.setHex(0xffffff);
+      this.tunnelWallMat.emissiveIntensity = 0.18;
+      this.tunnelCeilingMat.emissive.setHex(0x0f172a);
+      this.tunnelCeilingMat.emissiveIntensity = 0.08;
+    }
+  }
+
+  /** Đồng bộ màu LED cầu vồng Cầu Ba Son lên lan can cầu & ánh hắt mặt sông ở chế độ Ban đêm */
+  setBaSonGlowColor(color: THREE.Color): void {
+    if (!this.nightMode) return;
+    this.bridgeRailLedMat.color.copy(color);
+    this.bridgeRailMat.emissive.copy(color);
+    this.bridgeRailMat.emissiveIntensity = 0.42;
+    this.riverMat.emissive.copy(color).multiplyScalar(0.32);
+    this.riverMat.emissiveIntensity = 0.45;
+  }
+
   /** Đường ướt khi mưa: tối màu hơn và bóng loáng phản chiếu đèn */
   setWet(wet: boolean): void {
     this.asphaltMat.color.set(wet ? 0xb8c0d0 : 0xffffff);
@@ -596,8 +651,10 @@ export class Road {
       this.hide(this.rail, k);
       this.hide(this.river, k);
       this.hide(this.bridgeRail, k);
+      this.hide(this.bridgeRailLed, k);
       this.hide(this.tunnelWall, k);
       this.hide(this.tunnelLight, k);
+      this.hide(this.tunnelGuideLed, k);
       this.hide(this.tunnelFan, k);
       this.hide(this.promenade, k);
 
@@ -625,13 +682,15 @@ export class Road {
         this.put(this.sidewalk, k, side * (halfRoad + ROAD.CURB_WIDTH + swW / 2), ROAD.SIDEWALK_HEIGHT / 2, centerZ);
         this.put(this.promenade, k, side * (halfRoad + ROAD.CURB_WIDTH + swW + 9.8), ROAD.SIDEWALK_HEIGHT - 0.005, centerZ);
       } else if (biome === 'bason') {
-        // Cầu Ba Son: mặt cầu gọn + lan can thép + sông Sài Gòn rộng hai bên
+        // Cầu Ba Son: mặt cầu gọn + lan can thép + dải LED cầu vồng ban đêm + sông Sài Gòn rộng hai bên
         this.put(this.bridgeRail, k, side * (halfRoad + 1.1), 0, centerZ);
+        this.put(this.bridgeRailLed, k, side * (halfRoad + 1.02), 1.02, centerZ);
         this.put(this.river, k, side * (halfRoad + 22.5), -2.2, centerZ);
       } else if (biome === 'thuthiem') {
-        // Hầm Thủ Thiêm: tường hầm sát lề + dải đèn trần + quạt thông gió
+        // Hầm Thủ Thiêm: tường hầm sát lề + dải đèn trần + dải đèn LED cam dẫn hướng + quạt thông gió
         this.put(this.tunnelWall, k, side * (halfRoad + 1.35), 0, centerZ);
         this.put(this.tunnelLight, k, side * (halfRoad + 0.55), 7.05, centerZ);
+        this.put(this.tunnelGuideLed, k, side * (halfRoad + 1.04), 1.85, centerZ);
         this.put(this.tunnelFan, k, side * 1.45, 6.65, centerZ);
       } else {
         this.put(this.sidewalk, k, side * (halfRoad + ROAD.CURB_WIDTH + swW / 2), ROAD.SIDEWALK_HEIGHT / 2, centerZ);

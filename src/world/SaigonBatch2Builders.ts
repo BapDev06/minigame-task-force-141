@@ -6,6 +6,8 @@ export interface LandmarkBuildTools {
   g: <T extends THREE.BufferGeometry>(geo: T) => T;
   m: <T extends THREE.Material>(mat: T) => T;
   canvasTex: (w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, repeat?: boolean) => THREE.CanvasTexture;
+  /** Đăng ký hàm cập nhật đèn đêm cho công trình (gọi mỗi khung hình khi chế độ đêm/ngày đổi hoặc đang chạy) */
+  onNightUpdate: (fn: (timeSec: number, night: boolean) => void) => void;
 }
 
 /** Gộp danh sách BufferGeometry tạm rồi giải phóng bản lẻ, trả về 1 geometry duy nhất để giảm draw call */
@@ -494,25 +496,60 @@ export function buildLandmark81Tower(t: LandmarkBuildTools): THREE.Group {
     true,
   );
 
-  // fog: false để tòa tháp hiện rõ nét ngay từ khoảng cách 400–480m ở đường chân trời
+  // Texture phát sáng cửa sổ ban đêm: dải tầng sáng vàng ấm + trắng lạnh xen kẽ giống Landmark 81 lên đèn đêm
+  const glassNightTex = t.canvasTex(
+    256,
+    512,
+    (c) => {
+      c.fillStyle = '#07223a';
+      c.fillRect(0, 0, 256, 512);
+      const winColors = ['#e0f2fe', '#fef08a', '#7dd3fc', '#ffffff', '#fde68a'];
+      for (let y = 4; y < 512; y += 14) {
+        const bandLit = ((y * 7) % 5) !== 0;
+        for (let x = 4; x < 252; x += 32) {
+          const hash = ((x * 13 + y * 31) >>> 0) % 10;
+          if (bandLit && hash < 7) {
+            c.fillStyle = winColors[hash % winColors.length];
+            c.fillRect(x + 2, y + 2, 24, 9);
+          } else {
+            c.fillStyle = '#0c4a6e';
+            c.fillRect(x + 2, y + 2, 24, 9);
+          }
+        }
+      }
+    },
+    true,
+  );
+
+  // fog: false để tòa tháp hiện rõ nét ngay từ khoảng cách 450–770m ở đường chân trời
   const glassMat = t.m(
     new THREE.MeshPhongMaterial({
       map: glassTex,
-      emissive: 0x0ea5e9,
-      emissiveIntensity: 0.3,
+      emissive: 0xffffff,
+      emissiveMap: glassNightTex,
+      emissiveIntensity: 0.1,
       specular: 0xe0f2fe,
       shininess: 95,
       fog: false,
     }),
   );
-  const ledMat = t.m(new THREE.MeshBasicMaterial({ color: 0xe0f2fe, toneMapped: false, fog: false }));
-  const beaconMat = t.m(new THREE.MeshBasicMaterial({ color: 0xef4444, toneMapped: false, fog: false }));
-  const podiumMat = t.m(new THREE.MeshLambertMaterial({ color: 0xf1f5f9, emissive: 0x38bdf8, emissiveIntensity: 0.22, fog: false }));
+  glassMat.userData.skipDaySweep = true;
+  const ledMat = t.m(new THREE.MeshBasicMaterial({ color: 0xcbd5e1, toneMapped: false, fog: false }));
+  const beaconMat = t.m(new THREE.MeshBasicMaterial({ color: 0x991b1b, toneMapped: false, fog: false }));
+  const podiumMat = t.m(new THREE.MeshLambertMaterial({ color: 0xf1f5f9, emissive: 0xfbbf24, emissiveIntensity: 0.06, fog: false }));
+  podiumMat.userData.skipDaySweep = true;
+  const podiumGlowMat = t.m(new THREE.MeshBasicMaterial({ color: 0xfef08a, toneMapped: false, fog: false }));
 
   // Khối đế TTTM Vincom Center Landmark 81 gọn sát mép vỉa hè (cách lòng đường >2,5m)
   const podium = new THREE.Mesh(t.g(new THREE.BoxGeometry(11.8, 5.4, 12.6)), podiumMat);
   podium.position.set(0, 2.7, 0);
   site.add(podium);
+
+  // Dải kính sảnh TTTM Vincom phát sáng rực vàng ấm vào ban đêm
+  const podiumGlow = new THREE.Mesh(t.g(new THREE.BoxGeometry(11.96, 1.85, 12.76)), podiumGlowMat);
+  podiumGlow.position.set(0, 2.5, 0);
+  podiumGlow.visible = false;
+  site.add(podiumGlow);
 
   // Ma trận 5×5 bó ống tre (25 ống vuông giật cấp cao dần vào tâm đúng hình khối Landmark 81 thật, vươn tới ~82m!)
   const GRID: ReadonlyArray<ReadonlyArray<number>> = [
@@ -537,34 +574,58 @@ export function buildLandmark81Tower(t: LandmarkBuildTools): THREE.Group {
       box.translate(x, 5.2 + h / 2, z);
       tubeParts.push(box);
 
-      // Mũ đèn LED sáng trắng–xanh trên đỉnh từng đốt tre
-      const cap = new THREE.BoxGeometry(tubeW + 0.08, 0.36, tubeW + 0.08);
-      cap.translate(x, 5.2 + h + 0.18, z);
+      // Mũ đèn LED sáng rực trên đỉnh từng đốt tre
+      const cap = new THREE.BoxGeometry(tubeW + 0.1, 0.42, tubeW + 0.1);
+      cap.translate(x, 5.2 + h + 0.2, z);
       ledParts.push(cap);
 
       // Dải đèn LED chạy dọc cạnh ống hướng về phía người chơi (+Z / -X)
-      if ((c <= 2 || r >= 2) && (r + c) % 2 === 0) {
-        const fin = new THREE.BoxGeometry(0.11, h * 0.92, 0.11);
-        fin.translate(x - tubeW / 2 - 0.04, 5.2 + h * 0.5, z + tubeW / 2 + 0.04);
+      if (c <= 2 || r >= 2) {
+        const fin = new THREE.BoxGeometry(0.14, h * 0.94, 0.14);
+        fin.translate(x - tubeW / 2 - 0.05, 5.2 + h * 0.5, z + tubeW / 2 + 0.05);
         ledParts.push(fin);
       }
     }
   }
 
   // Kim thu sét / ăng-ten chóp đỉnh (Spire) cao tới ~84m + đèn báo không đỏ trên đỉnh
-  const spire = new THREE.CylinderGeometry(0.1, 0.4, 10.5, 6);
+  const spire = new THREE.CylinderGeometry(0.12, 0.44, 10.5, 6);
   spire.translate(0, 73.2 + 5.25, 0);
   ledParts.push(spire);
 
   site.add(new THREE.Mesh(bakeGeos(t, tubeParts), glassMat));
   site.add(new THREE.Mesh(bakeGeos(t, ledParts), ledMat));
 
-  const beacon = new THREE.Mesh(t.g(new THREE.SphereGeometry(0.48, 8, 6)), beaconMat);
+  const beacon = new THREE.Mesh(t.g(new THREE.SphereGeometry(0.55, 8, 6)), beaconMat);
   beacon.position.set(0, 84.1, 0);
   site.add(beacon);
 
   // Cổng đánh dấu đi ngang qua chân tháp (kết thúc khu vực Landmark 81)
-  root.add(makeFinishArch(t, 'LANDMARK 81', '#0284c7', '#e0f2fe'));
+  const arch = makeFinishArch(t, 'LANDMARK 81', '#0284c7', '#e0f2fe');
+  root.add(arch.group);
+
+  // Bật đèn đêm lung linh đặc trưng Landmark 81 (chuyển sắc nhẹ xanh ngọc ↔ trắng bạc ↔ vàng champagne + chớp đèn hàng không)
+  const l81Palette = [new THREE.Color(0x7dd3fc), new THREE.Color(0xf0f9ff), new THREE.Color(0xfde68a), new THREE.Color(0x38bdf8)];
+  const tmpCol = new THREE.Color();
+  t.onNightUpdate((timeSec, night) => {
+    podiumGlow.visible = night;
+    arch.setNight(night);
+    if (night) {
+      glassMat.emissiveIntensity = 0.88;
+      podiumMat.emissiveIntensity = 0.62;
+      const phase = (timeSec * 0.28) % l81Palette.length;
+      const i0 = Math.floor(phase);
+      const i1 = (i0 + 1) % l81Palette.length;
+      tmpCol.copy(l81Palette[i0]).lerp(l81Palette[i1], phase - i0);
+      ledMat.color.copy(tmpCol);
+      beaconMat.color.setHex(Math.sin(timeSec * 5.2) > 0 ? 0xff1e1e : 0x550808);
+    } else {
+      glassMat.emissiveIntensity = 0.08;
+      podiumMat.emissiveIntensity = 0.05;
+      ledMat.color.setHex(0xcbd5e1);
+      beaconMat.color.setHex(0x991b1b);
+    }
+  });
 
   return root;
 }
@@ -614,20 +675,49 @@ export function buildBitexcoTower(t: LandmarkBuildTools): THREE.Group {
     true,
   );
 
-  // fog: false để thấy rõ bóng dáng Búp Sen & đĩa sân trực thăng ngay từ cuối chân trời (~450m)
+  // Texture phát sáng các tầng văn phòng Bitexco về đêm (ô sáng vàng ấm + xanh tài chính nổi bật trên bầu trời đêm)
+  const lotusNightTex = t.canvasTex(
+    256,
+    512,
+    (c) => {
+      c.fillStyle = '#082038';
+      c.fillRect(0, 0, 256, 512);
+      const cols = ['#fef08a', '#bae6fd', '#ffffff', '#fde047', '#7dd3fc'];
+      for (let y = 4; y < 512; y += 16) {
+        const floorBright = (y % 48) !== 0;
+        for (let x = 2; x < 252; x += 24) {
+          const h = ((x * 17 + y * 29) >>> 0) % 9;
+          if (floorBright && h < 6) {
+            c.fillStyle = cols[h % cols.length];
+            c.fillRect(x + 2, y + 2, 18, 10);
+          } else {
+            c.fillStyle = '#0c4a6e';
+            c.fillRect(x + 2, y + 2, 18, 10);
+          }
+        }
+      }
+    },
+    true,
+  );
+
+  // fog: false để thấy rõ bóng dáng Búp Sen & đĩa sân trực thăng ngay từ cuối chân trời (~450–770m)
   const lotusMat = t.m(
     new THREE.MeshPhongMaterial({
       map: glassTex,
-      emissive: 0x0284c7,
-      emissiveIntensity: 0.28,
+      emissive: 0xffffff,
+      emissiveMap: lotusNightTex,
+      emissiveIntensity: 0.08,
       specular: 0xffffff,
       shininess: 105,
       fog: false,
     }),
   );
-  const steelMat = t.m(new THREE.MeshLambertMaterial({ color: 0xe2e8f0, emissive: 0x334155, emissiveIntensity: 0.28, fog: false }));
-  const glowMat = t.m(new THREE.MeshBasicMaterial({ color: 0xfef08a, toneMapped: false, fog: false }));
-  const redLight = t.m(new THREE.MeshBasicMaterial({ color: 0xef4444, toneMapped: false, fog: false }));
+  lotusMat.userData.skipDaySweep = true;
+  const steelMat = t.m(new THREE.MeshLambertMaterial({ color: 0xe2e8f0, emissive: 0xf59e0b, emissiveIntensity: 0.06, fog: false }));
+  steelMat.userData.skipDaySweep = true;
+  const glowMat = t.m(new THREE.MeshBasicMaterial({ color: 0xca8a04, toneMapped: false, fog: false }));
+  const lotusAccentMat = t.m(new THREE.MeshBasicMaterial({ color: 0x38bdf8, toneMapped: false, fog: false }));
+  const redLight = t.m(new THREE.MeshBasicMaterial({ color: 0x991b1b, toneMapped: false, fog: false }));
 
   // Khối đế cong 4 tầng gọn sát vỉa hè (không tràn vào lòng đường)
   const podium = new THREE.Mesh(t.g(new THREE.CylinderGeometry(5.6, 6.2, 5.2, 18)), steelMat);
@@ -640,6 +730,7 @@ export function buildBitexcoTower(t: LandmarkBuildTools): THREE.Group {
   const totalH = 54;
   const tierH = totalH / tiers;
   const bodyParts: THREE.BufferGeometry[] = [];
+  const accentParts: THREE.BufferGeometry[] = [];
   for (let i = 0; i < tiers; i++) {
     const k0 = i / tiers;
     const k1 = (i + 1) / tiers;
@@ -654,8 +745,21 @@ export function buildBitexcoTower(t: LandmarkBuildTools): THREE.Group {
     }
     seg.translate(0, 4.8 + i * tierH + tierH / 2, 0);
     bodyParts.push(seg);
+
+    // Các vòng gân LED ngang mỗi 3 tầng & đỉnh búp sen (chỉ bật sáng rực vào ban đêm!)
+    if (i % 3 === 2 || i === tiers - 1) {
+      const ring = new THREE.TorusGeometry(r1 + 0.08, i === tiers - 1 ? 0.24 : 0.12, 6, 22);
+      ring.rotateX(Math.PI / 2);
+      ring.scale(0.76, 1, 1.22);
+      if (i >= tiers - 3) ring.rotateZ(0.12 * (i - tiers + 4));
+      ring.translate(0, 4.8 + (i + 1) * tierH, 0);
+      accentParts.push(ring);
+    }
   }
   site.add(new THREE.Mesh(bakeGeos(t, bodyParts), lotusMat));
+  const lotusNightAccents = new THREE.Mesh(bakeGeos(t, accentParts), lotusAccentMat);
+  lotusNightAccents.visible = false;
+  site.add(lotusNightAccents);
 
   // === SÂN ĐỖ TRỰC THĂNG TẦNG 52 (HELIPAD) NHÔ NGANG VỀ PHÍA LÒNG ĐƯỜNG (-X) ===
   const heliY = 40.5;
@@ -677,7 +781,7 @@ export function buildBitexcoTower(t: LandmarkBuildTools): THREE.Group {
     c.textAlign = 'center';
     c.fillText('H', 128, 172);
   });
-  const padTopMat = t.m(new THREE.MeshBasicMaterial({ map: padTex, toneMapped: false, fog: false }));
+  const padTopMat = t.m(new THREE.MeshBasicMaterial({ map: padTex, color: 0xcbd5e1, toneMapped: false, fog: false }));
   const disc = new THREE.Mesh(t.g(new THREE.CylinderGeometry(4.6, 3.8, 0.8, 24)), [steelMat, padTopMat, steelMat]);
   disc.scale.set(1.25, 1, 0.95);
   heliGroup.add(disc);
@@ -696,13 +800,20 @@ export function buildBitexcoTower(t: LandmarkBuildTools): THREE.Group {
     heliGroup.add(strut);
   }
 
-  // Viền đèn cảnh báo đỏ + vàng quanh rìa đĩa trực thăng (nhìn từ dưới đường lên cực kỳ nổi!)
-  const rimRing = new THREE.Mesh(t.g(new THREE.TorusGeometry(4.55, 0.12, 6, 24)), glowMat);
+  // Viền đèn cảnh báo đỏ + vàng quanh rìa đĩa trực thăng + vòng hắt sáng dưới bụng đĩa (nhìn từ dưới đường lên cực kỳ nổi!)
+  const rimRing = new THREE.Mesh(t.g(new THREE.TorusGeometry(4.55, 0.14, 6, 24)), glowMat);
   rimRing.rotation.x = Math.PI / 2;
   rimRing.scale.set(1.25, 0.95, 1);
   heliGroup.add(rimRing);
 
-  const beaconGeo = t.g(new THREE.SphereGeometry(0.24, 6, 6));
+  const underGlow = new THREE.Mesh(t.g(new THREE.TorusGeometry(3.2, 0.16, 6, 20)), lotusAccentMat);
+  underGlow.rotation.x = Math.PI / 2;
+  underGlow.scale.set(1.2, 0.9, 1);
+  underGlow.position.set(0.4, -0.52, 0);
+  underGlow.visible = false;
+  heliGroup.add(underGlow);
+
+  const beaconGeo = t.g(new THREE.SphereGeometry(0.28, 6, 6));
   for (let a = 0; a < 6; a++) {
     const ang = (a / 6) * Math.PI * 2;
     const b = new THREE.Mesh(beaconGeo, redLight);
@@ -711,7 +822,32 @@ export function buildBitexcoTower(t: LandmarkBuildTools): THREE.Group {
   }
 
   // Cổng đánh dấu đi ngang qua chân Tháp Bitexco (kết thúc khu vực)
-  root.add(makeFinishArch(t, 'THÁP BITEXCO', '#0369a1', '#fde047'));
+  const arch = makeFinishArch(t, 'THÁP BITEXCO', '#0369a1', '#fde047');
+  root.add(arch.group);
+
+  // Đèn đêm Tháp Bitexco: cửa sổ sáng rực + vòng gân Búp Sen chuyển sáng xanh–vàng + Helipad sáng vàng rực & đèn đỏ chớp
+  const bitColA = new THREE.Color(0x38bdf8);
+  const bitColB = new THREE.Color(0xfef08a);
+  t.onNightUpdate((timeSec, night) => {
+    lotusNightAccents.visible = night;
+    underGlow.visible = night;
+    arch.setNight(night);
+    if (night) {
+      lotusMat.emissiveIntensity = 0.9;
+      steelMat.emissiveIntensity = 0.44;
+      glowMat.color.setHex(0xfef08a);
+      padTopMat.color.setHex(0xffffff);
+      const pulse = 0.5 + 0.5 * Math.sin(timeSec * 1.1);
+      lotusAccentMat.color.copy(bitColA).lerp(bitColB, pulse * 0.65);
+      redLight.color.setHex(Math.sin(timeSec * 4.8) > 0 ? 0xff1e1e : 0x550808);
+    } else {
+      lotusMat.emissiveIntensity = 0.08;
+      steelMat.emissiveIntensity = 0.05;
+      glowMat.color.setHex(0xca8a04);
+      padTopMat.color.setHex(0xcbd5e1);
+      redLight.color.setHex(0x991b1b);
+    }
+  });
 
   return root;
 }
@@ -951,19 +1087,27 @@ function makeBoulevardSign(
 }
 
 /** Cổng ánh sáng gọn ngang đường ngay chân tháp để đánh dấu vừa chạy qua kết thúc khu vực */
-function makeFinishArch(t: LandmarkBuildTools, label: string, bgHex: string, glowHex: string): THREE.Group {
+function makeFinishArch(
+  t: LandmarkBuildTools,
+  label: string,
+  bgHex: string,
+  glowHex: string,
+): { group: THREE.Group; setNight: (night: boolean) => void } {
   const g = new THREE.Group();
   const span = ROAD.WIDTH + 2.4;
   const glowMat = t.m(new THREE.MeshBasicMaterial({ color: glowHex, toneMapped: false }));
   const postMat = t.m(new THREE.MeshLambertMaterial({ color: 0xe2e8f0 }));
   const postGeo = t.g(new THREE.BoxGeometry(0.26, 7.6, 0.26));
+  const strips: THREE.Mesh[] = [];
   for (const side of [-1, 1]) {
     const p = new THREE.Mesh(postGeo, postMat);
     p.position.set(side * (span / 2), 3.8, 0);
     g.add(p);
-    const strip = new THREE.Mesh(t.g(new THREE.BoxGeometry(0.1, 6.8, 0.3)), glowMat);
+    const strip = new THREE.Mesh(t.g(new THREE.BoxGeometry(0.14, 6.8, 0.34)), glowMat);
     strip.position.set(side * (span / 2), 3.6, 0);
+    strip.visible = false;
     g.add(strip);
+    strips.push(strip);
   }
   const tex = t.canvasTex(512, 96, (c) => {
     c.fillStyle = bgHex;
@@ -983,5 +1127,10 @@ function makeFinishArch(t: LandmarkBuildTools, label: string, bgHex: string, glo
   );
   bar.position.set(0, 7.3, 0);
   g.add(bar);
-  return g;
+  return {
+    group: g,
+    setNight: (night) => {
+      for (const s of strips) s.visible = night;
+    },
+  };
 }
