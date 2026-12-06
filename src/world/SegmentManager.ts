@@ -6,6 +6,7 @@ import { Obstacle } from '../entities/Obstacle';
 import { castShadows } from '../systems/GraphicsSystem';
 import { Pickup, PickupAssets, type MoneyKind } from '../entities/Pickup';
 import { LaneSystem, type LaneIndex } from './LaneSystem';
+import type { RoadBiome } from './Road';
 import {
   resolveObstacleLanes,
   stretchSegment,
@@ -32,7 +33,11 @@ export type SegmentPickResult =
   | {
       kind: 'segment';
       data: SegmentData;
+      /** Biome hiển thị trên Road (mặc định lấy data.biome; Endless có thể đặt địa danh TP.HCM) */
+      roadBiome?: RoadBiome;
       vehicleKeepRatio?: number;
+      /** Số cụm tiền thưởng bổ sung trên segment (vd. Chợ Bến Thành) */
+      bonusMoneyRows?: number;
       /** Pha Áp sát: xe cộ chạy NGƯỢC CHIỀU lao về phía người chơi */
       oncoming?: boolean;
       /** Bỏ vật cản segment cho riêng đoạn này (ngoài cờ chung setSuppressObstacles) */
@@ -67,7 +72,11 @@ export interface SegmentWorldHooks {
   /** Xe ngã tư vừa lao ra (còi + cảnh báo trên các làn bị chặn) */
   onCrossTrigger?: (lanes: LaneIndex[]) => void;
   /** Biome của đoạn đường phía trước đổi (Road đổi trang trí) */
-  onBiome?: (biome: Biome | 'dyke', fromZ: number) => void;
+  onBiome?: (biome: RoadBiome, fromZ: number) => void;
+  /** Chuyển sang / rời khỏi khu vực địa danh TP.HCM (đặt cổng vào, trụ cầu, cửa ra hầm) */
+  onLandmarkChange?: (prev: RoadBiome, next: RoadBiome, fromZ: number) => void;
+  /** Segment tiếp theo vẫn nằm trong cùng địa danh (vd. đặt thêm trụ tháp Cầu Ba Son) */
+  onLandmarkContinue?: (biome: RoadBiome, startZ: number, length: number) => void;
   /** Vật nguy hiểm (viền đỏ) sắp tới: hiện biển cảnh báo nháy 3 lần trên làn của nó */
   onDangerAhead?: (lanes: LaneIndex[], type: ObstacleType) => void;
   /** Vật đổ chạm đất (cột điện / biển quảng cáo): tia lửa, bụi, rung */
@@ -138,6 +147,7 @@ export class SegmentManager {
   private nextSpawnZ = -40;
   private spawnedCount = 0;
   private currentBiome: Biome = 'city';
+  private currentRoadBiome: RoadBiome = 'city';
   private readonly recentIds: string[] = [];
   private animTime = 0;
   /** Cutscene CSGT lần đầu: ngừng sinh vật cản */
@@ -441,6 +451,7 @@ export class SegmentManager {
       this.hooks.onBiome?.(pick.toBiome, startZ - len / 2);
       this.nextSpawnZ = endZ;
       this.currentBiome = pick.toBiome;
+      this.currentRoadBiome = pick.toBiome;
       return;
     }
 
@@ -474,6 +485,7 @@ export class SegmentManager {
       const endZ = startZ - SEGMENT.LENGTH;
       this.activeSegments.push({ id: 'empty-dyke', biome: 'residential', startZ, endZ, obstacles: [], pickups: [], buffPickups: [], isGate: false });
       this.hooks.onBiome?.('dyke', startZ);
+      this.currentRoadBiome = 'dyke';
       this.nextSpawnZ = endZ;
       return;
     }
@@ -487,7 +499,15 @@ export class SegmentManager {
     const pickups: Pickup[] = [];
     const buffPickups: BuffPickup[] = [];
 
-    if (data.biome !== this.currentBiome || this.spawnedCount === 0) this.hooks.onBiome?.(data.biome, startZ);
+    const nextRoadBiome: RoadBiome = pick.roadBiome ?? data.biome;
+    if (nextRoadBiome !== this.currentRoadBiome || this.spawnedCount === 0) {
+      this.hooks.onBiome?.(nextRoadBiome, startZ);
+      if (nextRoadBiome !== this.currentRoadBiome) {
+        this.hooks.onLandmarkChange?.(this.currentRoadBiome, nextRoadBiome, startZ);
+      }
+    } else {
+      this.hooks.onLandmarkContinue?.(nextRoadBiome, startZ, data.length);
+    }
 
     let vehicleSeen = 0;
     for (const placement of data.obstacles) {
@@ -521,10 +541,10 @@ export class SegmentManager {
       }
       // Pha ném đồ: vẫn giữ vật cản CHUI (biển treo, barie, dây phơi) và xe ngã tư lao ra cho đa dạng
       if (suppress && !(spec.avoid === 'slide' || placement.enter)) continue;
-      // Áp sát giảm 50% xe cộ (nhóm 'lane') để nhường chỗ cho đồ cướp ném
+      // Giảm mật độ xe cộ theo vehicleKeepRatio (Áp sát 0,5; Cầu Ba Son 0,72)
       if (vehicleKeepRatio < 1 && spec.avoid === 'lane' && MOVING_VEHICLES.has(placement.type)) {
         vehicleSeen += 1;
-        if (vehicleSeen % 2 === 0) continue;
+        if (Math.floor(vehicleSeen * vehicleKeepRatio) === Math.floor((vehicleSeen - 1) * vehicleKeepRatio)) continue;
       }
       // Hệ số chạy: xe tải luôn cùng chiều; xe cộ cùng/ngược chiều; 'parked' đứng yên
       let k = 0;
@@ -557,6 +577,29 @@ export class SegmentManager {
       }
     }
 
+    // Tiền thưởng bổ sung cho khu vực Chợ Bến Thành (nhiều cọc tiền hơn trên các làn thoáng)
+    const bonusRows = this.clearRoad ? 0 : (pick.bonusMoneyRows ?? 0);
+    if (bonusRows > 0) {
+      const spanLen = Math.max(20, data.length - 28);
+      for (let r = 0; r < bonusRows; r++) {
+        const baseLocalZ = 14 + (spanLen * (r + 0.5)) / bonusRows;
+        const lane = ((r + this.spawnedCount) % 3) as LaneIndex;
+        const worldX = LaneSystem.laneToX(lane);
+        const kind: MoneyKind = r % 2 === 0 ? 'bundle' : 'trail';
+        const cnt = kind === 'trail' ? 3 : 1;
+        for (let i = 0; i < cnt; i++) {
+          const localZ = baseLocalZ + i * MONEY.TRAIL_SPACING;
+          if (localZ > data.length - 6) break;
+          const safeY = this.resolveSafeMoneyY(lane, localZ, suppress ? [] : data.obstacles);
+          if (safeY === null) continue;
+          const p = this.acquirePickup();
+          p.activate(this.pickupAssets, kind, worldX, safeY, startZ - localZ);
+          this.attachToTruck(p, lane, startZ - localZ, obstacles);
+          pickups.push(p);
+        }
+      }
+    }
+
     if (this.buffResolver && data.buffSlots.length > 0 && !this.clearRoad) {
       const timing = this.buffResolver.getTiming();
       const refSpeed = Math.max(14, timing.speed);
@@ -577,6 +620,7 @@ export class SegmentManager {
     this.nextSpawnZ = endZ;
     this.spawnedCount += 1;
     this.currentBiome = data.biome;
+    this.currentRoadBiome = nextRoadBiome;
     this.recentIds.push(data.id);
     if (this.recentIds.length > SEGMENT.NO_REPEAT_HISTORY) this.recentIds.shift();
   }
@@ -860,9 +904,10 @@ export class SegmentManager {
     for (const p of this.loosePickups) handlePickup(p);
   }
 
-  /** Dọn toàn bộ vật cản/tiền/buff hiện có và spawn lại phía trước `playerZ` (khi chuyển Phase) */
-  clearAndRefillAhead(playerZ: number, gap = 26): void {
+  /** Dọn toàn bộ vật cản/tiền/buff hiện có và spawn lại phía trước `playerZ` (khi chuyển Phase / nhảy địa danh DEV) */
+  clearAndRefillAhead(playerZ: number, gap = 26, resetRoadBiome = false): void {
     this.releaseAll();
+    if (resetRoadBiome) this.currentRoadBiome = 'city';
     this.nextSpawnZ = playerZ - gap;
     this.ensureAheadSegments(playerZ);
   }
@@ -886,6 +931,7 @@ export class SegmentManager {
     this.recentIds.length = 0;
     this.spawnedCount = 0;
     this.currentBiome = 'city';
+    this.currentRoadBiome = 'city';
     this.suppressObstacles = false;
     this.clearRoad = false;
     this.nextSpawnZ = -40;

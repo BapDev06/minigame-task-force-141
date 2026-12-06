@@ -397,6 +397,24 @@ export const PLAYER = {
 
 export type AvoidAction = 'lane' | 'jump' | 'slide' | 'ramp' | 'none';
 export type Biome = 'city' | 'residential';
+/** Các địa danh TP.HCM đặc biệt trong chế độ Endless */
+export type SaigonZone = 'bason' | 'thuthiem' | 'benthanh';
+
+export const SAIGON = {
+  /** Số segment cho mỗi khối địa danh / khu vực trong Endless */
+  ZONE_SEGMENTS: 4,
+  /** Cầu Ba Son: lướt gió thoáng hơn (tăng tốc nhẹ + thưa xe hơn) */
+  BASON_SPEED_MULT: 1.12,
+  BASON_VEHICLE_KEEP_RATIO: 0.72,
+  /** Chợ Bến Thành: số cụm tiền thưởng bổ sung mỗi segment */
+  BENTHANH_BONUS_MONEY_ROWS: 5,
+  /** Tên & mô tả ngắn hiện trên banner HUD khi xe tiến vào địa danh */
+  INFO: {
+    bason: { name: 'CẦU BA SON', sub: 'Sông Sài Gòn · Lướt gió tăng tốc' },
+    thuthiem: { name: 'HẦM THỦ THIÊM', sub: 'Hầm sông Sài Gòn · Tự bật đèn pha' },
+    benthanh: { name: 'CHỢ BẾN THÀNH', sub: 'Quận 1 sầm uất · Nhiều tiền hơn' },
+  } as const satisfies Record<SaigonZone, { name: string; sub: string }>,
+} as const;
 
 export interface ObstacleSpec {
   readonly avoid: AvoidAction;

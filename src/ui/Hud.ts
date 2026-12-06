@@ -51,6 +51,9 @@ export class Hud {
   private readonly gapPlayerIconEl: HTMLSpanElement;
   private readonly gapValueEl: HTMLSpanElement;
   private readonly thiefBubbleEl: HTMLDivElement;
+  private readonly landmarkBannerEl: HTMLDivElement;
+  private readonly landmarkNameEl: HTMLDivElement;
+  private readonly landmarkSubEl: HTMLDivElement;
   private readonly hitPopPool: HTMLDivElement[] = [];
   private hitPopIdx = 0;
   private bumpTimer = 0;
@@ -74,6 +77,7 @@ export class Hud {
   private lastGapText = '';
   private lastClosenessPct = -1;
   private bubbleTimer = 0;
+  private landmarkTimer = 0;
 
   constructor(container: HTMLElement) {
     this.root = document.createElement('div');
@@ -172,7 +176,16 @@ export class Hud {
     this.thiefBubbleEl = document.createElement('div');
     this.thiefBubbleEl.className = 'thief-bubble';
 
-    this.root.append(topBar, buffsWrap, this.mashPanelEl, this.thiefBubbleEl);
+    // Banner nhỏ báo tên địa danh TP.HCM khi vừa chạy vào khu vực mới (Endless)
+    this.landmarkBannerEl = document.createElement('div');
+    this.landmarkBannerEl.className = 'hud-landmark';
+    this.landmarkNameEl = document.createElement('div');
+    this.landmarkNameEl.className = 'hud-landmark-name';
+    this.landmarkSubEl = document.createElement('div');
+    this.landmarkSubEl.className = 'hud-landmark-sub';
+    this.landmarkBannerEl.append(this.landmarkNameEl, this.landmarkSubEl);
+
+    this.root.append(topBar, buffsWrap, this.mashPanelEl, this.thiefBubbleEl, this.landmarkBannerEl);
     container.appendChild(this.root);
   }
 
@@ -231,6 +244,14 @@ export class Hud {
     this.thiefBubbleEl.textContent = text;
     this.thiefBubbleEl.classList.add('visible');
     this.bubbleTimer = durationSec;
+  }
+
+  /** Hiện banner địa danh TP.HCM khi tiến vào khu vực mới trong Endless */
+  showLandmark(name: string, sub: string, durationSec = 3.2): void {
+    this.landmarkNameEl.textContent = `📍 ${name}`;
+    this.landmarkSubEl.textContent = sub;
+    this.landmarkBannerEl.classList.add('visible');
+    this.landmarkTimer = durationSec;
   }
 
   update(snapshot: HudSnapshot, dt: number): void {
@@ -329,6 +350,12 @@ export class Hud {
         this.thiefBubbleEl.classList.remove('visible');
       }
     }
+    if (this.landmarkTimer > 0) {
+      this.landmarkTimer = Math.max(0, this.landmarkTimer - dt);
+      if (this.landmarkTimer === 0) {
+        this.landmarkBannerEl.classList.remove('visible');
+      }
+    }
   }
 
   reset(): void {
@@ -338,7 +365,9 @@ export class Hud {
     this.lastGapText = '';
     this.lastClosenessPct = -1;
     this.bubbleTimer = 0;
+    this.landmarkTimer = 0;
     this.thiefBubbleEl.classList.remove('visible');
+    this.landmarkBannerEl.classList.remove('visible');
     this.mashPanelEl.classList.add('hidden');
     this.buffCsgtEl.hide();
     this.buffCscdEl.hide();
