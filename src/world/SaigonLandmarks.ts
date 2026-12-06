@@ -1,10 +1,30 @@
 import * as THREE from 'three';
 import { ROAD, type SaigonZone } from '../config';
+import {
+  buildBitexcoTower,
+  buildBuuDienPostOffice,
+  buildDucBaCathedral,
+  buildLandmark81Tower,
+  buildNguyenHueBoulevard,
+  type LandmarkBuildTools,
+} from './SaigonBatch2Builders';
+
+type LandmarkKind =
+  | 'basonEntry'
+  | 'basonPylon'
+  | 'thuthiemEntry'
+  | 'thuthiemExit'
+  | 'benthanh'
+  | 'ducba'
+  | 'buudien'
+  | 'landmark81'
+  | 'bitexco'
+  | 'nguyenhue';
 
 interface PlacedLandmark {
   root: THREE.Group;
   z: number;
-  kind: 'basonEntry' | 'basonPylon' | 'thuthiemEntry' | 'thuthiemExit' | 'benthanh';
+  kind: LandmarkKind;
 }
 
 /**
@@ -21,12 +41,17 @@ export class SaigonLandmarks {
   private readonly texs: THREE.Texture[] = [];
 
   private readonly active: PlacedLandmark[] = [];
-  private readonly pools: Record<PlacedLandmark['kind'], THREE.Group[]> = {
+  private readonly pools: Record<LandmarkKind, THREE.Group[]> = {
     basonEntry: [],
     basonPylon: [],
     thuthiemEntry: [],
     thuthiemExit: [],
     benthanh: [],
+    ducba: [],
+    buudien: [],
+    landmark81: [],
+    bitexco: [],
+    nguyenhue: [],
   };
 
   constructor(scene: THREE.Scene) {
@@ -44,7 +69,7 @@ export class SaigonLandmarks {
     return mat;
   }
 
-  private canvasTex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void): THREE.CanvasTexture {
+  private canvasTex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, repeat = false): THREE.CanvasTexture {
     const canvas = document.createElement('canvas');
     canvas.width = w;
     canvas.height = h;
@@ -52,8 +77,20 @@ export class SaigonLandmarks {
     if (ctx) draw(ctx);
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
+    if (repeat) {
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+    }
     this.texs.push(tex);
     return tex;
+  }
+
+  private get tools(): LandmarkBuildTools {
+    return {
+      g: (geo) => this.g(geo),
+      m: (mat) => this.m(mat),
+      canvasTex: (w, h, draw, repeat) => this.canvasTex(w, h, draw, repeat),
+    };
   }
 
   private acquire(kind: PlacedLandmark['kind']): THREE.Group {
@@ -76,18 +113,39 @@ export class SaigonLandmarks {
 
   /** Đặt công trình đầu địa danh (có thể trả vùng cần dọn trống lề đường cho Road) */
   spawnZoneEntry(zone: SaigonZone, startZ: number, clearRoadside?: (zNear: number, zFar: number, side: -1 | 0 | 1) => void): void {
-    if (zone === 'bason') {
-      this.place('basonEntry', startZ - 4);
-      this.place('basonPylon', startZ - 85);
-      return;
+    switch (zone) {
+      case 'bason':
+        this.place('basonEntry', startZ - 4);
+        this.place('basonPylon', startZ - 85);
+        return;
+      case 'thuthiem':
+        this.place('thuthiemEntry', startZ - 2);
+        return;
+      case 'benthanh':
+        clearRoadside?.(startZ - 20, startZ - 95, 1);
+        this.place('benthanh', startZ - 58);
+        return;
+      case 'ducba':
+        clearRoadside?.(startZ - 20, startZ - 110, 1);
+        this.place('ducba', startZ - 64);
+        return;
+      case 'buudien':
+        clearRoadside?.(startZ - 20, startZ - 110, 1);
+        this.place('buudien', startZ - 64);
+        return;
+      case 'landmark81':
+        clearRoadside?.(startZ - 25, startZ - 135, 1);
+        this.place('landmark81', startZ - 78);
+        return;
+      case 'bitexco':
+        clearRoadside?.(startZ - 22, startZ - 115, 1);
+        this.place('bitexco', startZ - 68);
+        return;
+      case 'nguyenhue':
+        clearRoadside?.(startZ - 15, startZ - 130, 0);
+        this.place('nguyenhue', startZ - 62);
+        return;
     }
-    if (zone === 'thuthiem') {
-      this.place('thuthiemEntry', startZ - 2);
-      return;
-    }
-    // Chợ Bến Thành: cổng chào đầu khu + mặt tiền Cửa Nam nổi bật bên lề phải
-    clearRoadside?.(startZ - 20, startZ - 95, 1);
-    this.place('benthanh', startZ - 58);
   }
 
   /** Đặt thêm trụ tháp dây văng lặp lại cho đoạn Cầu Ba Son dài */
@@ -103,7 +161,7 @@ export class SaigonLandmarks {
   update(playerZ: number): void {
     for (let i = this.active.length - 1; i >= 0; i--) {
       const it = this.active[i];
-      if (it.z > playerZ + 55) {
+      if (it.z > playerZ + 75) {
         it.root.visible = false;
         this.pools[it.kind].push(it.root);
         this.active.splice(i, 1);
@@ -129,7 +187,7 @@ export class SaigonLandmarks {
 
   // ==================== DỰNG HÌNH 3D TỪNG ĐỊA DANH ====================
 
-  private build(kind: PlacedLandmark['kind']): THREE.Group {
+  private build(kind: LandmarkKind): THREE.Group {
     switch (kind) {
       case 'basonEntry':
         return this.buildBaSonEntry();
@@ -141,6 +199,16 @@ export class SaigonLandmarks {
         return this.buildThuThiemPortal(false);
       case 'benthanh':
         return this.buildBenThanhMarket();
+      case 'ducba':
+        return buildDucBaCathedral(this.tools);
+      case 'buudien':
+        return buildBuuDienPostOffice(this.tools);
+      case 'landmark81':
+        return buildLandmark81Tower(this.tools);
+      case 'bitexco':
+        return buildBitexcoTower(this.tools);
+      case 'nguyenhue':
+        return buildNguyenHueBoulevard(this.tools);
     }
   }
 

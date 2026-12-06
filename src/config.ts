@@ -397,22 +397,42 @@ export const PLAYER = {
 
 export type AvoidAction = 'lane' | 'jump' | 'slide' | 'ramp' | 'none';
 export type Biome = 'city' | 'residential';
-/** Các địa danh TP.HCM đặc biệt trong chế độ Endless */
-export type SaigonZone = 'bason' | 'thuthiem' | 'benthanh';
+/** Các địa danh TP.HCM đặc biệt trong chế độ Endless (Đợt 1 + Đợt 2: 8 địa danh biểu tượng) */
+export type SaigonZone =
+  | 'bason'
+  | 'thuthiem'
+  | 'benthanh'
+  | 'ducba'
+  | 'buudien'
+  | 'landmark81'
+  | 'bitexco'
+  | 'nguyenhue';
 
 export const SAIGON = {
   /** Số segment cho mỗi khối địa danh / khu vực trong Endless */
   ZONE_SEGMENTS: 4,
-  /** Cầu Ba Son: lướt gió thoáng hơn (tăng tốc nhẹ + thưa xe hơn) */
+  /** Cầu Ba Son & Đại lộ Landmark 81: lướt gió thoáng hơn */
   BASON_SPEED_MULT: 1.12,
   BASON_VEHICLE_KEEP_RATIO: 0.72,
-  /** Chợ Bến Thành: số cụm tiền thưởng bổ sung mỗi segment */
+  LANDMARK81_SPEED_MULT: 1.1,
+  LANDMARK81_VEHICLE_KEEP_RATIO: 0.78,
+  NGUYENHUE_VEHICLE_KEEP_RATIO: 0.75,
+  /** Số cụm tiền thưởng bổ sung mỗi segment ở các khu phố sầm uất / tài chính */
   BENTHANH_BONUS_MONEY_ROWS: 5,
+  BITEXCO_BONUS_MONEY_ROWS: 5,
+  NGUYENHUE_BONUS_MONEY_ROWS: 5,
+  BUUDIEN_BONUS_MONEY_ROWS: 4,
+  DUCBA_BONUS_MONEY_ROWS: 3,
   /** Tên & mô tả ngắn hiện trên banner HUD khi xe tiến vào địa danh */
   INFO: {
     bason: { name: 'CẦU BA SON', sub: 'Sông Sài Gòn · Lướt gió tăng tốc' },
     thuthiem: { name: 'HẦM THỦ THIÊM', sub: 'Hầm sông Sài Gòn · Tự bật đèn pha' },
-    benthanh: { name: 'CHỢ BẾN THÀNH', sub: 'Quận 1 sầm uất · Nhiều tiền hơn' },
+    benthanh: { name: 'CHỢ BẾN THÀNH', sub: 'Cửa Nam biểu tượng · Nhiều tiền hơn' },
+    ducba: { name: 'NHÀ THỜ ĐỨC BÀ', sub: 'Công xã Paris · Rợp bóng công viên 30/4' },
+    buudien: { name: 'BƯU ĐIỆN THÀNH PHỐ', sub: 'Kiến trúc Pháp cổ · Đại lộ thư báo' },
+    landmark81: { name: 'LANDMARK 81', sub: 'Đỉnh cao Sài Gòn · Lướt gió ven sông' },
+    bitexco: { name: 'THÁP BITEXCO', sub: 'Phố Tài Chính Q.1 · Mưa tiền mệnh giá lớn' },
+    nguyenhue: { name: 'PHỐ ĐI BỘ NGUYỄN HUỆ', sub: 'Quảng trường nhạc nước & Chung cư 42' },
   } as const satisfies Record<SaigonZone, { name: string; sub: string }>,
 } as const;
 

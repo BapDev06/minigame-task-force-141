@@ -90,6 +90,7 @@ export class Road {
   private readonly tunnelCeiling: THREE.InstancedMesh;
   private readonly tunnelLight: THREE.InstancedMesh;
   private readonly tunnelFan: THREE.InstancedMesh;
+  private readonly promenade: THREE.InstancedMesh;
   private readonly moon: THREE.Mesh;
 
   /** Mốc đổi biome theo Z (Z giảm dần về phía trước) */
@@ -300,6 +301,31 @@ export class Road {
     const tFanGeo = this.g(new THREE.CylinderGeometry(0.42, 0.42, 1.5, 10));
     tFanGeo.rotateX(Math.PI / 2);
     this.tunnelFan = this.im(tFanGeo, this.m(new THREE.MeshLambertMaterial({ color: 0x334155 })), T * 2);
+
+    // ===== Phố đi bộ Nguyễn Huệ: quảng trường lát đá hoa cương sọc xám–trắng rộng hai bên =====
+    const promGeo = this.g(new THREE.PlaneGeometry(20, L));
+    promGeo.rotateX(-Math.PI / 2);
+    const promTex = this.canvasTex(
+      128,
+      128,
+      (c) => {
+        c.fillStyle = '#e2e8f0';
+        c.fillRect(0, 0, 128, 128);
+        c.fillStyle = '#cbd5e1';
+        for (let y = 0; y < 128; y += 32) c.fillRect(0, y, 128, 12);
+        c.strokeStyle = '#94a3b8';
+        c.lineWidth = 2;
+        for (let x = 0; x < 128; x += 32) {
+          c.beginPath();
+          c.moveTo(x, 0);
+          c.lineTo(x, 128);
+          c.stroke();
+        }
+      },
+      true,
+    );
+    promTex.repeat.set(4, 4);
+    this.promenade = this.im(promGeo, this.m(new THREE.MeshLambertMaterial({ map: promTex, emissive: 0x1e293b, emissiveIntensity: 0.14 })), T * 2);
 
     // Mặt trăng
     const moonGeo = this.g(new THREE.CircleGeometry(7, 24));
@@ -565,53 +591,45 @@ export class Road {
     for (const side of [-1, 1]) {
       this.put(this.edgeLine, k, side * (halfRoad - 0.14), 0.006, centerZ);
       this.put(this.curb, k, side * (halfRoad + ROAD.CURB_WIDTH / 2), (ROAD.SIDEWALK_HEIGHT + 0.03) / 2, centerZ);
+      this.hide(this.sidewalk, k);
+      this.hide(this.grass, k);
+      this.hide(this.rail, k);
+      this.hide(this.river, k);
+      this.hide(this.bridgeRail, k);
+      this.hide(this.tunnelWall, k);
+      this.hide(this.tunnelLight, k);
+      this.hide(this.tunnelFan, k);
+      this.hide(this.promenade, k);
+
       if (biome === 'dyke') {
-        this.hide(this.sidewalk, k);
         this.put(this.grass, k, side * (halfRoad + 13.2), -0.02, centerZ);
         this.put(this.rail, k, side * (halfRoad + 0.6), 0.75, centerZ);
-        this.hide(this.river, k);
-        this.hide(this.bridgeRail, k);
-        this.hide(this.tunnelWall, k);
-        this.hide(this.tunnelLight, k);
-        this.hide(this.tunnelFan, k);
-      } else if (biome === 'park') {
+      } else if (biome === 'park' || biome === 'ducba') {
+        // Công viên Phù Đổng / Công viên 30-4 quanh Nhà thờ Đức Bà: vỉa hè + thảm cỏ xanh rợp bóng cây
         this.put(this.sidewalk, k, side * (halfRoad + ROAD.CURB_WIDTH + swW / 2), ROAD.SIDEWALK_HEIGHT / 2, centerZ);
         this.put(this.grass, k, side * (halfRoad + ROAD.CURB_WIDTH + swW + 13), ROAD.SIDEWALK_HEIGHT - 0.01, centerZ);
-        this.hide(this.rail, k);
-        this.hide(this.river, k);
-        this.hide(this.bridgeRail, k);
-        this.hide(this.tunnelWall, k);
-        this.hide(this.tunnelLight, k);
-        this.hide(this.tunnelFan, k);
+      } else if (biome === 'landmark81') {
+        // Đại lộ Vinhomes Central Park: lề phải là công viên ven sông Sài Gòn + tháp Landmark 81, lề trái là khu cao ốc
+        this.put(this.sidewalk, k, side * (halfRoad + ROAD.CURB_WIDTH + swW / 2), ROAD.SIDEWALK_HEIGHT / 2, centerZ);
+        if (side > 0) {
+          this.put(this.grass, k, side * (halfRoad + ROAD.CURB_WIDTH + swW + 10), ROAD.SIDEWALK_HEIGHT - 0.01, centerZ);
+          this.put(this.river, k, side * (halfRoad + ROAD.CURB_WIDTH + swW + 34), -1.6, centerZ);
+        }
+      } else if (biome === 'nguyenhue') {
+        // Phố đi bộ Nguyễn Huệ: quảng trường lát đá hoa cương sọc rộng thoáng hai bên
+        this.put(this.sidewalk, k, side * (halfRoad + ROAD.CURB_WIDTH + swW / 2), ROAD.SIDEWALK_HEIGHT / 2, centerZ);
+        this.put(this.promenade, k, side * (halfRoad + ROAD.CURB_WIDTH + swW + 9.8), ROAD.SIDEWALK_HEIGHT - 0.005, centerZ);
       } else if (biome === 'bason') {
         // Cầu Ba Son: mặt cầu gọn + lan can thép + sông Sài Gòn rộng hai bên
-        this.hide(this.sidewalk, k);
-        this.hide(this.grass, k);
-        this.hide(this.rail, k);
         this.put(this.bridgeRail, k, side * (halfRoad + 1.1), 0, centerZ);
         this.put(this.river, k, side * (halfRoad + 22.5), -2.2, centerZ);
-        this.hide(this.tunnelWall, k);
-        this.hide(this.tunnelLight, k);
-        this.hide(this.tunnelFan, k);
       } else if (biome === 'thuthiem') {
         // Hầm Thủ Thiêm: tường hầm sát lề + dải đèn trần + quạt thông gió
-        this.hide(this.sidewalk, k);
-        this.hide(this.grass, k);
-        this.hide(this.rail, k);
-        this.hide(this.river, k);
-        this.hide(this.bridgeRail, k);
         this.put(this.tunnelWall, k, side * (halfRoad + 1.35), 0, centerZ);
         this.put(this.tunnelLight, k, side * (halfRoad + 0.55), 7.05, centerZ);
         this.put(this.tunnelFan, k, side * 1.45, 6.65, centerZ);
       } else {
         this.put(this.sidewalk, k, side * (halfRoad + ROAD.CURB_WIDTH + swW / 2), ROAD.SIDEWALK_HEIGHT / 2, centerZ);
-        this.hide(this.grass, k);
-        this.hide(this.rail, k);
-        this.hide(this.river, k);
-        this.hide(this.bridgeRail, k);
-        this.hide(this.tunnelWall, k);
-        this.hide(this.tunnelLight, k);
-        this.hide(this.tunnelFan, k);
       }
       k++;
     }
@@ -629,7 +647,7 @@ export class Road {
     for (const side of [-1, 1]) {
       const z = tileZ - (side < 0 ? L * 0.25 : L * 0.75);
       const hidden = biome === 'thuthiem' || this.inClearZone(z, 1, side);
-      const warm = biome !== 'city' && biome !== 'bason';
+      const warm = biome !== 'city' && biome !== 'bason' && biome !== 'landmark81' && biome !== 'bitexco';
       const bulbX = side * (halfRoad - 0.55);
       if (hidden) {
         for (const mesh of [this.pole, this.arm, this.bulbCool, this.bulbWarm, this.poolCool, this.poolWarm]) this.hide(mesh, p);
@@ -660,6 +678,7 @@ export class Road {
       const pz = tileZ - L * (0.35 + rr * 0.3);
       const px = side * (halfRoad + ROAD.CURB_WIDTH + 1.0);
       const off = biome === 'dyke' || biome === 'park' || biome === 'bason' || biome === 'thuthiem' || this.inClearZone(pz, 3, side);
+      const cleanWalk = biome === 'ducba' || biome === 'buudien' || biome === 'landmark81' || biome === 'bitexco' || biome === 'nguyenhue';
       for (let k = 0; k < 4; k++) this.hide(this.stool, pi * 4 + k);
       this.hide(this.table, pi);
       this.hide(this.bin, pi);
@@ -672,27 +691,30 @@ export class Road {
       }
       if (off) continue;
       const baseY = ROAD.SIDEWALK_HEIGHT;
-      if (biome === 'residential' && rr < 0.6) {
-        // Quán cóc: bàn thấp + 4 ghế nhựa đỏ/xanh
-        this.put(this.table, pi, px + side * 0.4, baseY, pz);
-        for (let k = 0; k < 4; k++) {
-          const a2 = (k / 4) * Math.PI * 2 + rr;
-          this.put(this.stool, pi * 4 + k, px + side * 0.4 + Math.cos(a2) * 0.7, baseY, pz + Math.sin(a2) * 0.7);
-          this.stool.setColorAt(pi * 4 + k, this.color.set(k % 2 === 0 ? 0xdc2626 : 0x2563eb));
+      if (!cleanWalk) {
+        if (biome === 'residential' && rr < 0.6) {
+          // Quán cóc: bàn thấp + 4 ghế nhựa đỏ/xanh
+          this.put(this.table, pi, px + side * 0.4, baseY, pz);
+          for (let k = 0; k < 4; k++) {
+            const a2 = (k / 4) * Math.PI * 2 + rr;
+            this.put(this.stool, pi * 4 + k, px + side * 0.4 + Math.cos(a2) * 0.7, baseY, pz + Math.sin(a2) * 0.7);
+            this.stool.setColorAt(pi * 4 + k, this.color.set(k % 2 === 0 ? 0xdc2626 : 0x2563eb));
+          }
+        } else {
+          // Hàng xe máy đỗ trên vỉa hè
+          for (let k = 0; k < 3; k++) {
+            const bz = pz + k * 1.0;
+            this.put(this.parkedBody, pi * 3 + k, px + side * 0.6, baseY, bz, 1, 1, 1, side * 0.5);
+            this.parkedBody.setColorAt(pi * 3 + k, this.color.setHSL(this.hash(seed + k * 3.7 + s), 0.6, 0.45));
+            const dx = Math.sin(side * 0.5) * 0.6;
+            const dz = Math.cos(side * 0.5) * 0.6;
+            this.put(this.parkedBody, pi * 3 + k, px + side * 0.6, baseY, bz, 1, 1, 1, side * 0.5);
+            this.put(this.parkedWheel, (pi * 3 + k) * 2, px + side * 0.6 + dx, baseY, bz + dz, 1, 1, 1, side * 0.5);
+            this.put(this.parkedWheel, (pi * 3 + k) * 2 + 1, px + side * 0.6 - dx, baseY, bz - dz, 1, 1, 1, side * 0.5);
+          }
         }
-      } else {
-        // Hàng xe máy đỗ trên vỉa hè
-        for (let k = 0; k < 3; k++) {
-          const bz = pz + k * 1.0;
-          this.put(this.parkedBody, pi * 3 + k, px + side * 0.6, baseY, bz, 1, 1, 1, side * 0.5);
-          this.parkedBody.setColorAt(pi * 3 + k, this.color.setHSL(this.hash(seed + k * 3.7 + s), 0.6, 0.45));
-          const dx = Math.sin(side * 0.5) * 0.6;
-          const dz = Math.cos(side * 0.5) * 0.6;
-          this.put(this.parkedWheel, (pi * 3 + k) * 2, px + side * 0.6 + dx, baseY, bz + dz, 1, 1, 1, side * 0.5);
-          this.put(this.parkedWheel, (pi * 3 + k) * 2 + 1, px + side * 0.6 - dx, baseY, bz - dz, 1, 1, 1, side * 0.5);
-        }
+        if (rr > 0.35) this.put(this.bin, pi, px - side * 0.35, baseY, pz - 3.5);
       }
-      if (rr > 0.35) this.put(this.bin, pi, px - side * 0.35, baseY, pz - 3.5);
       // Cây xanh vỉa hè (lệch pha với cột đèn)
       const tz = tileZ - L * (side < 0 ? 0.75 : 0.25);
       if (!this.inClearZone(tz, 2, side)) {
@@ -710,7 +732,15 @@ export class Road {
         const z = tileZ - SLOT_LEN * (b + 0.5);
         const r = this.hash(seed * 3.1 + s * 7.7 + b * 13.3);
         const r2 = this.hash(seed * 1.7 + s * 3.3 + b * 5.9);
-        const hidden = biome === 'dyke' || biome === 'park' || biome === 'bason' || biome === 'thuthiem' || this.inClearZone(z, SLOT_LEN / 2, side);
+        const noHouse =
+          biome === 'dyke' ||
+          biome === 'park' ||
+          biome === 'bason' ||
+          biome === 'thuthiem' ||
+          biome === 'ducba' ||
+          biome === 'nguyenhue' ||
+          (biome === 'landmark81' && side > 0);
+        const hidden = noHouse || this.inClearZone(z, SLOT_LEN / 2, side);
         const faceX = side * (halfRoad + ROAD.CURB_WIDTH + swW + 0.02);
         const ry = side < 0 ? Math.PI / 2 : -Math.PI / 2;
 
@@ -725,15 +755,25 @@ export class Road {
 
         const depth = 6;
         const bx = side * (halfRoad + ROAD.CURB_WIDTH + swW + depth / 2);
-        if (biome === 'city') {
-          const h = 9 + r * 9;
+        if (biome === 'city' || biome === 'bitexco' || biome === 'landmark81') {
+          const h = biome === 'bitexco' || biome === 'landmark81' ? 13 + r * 11 : 9 + r * 9;
           this.put(this.bldgCity, idx, bx, 0, z, depth, h, SLOT_LEN - 0.6);
-          this.bldgCity.setColorAt(idx, this.color.setHSL(0.6 + r2 * 0.15, 0.25, 0.75 + r * 0.2));
-          // Hộp đèn neon chỉ ở nhà không treo biển hiệu ảnh (tránh chồng lên nhau)
-          if (r2 < 0.3) {
+          if (biome === 'bitexco' || biome === 'landmark81') {
+            this.bldgCity.setColorAt(idx, this.color.setHSL(0.56 + r2 * 0.05, 0.34, 0.8 + r * 0.14));
+          } else {
+            this.bldgCity.setColorAt(idx, this.color.setHSL(0.6 + r2 * 0.15, 0.25, 0.75 + r * 0.2));
+          }
+          // Hộp đèn neon chỉ ở phố thường không treo biển hiệu ảnh
+          if (biome === 'city' && r2 < 0.3) {
             this.put(this.neon, idx, faceX - side * 0.12, 3.4 + r * 2, z);
             this.neon.setColorAt(idx, this.color.setHSL([0.92, 0.5, 0.15, 0.78][Math.floor(r * 4)], 1, 0.6));
           }
+        } else if (biome === 'buudien') {
+          // Đại lộ kiến trúc Pháp cổ: dãy nhà vàng kem thanh lịch, không treo biển lộn xộn
+          const h = 6.5 + r * 2.2;
+          this.put(this.bldgRes, idx, bx, 0, z, depth, h, SLOT_LEN - 0.6);
+          this.bldgRes.setColorAt(idx, this.color.setHSL(0.12, 0.58, 0.8));
+          continue;
         } else if (biome === 'benthanh') {
           // Phố chợ Bến Thành: nhà mái hiên sầm uất, tông kem–vàng rực rỡ nhiều sạp hàng
           const h = 5.5 + r * 3.5;
@@ -750,7 +790,8 @@ export class Road {
             this.awning.setColorAt(idx, this.color.setHSL([0, 0.58, 0.1][Math.floor(r2 * 3)], 0.75, 0.5));
           }
         }
-        // Biển hiệu tiệm (ảnh quét từ thư mục) treo trên mặt tiền
+        // Biển hiệu tiệm & graffiti chỉ gắn ở phố thường / phố chợ (không gắn lên cao ốc tài chính)
+        if (biome === 'bitexco' || biome === 'landmark81') continue;
         if (this.shopSigns.length > 0 && (biome === 'residential' ? r > 0.2 : r2 >= 0.3)) {
           const si = Math.floor(this.hash(seed * 5.3 + idx * 1.7) * this.shopSigns.length);
           const sy = biome === 'city' ? 4.6 + r * 2.2 : 3.4;

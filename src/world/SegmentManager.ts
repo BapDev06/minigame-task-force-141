@@ -36,8 +36,10 @@ export type SegmentPickResult =
       /** Biome hiển thị trên Road (mặc định lấy data.biome; Endless có thể đặt địa danh TP.HCM) */
       roadBiome?: RoadBiome;
       vehicleKeepRatio?: number;
-      /** Số cụm tiền thưởng bổ sung trên segment (vd. Chợ Bến Thành) */
+      /** Số cụm tiền thưởng bổ sung trên segment (vd. Chợ Bến Thành, Bitexco, Nguyễn Huệ) */
       bonusMoneyRows?: number;
+      /** Ưu tiên cọc tiền mệnh giá lớn 100k–500k (Phố tài chính Bitexco) */
+      bonusMoneyRich?: boolean;
       /** Pha Áp sát: xe cộ chạy NGƯỢC CHIỀU lao về phía người chơi */
       oncoming?: boolean;
       /** Bỏ vật cản segment cho riêng đoạn này (ngoài cờ chung setSuppressObstacles) */
@@ -585,7 +587,7 @@ export class SegmentManager {
         const baseLocalZ = 14 + (spanLen * (r + 0.5)) / bonusRows;
         const lane = ((r + this.spawnedCount) % 3) as LaneIndex;
         const worldX = LaneSystem.laneToX(lane);
-        const kind: MoneyKind = r % 2 === 0 ? 'bundle' : 'trail';
+        const kind: MoneyKind = pick.bonusMoneyRich ? (r % 2 === 0 ? 'stack' : 'bundle') : r % 2 === 0 ? 'bundle' : 'trail';
         const cnt = kind === 'trail' ? 3 : 1;
         for (let i = 0; i < cnt; i++) {
           const localZ = baseLocalZ + i * MONEY.TRAIL_SPACING;

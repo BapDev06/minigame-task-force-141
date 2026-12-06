@@ -48,7 +48,7 @@ import { ThiefSabotage } from '../systems/ThiefSabotage';
 import { PerfGovernor } from '../systems/PerfGovernor';
 import { StreetEvents } from '../systems/StreetEvents';
 import { CasualMode } from '../modes/CasualMode';
-import { EndlessMode } from '../modes/EndlessMode';
+import { EndlessMode, isSaigonZone } from '../modes/EndlessMode';
 import type { ModeStrategy } from '../modes/ModeStrategy';
 import { PhaseSystem, type CasualPhase } from '../systems/PhaseSystem';
 import { ScoreSystem } from '../systems/ScoreSystem';
@@ -485,7 +485,7 @@ export class Game {
           if (prev === 'thuthiem' && next !== 'thuthiem') {
             this.landmarks.spawnTunnelExit(fromZ);
           }
-          if (next === 'bason' || next === 'thuthiem' || next === 'benthanh') {
+          if (isSaigonZone(next)) {
             this.landmarks.spawnZoneEntry(next, fromZ, (zn, zf, side) => this.road.addClearZone(zn, zf, side));
             if (next === 'bason') this.lastBaSonPylonZ = fromZ - 85;
           }
@@ -1398,8 +1398,8 @@ export class Game {
   /** Tên cướp phá công trình khi truy đuổi (Phase 1 / Endless Truy đuổi) */
   private updateSabotage(dt: number): void {
     if (this.tutorial.active) return; // màn hướng dẫn: cướp không phá đường
-    // Trong Hầm Thủ Thiêm / trên Cầu Ba Son không có cột điện gỗ ven lề để kéo đổ
-    if (this.lastRoadBiome === 'thuthiem' || this.lastRoadBiome === 'bason') return;
+    // Trong Hầm Thủ Thiêm / trên Cầu Ba Son / Phố đi bộ Nguyễn Huệ không có cột điện gỗ ven lề để kéo đổ
+    if (this.lastRoadBiome === 'thuthiem' || this.lastRoadBiome === 'bason' || this.lastRoadBiome === 'nguyenhue') return;
     // Phase 1 & 2 (Casual 3 = hạ gục thì thôi). Phase 2: chỉ phá khi không có đồ ném đang bay để không chồng lên nhau
     const p2 = this.phase.currentPhase === 2;
     const canAct =
@@ -1559,14 +1559,21 @@ export class Game {
       const inTunnel = roadBiome === 'thuthiem';
       this.weather.setSheltered(inTunnel);
       this.syncTunnelHeadlight(inTunnel);
-      if (this.mode === 'endless' && (roadBiome === 'bason' || roadBiome === 'thuthiem' || roadBiome === 'benthanh')) {
+      if (this.mode === 'endless' && isSaigonZone(roadBiome)) {
         const info = SAIGON.INFO[roadBiome];
         this.hud.showLandmark(info.name, info.sub);
       }
     }
 
     const baseSpeed = this.tutorial.active ? TUTORIAL.SPEED : this.phase.currentSpeed;
-    const zoneSpeedMult = this.mode === 'endless' && roadBiome === 'bason' ? SAIGON.BASON_SPEED_MULT : 1;
+    const zoneSpeedMult =
+      this.mode === 'endless'
+        ? roadBiome === 'bason'
+          ? SAIGON.BASON_SPEED_MULT
+          : roadBiome === 'landmark81'
+            ? SAIGON.LANDMARK81_SPEED_MULT
+            : 1
+        : 1;
     this.speed = baseSpeed * zoneSpeedMult * this.buffs.speedMultiplier * this.player.stunSpeedFactor;
     this.ouchCooldown -= dt;
     this.audio.updateEngine(this.speed, true, dt, this.phase.currentPhase >= 2);
@@ -1902,9 +1909,14 @@ export class Game {
         ]
       : [
           { label: 'Lên vòng 13', run: toEndlessLoop13, resume: true },
-          { label: 'Tới Cầu Ba Son', run: () => toSaigonZone('bason'), resume: true },
-          { label: 'Tới Hầm Thủ Thiêm', run: () => toSaigonZone('thuthiem'), resume: true },
-          { label: 'Tới Chợ Bến Thành', run: () => toSaigonZone('benthanh'), resume: true },
+          { label: 'Cầu Ba Son', run: () => toSaigonZone('bason'), resume: true },
+          { label: 'Hầm Thủ Thiêm', run: () => toSaigonZone('thuthiem'), resume: true },
+          { label: 'Chợ Bến Thành', run: () => toSaigonZone('benthanh'), resume: true },
+          { label: 'Nhà thờ Đức Bà', run: () => toSaigonZone('ducba'), resume: true },
+          { label: 'Bưu điện TP', run: () => toSaigonZone('buudien'), resume: true },
+          { label: 'Landmark 81', run: () => toSaigonZone('landmark81'), resume: true },
+          { label: 'Tháp Bitexco', run: () => toSaigonZone('bitexco'), resume: true },
+          { label: 'Phố đi bộ Nguyễn Huệ', run: () => toSaigonZone('nguyenhue'), resume: true },
         ];
     const sections: DevSection[] = [
       {
