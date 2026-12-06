@@ -36,6 +36,8 @@ export class WeatherSystem {
 
   private kind: WeatherKind = 'clear';
   private day = false;
+  /** Đang chạy trong hầm kín (Hầm Thủ Thiêm): tạm che mưa rơi */
+  private sheltered = false;
   private lightningTimer = 0;
   private flashT = 0;
   private baseHemi: number = RENDER.HEMI_INTENSITY;
@@ -102,6 +104,15 @@ export class WeatherSystem {
     return kind;
   }
 
+  /** Che mưa khi xe đang đi trong hầm kín */
+  setSheltered(sheltered: boolean): void {
+    if (this.sheltered === sheltered) return;
+    this.sheltered = sheltered;
+    this.rain.visible = !sheltered && this.activeDrops > 0;
+    const density = this.kind === 'storm' || this.kind === 'flood' ? 1 : this.kind === 'rain' ? 0.6 : 0;
+    this.hooks.setRain?.(sheltered ? density * 0.2 : density);
+  }
+
   /** Bảng màu ban ngày (DayNightSystem gọi); dựng lại trời/sương theo thời tiết hiện tại */
   setDay(day: boolean): void {
     this.day = day;
@@ -117,9 +128,9 @@ export class WeatherSystem {
     const density = kind === 'storm' || kind === 'flood' ? 1 : kind === 'rain' ? 0.6 : 0;
     this.activeDrops = Math.round(WEATHER.MAX_DROPS * density * (lowQuality ? 0.4 : 1));
     this.rain.count = this.activeDrops;
-    this.rain.visible = this.activeDrops > 0;
+    this.rain.visible = !this.sheltered && this.activeDrops > 0;
     this.hooks.setWet?.(wet);
-    this.hooks.setRain?.(density);
+    this.hooks.setRain?.(this.sheltered ? density * 0.2 : density);
 
     this.applySky(kind);
     this.lightningTimer = WEATHER.LIGHTNING_MIN;

@@ -11,9 +11,12 @@ import {
   PHASE_2,
   PLAYER,
   RENDER,
+  SAIGON,
+  SEGMENT,
   TUTORIAL,
   EMERGENCY,
   type BuffType,
+  type SaigonZone,
   DAY,
   OBSTACLES,
 } from '../config';
@@ -46,7 +49,7 @@ import { ThiefSabotage } from '../systems/ThiefSabotage';
 import { PerfGovernor } from '../systems/PerfGovernor';
 import { StreetEvents } from '../systems/StreetEvents';
 import { CasualMode } from '../modes/CasualMode';
-import { EndlessMode } from '../modes/EndlessMode';
+import { EndlessMode, isSaigonZone } from '../modes/EndlessMode';
 import type { ModeStrategy } from '../modes/ModeStrategy';
 import { PhaseSystem, type CasualPhase } from '../systems/PhaseSystem';
 import { ScoreSystem } from '../systems/ScoreSystem';
@@ -63,7 +66,8 @@ import { BUFF_GUIDE_PAGES, EXP_GUIDE_PAGES, buffGuidePanel } from '../ui/BuffGui
 /** Thứ tự buff cho chơi thử trong màn hướng dẫn */
 const TUTORIAL_BUFFS: readonly BuffType[] = ['cscd', 'vacuum', 'double', 'csgt'];
 import { DayNightSystem } from '../systems/DayNightSystem';
-import { Road } from '../world/Road';
+import { Road, type RoadBiome } from '../world/Road';
+import { SaigonLandmarks } from '../world/SaigonLandmarks';
 import { SegmentManager } from '../world/SegmentManager';
 import { RoadsideCrowd } from '../world/RoadsideCrowd';
 
@@ -85,6 +89,7 @@ export class Game {
   private readonly camera: THREE.PerspectiveCamera;
   private readonly loop: GameLoop;
   private readonly road: Road;
+  private readonly landmarks: SaigonLandmarks;
   private readonly player: Player;
   private readonly thief: Thief;
   private readonly input: InputManager;
@@ -154,6 +159,8 @@ export class Game {
 
   private mode: GameMode = 'casual';
   private speed: number = PHASE_1.START_SPEED;
+  private lastRoadBiome: RoadBiome = 'city';
+  private lastBaSonPylonZ = 1e9;
   private blinkClock = 0;
   private contextLostBanner: HTMLDivElement | null = null;
 
@@ -411,6 +418,7 @@ export class Game {
     this.hazards = new HazardWarning(this.scene);
     this.road = new Road();
     this.scene.add(this.road.group);
+    this.landmarks = new SaigonLandmarks(this.scene);
     this.crowd = new RoadsideCrowd(this.scene);
     this.menuScene = new MenuScene(this.scene);
     this.weather = new WeatherSystem(this.scene, this.hemiLight, {
@@ -425,7 +433,11 @@ export class Game {
       { hemi: this.hemiLight, ambient: this.ambientLight, sun: moonLight, headlight: this.headlight },
       this.weather,
     );
-    this.dayNight.apply(Storage.getSettings().dayMode, Storage.getSettings().brightness);
+    const initSettings = Storage.getSettings();
+    this.dayNight.apply(initSettings.dayMode, initSettings.brightness);
+    this.road.setNightMode(!initSettings.dayMode);
+    this.landmarks.setNightMode(!initSettings.dayMode);
+    if (!initSettings.dayMode) this.road.setBaSonGlowColor(this.landmarks.baSonGlowColor);
 
     this.player = new Player(this.isDebug);
     this.player.onLand = (impact) => {
@@ -474,6 +486,29 @@ export class Game {
           this.hazards.show(lanes, 'lane');
         },
         onBiome: (biome, fromZ) => this.road.addBiomeMarker(biome, fromZ),
+        onLandmarkChange: (prev, next, fromZ) => {
+          if (prev === 'thuthiem' && next !== 'thuthiem') {
+            this.landmarks.spawnTunnelExit(fromZ);
+          }
+          if ((prev === 'landmark81' || prev === 'bitexco') && next !== prev) {
+            this.landmarks.snapEndTower(prev, fromZ, this.player.z, (zn, zf, side) => this.road.addClearZone(zn, zf, side));
+          }
+          if (isSaigonZone(next)) {
+            const stretch = Math.min(SEGMENT.STRETCH_MAX, Math.max(1, this.phase.currentSpeed / SEGMENT.STRETCH_REF_SPEED));
+            const estimatedLen = SAIGON.ZONE_SEGMENTS * SEGMENT.LENGTH * stretch;
+            this.landmarks.spawnZoneEntry(next, fromZ, (zn, zf, side) => this.road.addClearZone(zn, zf, side), estimatedLen);
+            if (next === 'bason') this.lastBaSonPylonZ = fromZ - 85;
+          }
+        },
+        onLandmarkContinue: (biome, startZ, length) => {
+          if (biome === 'bason') {
+            const pylonZ = startZ - length * 0.5;
+            if (this.lastBaSonPylonZ - pylonZ >= 180) {
+              this.lastBaSonPylonZ = pylonZ;
+              this.landmarks.spawnBaSonRepeatPylon(pylonZ);
+            }
+          }
+        },
         onDangerAhead: (lanes) => this.hazards.show(lanes, 'jump'),
         onImpact: (x, z, type) => {
           if (type === 'wreck') {
@@ -663,6 +698,9 @@ export class Game {
     this.renderer.setPixelRatio(this.getTargetPixelRatio());
     this.graphics.apply(this.perf.adjust(settings));
     this.dayNight.apply(settings.dayMode, settings.brightness);
+    this.road.setNightMode(!settings.dayMode);
+    this.landmarks.setNightMode(!settings.dayMode);
+    if (!settings.dayMode) this.road.setBaSonGlowColor(this.landmarks.baSonGlowColor);
     this.applyQualityProfile(settings);
     this.onResize();
   }
@@ -672,10 +710,23 @@ export class Game {
     const low = settings.quality === 'low' || this.perf.level >= 3;
     this.fx.densityScale = low ? 0.4 : this.perf.level >= 1 ? 0.7 : 1;
     this.crowd.setActiveCount(low ? 4 : 10);
-    // Ban ngày: tắt đèn động + toả sáng (không cần ánh sáng đêm) cho nhẹ máy
+    // Ban ngày: tắt đèn động + toả sáng (không cần ánh sáng đêm) cho nhẹ máy; riêng trong Hầm Thủ Thiêm luôn bật đèn pha
     const dayLite = settings.dayMode && DAY.LIGHTS_OFF;
     this.thief.setDynamicLight(!low && !dayLite);
+    this.syncTunnelHeadlight(this.lastRoadBiome === 'thuthiem');
+  }
+
+  /** Trong Hầm Thủ Thiêm: tự động bật đèn pha xe máy kể cả khi chơi Ban ngày */
+  private syncTunnelHeadlight(inTunnel: boolean): void {
+    const s = Storage.getSettings();
+    if (inTunnel) {
+      this.headlight.visible = true;
+      this.headlight.intensity = RENDER.HEADLIGHT_INTENSITY;
+      return;
+    }
+    const dayLite = s.dayMode && DAY.LIGHTS_OFF;
     this.headlight.visible = !dayLite;
+    this.headlight.intensity = s.dayMode ? DAY.HEADLIGHT_INTENSITY : RENDER.HEADLIGHT_INTENSITY;
   }
 
   private cutsceneCtx(): CutsceneContext {
@@ -923,6 +974,11 @@ export class Game {
     this.player.setBlinking(false, 0);
     this.thief.reset();
     this.road.reset();
+    this.landmarks.reset();
+    this.lastRoadBiome = 'city';
+    this.lastBaSonPylonZ = 1e9;
+    this.weather.setSheltered(false);
+    this.syncTunnelHeadlight(false);
     this.menuScene.applyRoad(this.road);
     this.crowd.reset();
     // Đã mở easter egg huy hiệu OU: ván Thường có thể gặp mưa ngập (kết ĐH Mở cơ sở Nhà Bè)
@@ -1355,6 +1411,8 @@ export class Game {
   /** Tên cướp phá công trình khi truy đuổi (Phase 1 / Endless Truy đuổi) */
   private updateSabotage(dt: number): void {
     if (this.tutorial.active) return; // màn hướng dẫn: cướp không phá đường
+    // Trong Hầm Thủ Thiêm / trên Cầu Ba Son / Phố đi bộ Nguyễn Huệ không có cột điện gỗ ven lề để kéo đổ
+    if (this.lastRoadBiome === 'thuthiem' || this.lastRoadBiome === 'bason' || this.lastRoadBiome === 'nguyenhue') return;
     // Phase 1 & 2 (Casual 3 = hạ gục thì thôi). Phase 2: chỉ phá khi không có đồ ném đang bay để không chồng lên nhau
     const p2 = this.phase.currentPhase === 2;
     const canAct =
@@ -1399,6 +1457,8 @@ export class Game {
   }
 
   private updateStreetEvents(dt: number): void {
+    // Trong Hầm Thủ Thiêm / Cầu Ba Son không sinh sự kiện người đi bộ sang đường
+    if (this.lastRoadBiome === 'thuthiem' || this.lastRoadBiome === 'bason') return;
     const canAct =
       this.state.is('Playing') &&
       this.phase.isThrowPhase &&
@@ -1505,8 +1565,29 @@ export class Game {
       this.handlePhaseTransition(this.phase.currentPhase === 2 ? 2 : 1, this.phase.gap);
     }
 
+    // Kiểm tra địa danh TP.HCM hiện tại (Hầm Thủ Thiêm bật đèn + che mưa, Cầu Ba Son tăng tốc nhẹ, hiện banner HUD)
+    const roadBiome = this.road.biomeAt(this.player.z);
+    if (roadBiome !== this.lastRoadBiome) {
+      this.lastRoadBiome = roadBiome;
+      const inTunnel = roadBiome === 'thuthiem';
+      this.weather.setSheltered(inTunnel);
+      this.syncTunnelHeadlight(inTunnel);
+      if (this.mode === 'endless' && isSaigonZone(roadBiome)) {
+        const info = SAIGON.INFO[roadBiome];
+        this.hud.showLandmark(info.name, info.sub);
+      }
+    }
+
     const baseSpeed = this.tutorial.active ? TUTORIAL.SPEED : this.phase.currentSpeed;
-    this.speed = baseSpeed * this.buffs.speedMultiplier * this.player.stunSpeedFactor;
+    const zoneSpeedMult =
+      this.mode === 'endless'
+        ? roadBiome === 'bason'
+          ? SAIGON.BASON_SPEED_MULT
+          : roadBiome === 'landmark81'
+            ? SAIGON.LANDMARK81_SPEED_MULT
+            : 1
+        : 1;
+    this.speed = baseSpeed * zoneSpeedMult * this.buffs.speedMultiplier * this.player.stunSpeedFactor;
     this.ouchCooldown -= dt;
     this.audio.updateEngine(this.speed, true, dt, this.phase.currentPhase >= 2);
 
@@ -1585,6 +1666,8 @@ export class Game {
     this.score.setScoreMultiplier(this.buffs.scoreMultiplier);
     this.score.addDistance(this.speed * dt);
     this.road.update(this.player.z);
+    this.landmarks.update(this.player.z, dt, !this.dayNight.isDay);
+    if (!this.dayNight.isDay) this.road.setBaSonGlowColor(this.landmarks.baSonGlowColor);
     this.crowd.update(dt, this.player.z, this.road, this.rng);
     this.segments.update(dt, {
       csgtActive: this.buffs.isCsgtActive,
@@ -1824,6 +1907,12 @@ export class Game {
       this.phase.debugSetLoop(13);
       this.endlessMode.syncPlan();
     };
+    const toSaigonZone = (zone: SaigonZone): void => {
+      this.landmarks.reset();
+      this.road.addBiomeMarker(zone, this.player.z - 26, true);
+      this.endlessMode.debugForceZone(zone);
+      this.segments.clearAndRefillAhead(this.player.z, 26, true);
+    };
     const stage: Item[] = casual
       ? [
           { label: 'Phase 1', run: () => this.debugJumpToPhase(1), resume: true },
@@ -1832,7 +1921,17 @@ export class Game {
           { label: 'Thắng ngay (cảnh kết)', run: () => this.handleWin(10), resume: true },
           { label: 'Mưa ngập (kết Nhà Bè)', run: flood, resume: true },
         ]
-      : [{ label: 'Lên vòng 13', run: toEndlessLoop13, resume: true }];
+      : [
+          { label: 'Lên vòng 13', run: toEndlessLoop13, resume: true },
+          { label: 'Cầu Ba Son', run: () => toSaigonZone('bason'), resume: true },
+          { label: 'Hầm Thủ Thiêm', run: () => toSaigonZone('thuthiem'), resume: true },
+          { label: 'Chợ Bến Thành', run: () => toSaigonZone('benthanh'), resume: true },
+          { label: 'Nhà thờ Đức Bà', run: () => toSaigonZone('ducba'), resume: true },
+          { label: 'Bưu điện TP', run: () => toSaigonZone('buudien'), resume: true },
+          { label: 'Landmark 81', run: () => toSaigonZone('landmark81'), resume: true },
+          { label: 'Tháp Bitexco', run: () => toSaigonZone('bitexco'), resume: true },
+          { label: 'Phố đi bộ Nguyễn Huệ', run: () => toSaigonZone('nguyenhue'), resume: true },
+        ];
     const sections: DevSection[] = [
       {
         title: 'Hiển thị',
@@ -1898,6 +1997,7 @@ export class Game {
     this.buffs.dispose();
     this.projectiles.dispose();
     this.segments.dispose();
+    this.landmarks.dispose();
     this.road.dispose();
     this.hud.dispose();
     this.reviveOffer.dispose();

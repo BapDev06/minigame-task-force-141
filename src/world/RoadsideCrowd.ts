@@ -59,7 +59,7 @@ export class RoadsideCrowd {
     w.side = rng.next() < 0.5 ? -1 : 1;
     w.strolling = rng.next() < 0.35;
     const biome = road.biomeAt(z);
-    const hidden = biome === 'dyke' || biome === 'park' || road.isClearAt(z);
+    const hidden = biome === 'dyke' || biome === 'park' || biome === 'bason' || biome === 'thuthiem' || road.isClearAt(z);
     w.ch.root.visible = !hidden;
     const x = w.side * (ROAD.WIDTH / 2 + ROAD.CURB_WIDTH + 0.9 + rng.next() * 1.4);
     w.ch.root.position.set(x, ROAD.SIDEWALK_HEIGHT, z);
