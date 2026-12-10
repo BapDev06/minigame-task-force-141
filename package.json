@@ -41,7 +41,7 @@
     "version:minor": "npm version minor --no-git-tag-version"
   },
   "dependencies": {
-    "@fontsource-variable/playpen-sans": "^5.3.0",
+    "@fontsource-variable/playpen-sans": "^5.3.1",
     "@fontsource/anton-sc": "^5.3.0",
     "three": "^0.176.0"
   },
